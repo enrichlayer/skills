@@ -161,7 +161,7 @@ Every skill follows built-in credit guards: check the balance, filter free and d
 ```text
 skills/<slug>/          SKILL.md, README.md, evals/evals.json (48 skills)
 rules/enrichlayer.mdc   Cursor rule
-assets/                 Enrich Layer logo and icon
+assets/                 Enrich Layer logo
 .mcp.json               MCP server config (.cursor-mcp.json for Cursor)
 .claude-plugin/         Claude marketplace and plugin manifests
 .codex-plugin/          OpenAI Codex plugin manifest

@@ -27,7 +27,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `enrich_employee_count` | 1 | Current headcount context |
 | `enrich_employee_list` | 3/employee + `sort_by` (`+50`/call, `+10`/employee) + `enrich_profiles="enrich"` (`+1`/employee); `boolean_role_search` `+10`/call `+3`/employee; `country` `+3`/employee | Joiners and leavers; **one page per MCP call**, `page_size` ≤ 10 with `enrich_profiles="enrich"` |
 
-Estimate: 2 + 1 + 190 joiners (`50 + 10×14`) + 190 leavers = **383 credits**; a department slice (two `boolean_role_search` lists, `10 + 50 + 10×17` each) adds 460; `country` adds 30 per list. `sort_by` is essential here and dominates cost. Confirm (> 20 credits).
+Estimate: 2 + 1 + 190 joiners (`50 + 10×14`) + 190 leavers = **383 credits**; a department slice (two `boolean_role_search` lists, `10 + 50 + 10×17` each) adds 80 (`2 × (10 + 3×10)`, since Steps 4–5 already pull the same two `sort_by` lists), for ~463 total; `country` adds 30 per list. `sort_by` is essential here and dominates cost. Confirm (> 20 credits).
 
 ## Workflow
 

@@ -29,7 +29,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Balance check | `enrich_credit_balance` | 0 |
 
 - **Per corporate email:** up to 7 credits (4 + 3). **Free/disposable email:** 0 credits (or 4 if `allow_free_email=true`).
-- **Pre-flight:** for any batch of 2+ emails, call `enrich_credit_balance` first and compare against `corporate_count × 5`.
+- **Pre-flight:** for any batch of 2+ emails, call `enrich_credit_balance` first and compare against `corporate_count × 7`.
 - **Confirmation:** if the estimate exceeds 20 credits, show the estimate and wait for explicit user approval.
 - **Charge-on-null guard:** never use `lookup_depth="deep"` in this skill. `enrich_company_lookup` charges on null, so only call it after triage confirms a corporate domain, and dedupe domains across the batch.
 - Work email lookups are not part of this skill; the user already supplied the email.

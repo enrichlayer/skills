@@ -27,7 +27,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain/name → company `url`. |
 | `enrich_company_profile` | 1 base + 1 each for `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra` (= 6); `use_cache="if-recent"` adds 1 | Full profile incl. `updates[]` and `search_id`. |
 | `enrich_employee_count` | 1 now + `at_date` snapshot 2 (Growth+) or 6 (other plans) = 3 or 7 | Headcount now vs. `at_date`. |
-| `enrich_employee_list` | 3 per employee returned (single page; `page_size` ≤ 10 when enriched) | Leadership slice. |
+| `enrich_employee_list` | 3/emp base + 10 base + 3/emp `boolean_role_search` + 1/emp `enrich_profiles` (single page; `page_size` ≤ 10 when enriched) | Leadership slice. |
 | `enrich_job_search` | 2 per request (single page) | Open roles in the past month. |
 | `enrich_company_picture` | 0 | Optional logo for the header. |
 | `enrich_work_email` | 3, refunded if not found | Opt-in only; may be pending when uncached (webhook-oriented via `callback_url`). |
