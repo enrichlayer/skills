@@ -1,0 +1,43 @@
+[
+  {
+    "id": "talent-shortlist-basic",
+    "prompt": "Find me 8 senior backend engineers in Austin, TX who know Go and Kubernetes.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile"],
+    "assertions": [
+      "Calls enrich_credit_balance before the search batch",
+      "enrich_person_search uses country=US and a current_role_title boolean",
+      "enrich_person_profile is called with extra=include and skills=include for at most 8 profiles",
+      "Quotes a credit estimate and asks confirmation because it exceeds 20 credits",
+      "Outputs a ranked table and CSV tracker with api_date per row"
+    ]
+  },
+  {
+    "id": "talent-shortlist-proof-of-work",
+    "prompt": "Rank ML researchers in the UK by publications and patents; I only want people with real research output.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile"],
+    "assertions": [
+      "Scores using accomplishment_publications and accomplishment_patents fields",
+      "Records null for missing fields rather than inventing achievements",
+      "Explains that search returns URLs only and enrichment is required before ranking"
+    ]
+  },
+  {
+    "id": "talent-shortlist-contact-optin",
+    "prompt": "Shortlist 5 product designers in Toronto and get work emails for the top 3, plus draft outreach.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile", "enrich_work_email", "enrich_disposable_email"],
+    "assertions": [
+      "Only calls enrich_work_email for the 3 confirmed candidates",
+      "Handles a pending enrich_work_email result by marking email_status pending",
+      "Outreach drafts cite only returned profile facts"
+    ]
+  },
+  {
+    "id": "talent-shortlist-empty",
+    "prompt": "Find quantum compiler engineers in Reykjavik who studied at a specific small college.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search"],
+    "assertions": [
+      "On zero results, proposes relaxing filters one at a time with user approval",
+      "Does not fabricate candidates"
+    ]
+  }
+]

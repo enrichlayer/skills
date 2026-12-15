@@ -1,0 +1,32 @@
+[
+  {
+    "id": "backchannel-url",
+    "prompt": "Find backchannel references for https://www.linkedin.com/in/example-candidate at their last two employers.",
+    "expected_tools": ["enrich_person_profile", "enrich_credit_balance", "enrich_employee_list"],
+    "assertions": [
+      "enrich_employee_list uses employment_status=all, enrich_profiles=enrich, page_size=10",
+      "Computes overlap months from starts_at and ends_at",
+      "Buckets each reference into Manager, Peer, Direct Report, or Cross-Functional",
+      "Labels relationships as inferred from titles"
+    ]
+  },
+  {
+    "id": "backchannel-name-company",
+    "prompt": "Backchannel refs for Sam Patel at examplecorp.com.",
+    "expected_tools": ["enrich_person_lookup", "enrich_credit_balance", "enrich_employee_list"],
+    "assertions": [
+      "Uses enrich_person_lookup with first_name, last_name, company_domain",
+      "Warns that a null lookup still charges credits",
+      "Confirms identity before running employer batch"
+    ]
+  },
+  {
+    "id": "backchannel-no-overlap",
+    "prompt": "Find people who overlapped at least 24 months with this candidate at a small startup.",
+    "expected_tools": ["enrich_person_profile", "enrich_credit_balance", "enrich_employee_list"],
+    "assertions": [
+      "Respects min_overlap_months=24",
+      "If none qualify, says so without inventing references and suggests a different boolean_role_search slice"
+    ]
+  }
+]

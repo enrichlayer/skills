@@ -1,0 +1,72 @@
+---
+name: backchannel-references
+description: Identify likely backchannel reference contacts for a candidate by finding former colleagues whose tenure overlapped at prior employers, bucketed as Manager, Peer, Direct Report, or Cross-Functional. Use when asked for "backchannel references", "who worked with this person", or "find former colleagues of".
+---
+
+# Backchannel References
+
+Map a candidate's overlapping former colleagues at their top prior employers, with exact month overlaps and relationship buckets.
+
+## Inputs
+
+| Input | Required | Default | Notes |
+|---|---|---|---|
+| `candidate` | Yes | — | Profile URL, or `Name @ Company` |
+| `company_domain` | If no URL | — | Needed by `enrich_person_lookup` |
+| `employers_to_check` | No | `2` | Max 3 most recent prior employers |
+| `min_overlap_months` | No | `6` | Minimum shared months |
+| `function_focus` | No | candidate's function | Drives `boolean_role_search` |
+
+## Tools & Credit Budget
+
+Server: `https://mcp.enrichlayer.com/mcp`
+
+| Tool | Cost | Use |
+|---|---|---|
+| `enrich_credit_balance` | 0 | Mandatory pre-flight |
+| `enrich_person_lookup` | 2 — charges on null unless `similarity_checks="skip"` | Resolve `Name @ Company` |
+| `enrich_person_profile` | 1 base (+1 `use_cache="if-recent"`) | Candidate history |
+| `enrich_employee_list` | 3 per employee returned | Colleagues per employer; **single page per MCP call**, `page_size` max 10 with `enrich_profiles="enrich"` |
+
+Estimate: lookup 2 + profile 1–2 + employers × 10 employees × 3 = 30 each → **~62 credits for 2 employers, ~92 for 3**. Confirm (> 20 credits).
+
+Only one page is retrievable per call; run a second call with a different `boolean_role_search` slice rather than paginating.
+
+## Workflow
+
+1. If a URL is given, `enrich_person_profile(profile_url=...)`. Otherwise `enrich_person_lookup(first_name, last_name, company_domain, enrich_profile="enrich")`; confirm identity with the user before spending more.
+2. `enrich_credit_balance`; quote estimate; confirm.
+3. From `experiences`, pick the top `employers_to_check` prior (ended) employers with a `company_linkedin_profile_url`, ordered by tenure length then recency.
+4. Build `boolean_role_search` per employer around the candidate's title family, e.g. for an engineering manager: `"engineering" OR "engineer" OR "product manager" OR "director"`.
+5. `enrich_employee_list(url=<company_url>, employment_status="all", boolean_role_search=..., enrich_profiles="enrich", page_size="10")`.
+6. For each returned colleague (excluding the candidate), find their experience at that company and compute overlap:
+   - `overlap_start = max(cand.starts_at, coll.starts_at)`, `overlap_end = min(cand.ends_at or today, coll.ends_at or today)`.
+   - `overlap_months = (end.year − start.year) × 12 + (end.month − start.month) + 1`; discard if ≤ 0 or < `min_overlap_months`.
+7. **Bucket** using titles held during the overlap:
+   - Manager: colleague title contains a higher seniority level (Head/Director/VP/Chief, or "Manager" when candidate is IC) in the same function.
+   - Direct Report: candidate senior to colleague in the same function.
+   - Peer: same function and same seniority band.
+   - Cross-Functional: different function.
+8. **Rank** within bucket by overlap months, then recency of overlap end.
+
+Never fabricate signals or fields; reporting lines are inferred from titles only — label them "inferred". Stamp every claim with its API date.
+
+## Output Format
+
+| Bucket | Name | Title During Overlap | Company | Overlap (YYYY-MM → YYYY-MM) | Months | Profile URL | API Date |
+|---|---|---|---|---|---|---|---|
+
+JSON:
+```json
+{"candidate":{"name":"","profile_url":""},"references":[{"bucket":"Manager|Peer|Direct Report|Cross-Functional","name":"","profile_url":"","company":"","title":"","overlap_start":"YYYY-MM","overlap_end":"YYYY-MM","overlap_months":0,"basis":"inferred_from_titles"}],"api_date":"YYYY-MM-DD"}
+```
+
+## Error Handling
+
+- **401**: invalid key — stop.
+- **403**: credits exhausted — show balance; reduce employers.
+- **404**: company/profile missing — skip employer, note it.
+- **429**: back off 2s/4s/8s; continue in smaller iterations.
+- **503**: retry once after 10s; else partial output labelled partial.
+- **Null lookup**: credit was charged; ask user for profile URL instead of retrying.
+- **No overlaps**: report "no overlapping colleagues in returned page" — do not invent references; suggest a different `boolean_role_search` slice.

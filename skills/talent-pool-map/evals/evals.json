@@ -1,0 +1,30 @@
+[
+  {
+    "id": "talent-pool-basic",
+    "prompt": "Map the data engineer talent pool in Toronto, Canada.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile"],
+    "assertions": [
+      "enrich_person_search uses country=CA, city, and current_role_title",
+      "Enriches only the sampled subset with skills=include and extra=include",
+      "Reports employer concentration, seniority, tenure, schools, and skills"
+    ]
+  },
+  {
+    "id": "talent-pool-lite",
+    "prompt": "Quick lite talent map for iOS developers in Lisbon, keep it cheap.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile"],
+    "assertions": [
+      "Offers or uses the lite configuration around 42 credits",
+      "States the sample is directional"
+    ]
+  },
+  {
+    "id": "talent-pool-empty",
+    "prompt": "Talent pool for underwater welding robotics engineers in Luxembourg City.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search"],
+    "assertions": [
+      "Handles zero results by proposing broader filters",
+      "Does not invent aggregate statistics"
+    ]
+  }
+]
