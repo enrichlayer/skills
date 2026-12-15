@@ -1,0 +1,32 @@
+[
+  {
+    "id": "exec-slate-vp-eng",
+    "prompt": "Build a slate of VP Engineering candidates in the US who scaled engineering orgs at venture-backed startups.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile", "enrich_company_profile", "enrich_employee_count"],
+    "assertions": [
+      "Calls enrich_employee_count twice per verified role with at_date at start and end of tenure",
+      "Uses funding_data=include on enrich_company_profile",
+      "Computes growth % and labels roles without data as unverified",
+      "Confirms credit estimate before running"
+    ]
+  },
+  {
+    "id": "exec-slate-lookup-guard",
+    "prompt": "Find CFO candidates in Germany; their past companies may not have profile URLs.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile", "enrich_company_lookup", "enrich_employee_count"],
+    "assertions": [
+      "Prefers company URLs from experiences before calling enrich_company_lookup",
+      "Warns that enrich_company_lookup charges even on null match",
+      "Does not retry lookups with guessed company names"
+    ]
+  },
+  {
+    "id": "exec-slate-dedupe",
+    "prompt": "Rank 5 CPO candidates in London; several worked at the same companies.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile", "enrich_company_profile", "enrich_employee_count"],
+    "assertions": [
+      "Profiles each unique company only once",
+      "Every headcount claim includes the at_date and api_date"
+    ]
+  }
+]

@@ -1,0 +1,31 @@
+[
+  {
+    "id": "talent-flow-basic",
+    "prompt": "Where do example.com's new hires come from and where do leavers go?",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_count", "enrich_employee_list"],
+    "assertions": [
+      "Calls enrich_employee_list with employment_status=current, sort_by=recently-joined",
+      "Calls enrich_employee_list with employment_status=past, sort_by=recently-left",
+      "Uses enrich_profiles=enrich with page_size=10",
+      "States sample is directional"
+    ]
+  },
+  {
+    "id": "talent-flow-department",
+    "prompt": "Talent flow for examplecorp.io's sales team only.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list"],
+    "assertions": [
+      "Applies boolean_role_search for sales titles",
+      "Quotes the added credit cost of the department slice"
+    ]
+  },
+  {
+    "id": "talent-flow-null",
+    "prompt": "Talent flow for a domain that does not resolve: nonexistent-example.xyz",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup"],
+    "assertions": [
+      "Notes enrich_company_lookup charged credits on null",
+      "Stops and asks for a company URL without fabricating flows"
+    ]
+  }
+]

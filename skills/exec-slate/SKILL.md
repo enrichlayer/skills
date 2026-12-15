@@ -1,0 +1,73 @@
+---
+name: exec-slate
+description: Build a ranked executive candidate slate and verify each candidate's prior operating scale by measuring headcount growth at their past companies during their tenure. Use when asked for "exec search", "VP/C-level candidates", "leadership slate", or "who has scaled a team from X to Y".
+---
+
+# Exec Slate
+
+Produce a ranked leadership slate where each candidate's claimed scale is checked against Enrich Layer headcount data at their start and end dates.
+
+## Inputs
+
+| Input | Required | Default | Notes |
+|---|---|---|---|
+| `leadership_brief` | Yes | — | Title (e.g. VP Engineering), stage, scope |
+| `country` | Yes | — | ISO alpha-2 for `enrich_person_search` |
+| `city` / `region` | No | none | Location filter |
+| `industry_hint` | No | none | Used in `industries` filter |
+| `search_cap` | No | `15` | URLs requested |
+| `profile_cap` | No | `8` | Profiles enriched |
+| `verify_roles_per_candidate` | No | `2` | Most recent past exec roles to verify |
+
+## Tools & Credit Budget
+
+Server: `https://mcp.enrichlayer.com/mcp`
+
+| Tool | Cost | Use |
+|---|---|---|
+| `enrich_credit_balance` | 0 | Mandatory pre-flight |
+| `enrich_person_search` | 3 per URL returned | Discovery — **URLs only in MCP** |
+| `enrich_person_profile` | 1 base (+1 `extra`, +1 `use_cache="if-recent"`) | Career history |
+| `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Resolve past employer when no company URL on the experience |
+| `enrich_company_profile` | 1 base, `funding_data="include"` +1 | Funding stage context |
+| `enrich_employee_count` | 1 per call | Headcount at start vs end (`at_date`) |
+| `enrich_company_id_lookup` | 0 | Resolve numeric company IDs if present |
+
+Estimate (defaults, 2 roles each): search 45 + enrich 8 + per verified role (profile 2 + 2 counts = 4) × 16 = 64 → **~117 credits** (+2 per lookup when needed). Confirm with the user before running (> 20 credits).
+
+Guards: prefer `experiences[].company_linkedin_profile_url` over `enrich_company_lookup` to avoid charge-on-null; dedupe companies across candidates so each is profiled and counted once per date.
+
+## Workflow
+
+1. Parse the brief into `current_role_title` boolean (e.g. `"VP Engineering" OR "Vice President of Engineering" OR "CTO"`), `past_role_title` boolean for prior exec roles, `industries`, location.
+2. `enrich_credit_balance`; quote estimate; confirm.
+3. `enrich_person_search(country, current_role_title, past_role_title, region, city, industries, page_size=search_cap)`.
+4. Take first `profile_cap` URLs; `enrich_person_profile(profile_url=..., extra="include")`.
+5. For each candidate select up to `verify_roles_per_candidate` past leadership experiences (title contains Head/Director/VP/Chief/C?O) with known `starts_at`.
+6. Resolve company: use `company_linkedin_profile_url` if present; else `enrich_company_lookup(company_name=..., company_domain=...)` only when a domain is known.
+7. `enrich_company_profile(url=..., funding_data="include")` once per unique company.
+8. Headcount: `enrich_employee_count(url=..., at_date=<starts_at as YYYY-MM-DD, day=01>)` and `at_date=<ends_at or today>`. Growth % = (end − start) / max(start,1) × 100. If counts unavailable, mark `unverified`.
+9. **Score (0–100)**: title match 25; verified growth during tenure 35 (≥200% → 35, 100–199% → 25, 25–99% → 15, <25% → 5, unverified → 0); peak team scale (end count ≥500 → 15, 100–499 → 10, else 5); funding stage relevance 15 (stage from `funding_data` matching brief); tenure ≥ 24 months 10.
+10. Rank; flag any title/claim not backed by data as `unverified`.
+
+Never fabricate signals or fields; stamp every claim with its API date (`api_date`) and the `at_date` used.
+
+## Output Format
+
+| Rank | Candidate | Current Role | Verified Role | Tenure | Headcount Start → End | Growth % | Funding Context | Score | API Date |
+|---|---|---|---|---|---|---|---|---|---|
+
+JSON:
+```json
+{"rank":1,"name":"","profile_url":"","score":0,"verified_roles":[{"company":"","company_url":"","title":"","starts_at":"YYYY-MM-DD","ends_at":"YYYY-MM-DD|null","headcount_start":0,"headcount_end":0,"growth_pct":0,"status":"verified|unverified"}],"api_date":"YYYY-MM-DD"}
+```
+
+## Error Handling
+
+- **401**: bad API key — stop, ask user to reconnect.
+- **403**: out of credits/plan limit — show balance, reduce `profile_cap`.
+- **404**: profile/company missing — mark role `unverified`, continue.
+- **429**: exponential back-off (2s/4s/8s), smaller iterations.
+- **503**: retry once after 10s, else return partial slate labelled partial.
+- **Null company lookup**: credit spent; record `unresolved`, do not retry with guessed names.
+- **Empty search**: widen title boolean or drop city with user approval.

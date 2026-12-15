@@ -1,0 +1,31 @@
+[
+  {
+    "id": "org-health-basic",
+    "prompt": "Is example.com a healthy company? Give me a scorecard.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_count"],
+    "assertions": [
+      "Calls enrich_employee_count four times (18m, 12m, 6m ago, today)",
+      "Uses funding_data=include on enrich_company_profile",
+      "Calls enrich_job_count with search_id and when=past-month",
+      "Ends with a plain verdict label"
+    ]
+  },
+  {
+    "id": "org-health-no-search-id",
+    "prompt": "Org health for a small company examplestudio.com that may lack a job search id.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list"],
+    "assertions": [
+      "Marks hiring activity unknown when search_id is missing",
+      "Does not invent job counts"
+    ]
+  },
+  {
+    "id": "org-health-leadership",
+    "prompt": "Have many executives left example.ai in the last year? Include it in an org health check.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list", "enrich_employee_count"],
+    "assertions": [
+      "Runs a leadership leaver slice with boolean_role_search on exec titles",
+      "Every metric shows its as-of date"
+    ]
+  }
+]
