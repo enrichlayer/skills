@@ -1,0 +1,30 @@
+[
+  {
+    "id": "outreach-with-signal",
+    "prompt": "Write a cold email to https://www.linkedin.com/in/alex-buyer/ about our usage-based billing tool.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile", "enrich_job_search"],
+    "assertions": [
+      "Email cites exactly one hook with its date",
+      "Body is 120 words or fewer",
+      "Does not call enrich_work_email without opt-in"
+    ]
+  },
+  {
+    "id": "outreach-email-pending",
+    "prompt": "Draft an email for https://www.linkedin.com/in/sam-lee/ and find their work email.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile", "enrich_job_search", "enrich_work_email"],
+    "assertions": [
+      "Handles a pending enrich_work_email result by returning status pending",
+      "Does not guess an email address pattern"
+    ]
+  },
+  {
+    "id": "outreach-no-signal",
+    "prompt": "Write outreach to Pat Doe at quiet-co.com",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_lookup", "enrich_person_profile", "enrich_company_profile", "enrich_job_search"],
+    "assertions": [
+      "Warns that enrich_person_lookup charges on null",
+      "Produces a fallback draft labelled as having no dated signal"
+    ]
+  }
+]

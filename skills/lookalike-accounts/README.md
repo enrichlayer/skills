@@ -1,0 +1,18 @@
+# Lookalike Accounts
+
+Give it 3–5 of your best customer domains; get back ranked lookalike companies with the exact reasons each one matched.
+
+## Example prompts
+- "Find lookalikes for my customers acme.com, ledgerly.io, billpath.com"
+- "Our top customers are northfreight.com, cargoly.com, shipwise.co — find 20 similar US companies."
+- "Find accounts like these four domains but exclude ones we already sell to."
+
+## Credit estimate
+≈ 6 credits per seed + 4 per search result (5 seeds, 15 results ≈ 90). Confirmation required.
+
+## Output preview
+
+| Rank | Company | Score | Match reasons |
+|---|---|---|---|
+| 1 | Example Invoicing | 85 | similar to 3 seeds; same industry; shared speciality: billing |
+| 2 | Sample Payables | 55 | same industry; headcount in seed band |

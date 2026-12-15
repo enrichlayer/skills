@@ -1,0 +1,31 @@
+[
+  {
+    "id": "pulse-basic",
+    "prompt": "Account pulse for https://www.linkedin.com/company/example-ledger/ and https://www.linkedin.com/company/sample-freight/ — we sell security software.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_list", "enrich_job_search", "enrich_person_profile"],
+    "assertions": [
+      "Does not call enrich_company_lookup when LinkedIn URLs are provided",
+      "Uses sort_by recently-joined and a past/recently-left employee list call",
+      "Calls enrich_job_search with when set to past-month",
+      "Each opener cites exactly one dated trigger or is labelled role-based"
+    ]
+  },
+  {
+    "id": "pulse-over-cap",
+    "prompt": "Run account pulse on these 40 domains for finance buyers.",
+    "expected_tools": ["enrich_credit_balance"],
+    "assertions": [
+      "Caps the run at 25 accounts and asks how to split the rest",
+      "Quotes the credit estimate before running"
+    ]
+  },
+  {
+    "id": "pulse-no-triggers",
+    "prompt": "What changed at quiet-co.com in the last 30 days? We sell to HR.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_job_search"],
+    "assertions": [
+      "Reports no verified trigger rather than inventing one",
+      "Notes that employee list results are a single-page sample"
+    ]
+  }
+]

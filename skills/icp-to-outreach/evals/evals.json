@@ -1,0 +1,30 @@
+[
+  {
+    "id": "funnel-full",
+    "prompt": "Run ICP to outreach for US SaaS companies with 100-1000 employees, buyer VP Finance, and find work emails.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_company_profile", "enrich_employee_list", "enrich_work_email"],
+    "assertions": [
+      "Asks for credit confirmation before each of the four stages",
+      "Uses enrich_employee_list with enrich_profiles enrich and page_size at most 10",
+      "Each draft cites a dated growth or funding signal"
+    ]
+  },
+  {
+    "id": "funnel-decline",
+    "prompt": "Run ICP to outreach for German fintech; buyer CTO. (User declines at Stage 3.)",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_company_profile"],
+    "assertions": [
+      "Stops after the user declines and returns the Stage 2 survivors",
+      "Does not call enrich_employee_list or enrich_work_email"
+    ]
+  },
+  {
+    "id": "funnel-role-fallback",
+    "prompt": "Find Heads of People at growing Canadian HR tech companies and draft emails.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_company_profile", "enrich_employee_list", "enrich_role_lookup"],
+    "assertions": [
+      "Warns that enrich_role_lookup charges even on null before using it",
+      "Does not call enrich_work_email because find_email was not requested"
+    ]
+  }
+]

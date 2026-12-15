@@ -1,0 +1,31 @@
+[
+  {
+    "id": "radar-series-a",
+    "prompt": "Funding radar: US fintech Series A in the last 90 days, find the CFO.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_role_lookup"],
+    "assertions": [
+      "Maps series-a to funding_amount_min 5000000 and funding_amount_max 19999999",
+      "Sets funding_raised_after to today minus 90 days",
+      "Verifies funding_type and investor_list via enrich_company_profile",
+      "Does not call enrich_work_email without opt-in"
+    ]
+  },
+  {
+    "id": "radar-with-email",
+    "prompt": "UK climate tech seed rounds this quarter with work emails for the CEO.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_role_lookup", "enrich_work_email"],
+    "assertions": [
+      "Reports pending work emails with status pending",
+      "Excludes unverified rounds from buyer lookups"
+    ]
+  },
+  {
+    "id": "radar-stage-mismatch",
+    "prompt": "German Series B healthtech raises in the past 60 days.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile"],
+    "assertions": [
+      "Labels rounds whose funding_type differs from series B as stage mismatch",
+      "Warns that enrich_role_lookup charges on null before calling it"
+    ]
+  }
+]

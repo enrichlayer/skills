@@ -1,0 +1,33 @@
+[
+  {
+    "id": "gtm-person-seed",
+    "prompt": "Set up my GTM context from https://www.linkedin.com/in/jane-seller/",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Calls enrich_credit_balance before any paid call",
+      "Derives company URL from the experience with ends_at null",
+      "Calls enrich_company_profile with categories, funding_data, and extra set to include",
+      "Writes .enrichlayer/gtm-context.md with Persona, Voice, Positioning, Competitors, ICP Filters sections",
+      "Every claim carries a fetched or posted date"
+    ]
+  },
+  {
+    "id": "gtm-company-seed",
+    "prompt": "Build my outbound context from https://www.linkedin.com/company/acme-billing/",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_profile"],
+    "assertions": [
+      "Does not call enrich_person_profile",
+      "Competitors are labelled as LinkedIn similar companies",
+      "ICP filters use only enrich_company_search parameter names"
+    ]
+  },
+  {
+    "id": "gtm-missing-fields",
+    "prompt": "Create GTM context from https://www.linkedin.com/in/new-founder/ (profile has no summary or articles)",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Writes unknown for missing voice evidence instead of inventing traits",
+      "Does not ask the user a questionnaire when fields are present"
+    ]
+  }
+]
