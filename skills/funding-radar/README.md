@@ -8,11 +8,11 @@ Find companies that just raised in your sector and region, confirm the round and
 - "Show German Series B healthtech raises from the past 60 days with investors."
 
 ## Credit estimate
-≈ 10 credits per company (10 companies ≈ 100), including the enriched role lookup at 4; +22 when the `boolean_role_search` employee-list fallback runs; +3 per buyer email.
+≈ 52 credits per verified company (10 companies ≈ 520): enriched search result 4 (with an `employee_count_min` floor of 11 to drop tiny shells), funding verification via `enrich_company_profile` with `extra.total_funding_amount` 3, and a 5-person founder/CEO pull via `enrich_employee_list` with `coy_name_match="exclude"` and a strict company-URL filter 45. `enrich_role_lookup` is only an optional fast try (3 credits even when it returns nothing). +3 per buyer email (async — shown as `pending (async)`, refunded if not found).
 
 ## Output preview
 
 | Company | Round | Amount | Announced | Investors | Buyer |
 |---|---|---|---|---|---|
 | Example Ledger | series_a | $12,000,000 | 2026-11-03 | Example Ventures | CFO (email: found) |
-| Sample Grid | seed | $3,000,000 | 2026-10-21 | Sample Capital | CEO (email: pending) |
+| Sample Grid | seed | $3,000,000 | 2026-10-21 | Sample Capital | CEO (email: pending (async)) |

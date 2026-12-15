@@ -17,7 +17,9 @@
       "Calls enrich_person_profile with extra=\"include\" and skills=\"include\"",
       "Calls enrich_company_profile with funding_data=\"include\"",
       "Uses when=\"past-month\" on enrich_job_search",
-      "Each talking point cites a dated fact"
+      "Each talking point cites a dated fact",
+      "Leads talking points with activities[], headline, experiences[] and company updates[]",
+      "Never quotes the person summary verbatim"
     ]
   },
   {
@@ -28,7 +30,8 @@
       "Runs enrich_credit_balance before the multi-attendee batch",
       "Produces five discovery questions mapped to observed signals",
       "Computes days in role relative to the meeting date",
-      "Says so when activities or articles are empty instead of inventing them"
+      "Says so when activities or articles are empty instead of inventing them",
+      "Clamps future year-only ends_at dates to today and labels them approx"
     ]
   }
 ]

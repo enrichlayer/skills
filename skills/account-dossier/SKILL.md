@@ -26,11 +26,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain/name → company `url`. |
 | `enrich_company_profile` | 1 base + 1 each for `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra` (= 6); `use_cache="if-recent"` adds 1 | Full profile incl. `updates[]` and `search_id`. |
-| `enrich_employee_count` | 1 now + `at_date` snapshot 2 (Growth+) or 6 (other plans) = 3 or 7 | Headcount now vs. `at_date`. |
+| `enrich_employee_count` | Always `use_cache="if-present"` (omitting it returns HTTP 400 on `if-recent` accounts): 1 now + `at_date` snapshot 2 (Growth+) or 6 (other plans) = 3 or 7 | Headcount now vs. `at_date`. |
 | `enrich_employee_list` | 3/emp base + 10 base + 3/emp `boolean_role_search` + 1/emp `enrich_profiles` (single page; `page_size` ≤ 10 when enriched) | Leadership slice. |
 | `enrich_job_search` | 2 per request (single page) | Open roles in the past month. |
 | `enrich_company_picture` | 0 | Optional logo for the header. |
-| `enrich_work_email` | 3, refunded if not found | Opt-in only; may be pending when uncached (webhook-oriented via `callback_url`). |
+| `enrich_work_email` | 3 deducted up front, refunded if not found | Opt-in only; always queues asynchronously (HTTP 202) — mark `pending (async)`; result arrives via `callback_url` or the dashboard Work Email Lookup Logs. |
 
 **Estimate:** 2 + 6 + 3 (Growth+; 7 on other plans) + 45 (5 leaders via `boolean_role_search` + `enrich_profiles="enrich"`: `10 + 5×(3 + 3 + 1)`) + 2 = **58 credits (Growth+) or 62 (other plans)**, +3 with contact. Always above 20, so confirmation is required.
 
@@ -40,13 +40,15 @@ Guardrails: `enrich_credit_balance` first; quote 58–65 credits and confirm; if
 
 1. **Pre-flight.** `enrich_credit_balance`; quote estimate; get confirmation.
 2. **Resolve.** If a profile URL was supplied, skip this. Otherwise `enrich_company_lookup(company_domain=<domain>)` (or `company_name=<name>`). Null → stop and report.
-3. **Profile.** `enrich_company_profile(url=<url>, categories="include", funding_data="include", exit_data="include", acquisitions="include", extra="include")`. Extract: name, website, industry, `company_size`, HQ, `founded_year`, specialities, categories, funding rounds (`funding_data`), exits, acquisitions, `extra` fields, `updates[]`, and `search_id`.
-4. **Headcount delta.** `enrich_employee_count(url=<url>)` and `enrich_employee_count(url=<url>, at_date=<run date − lookback months, YYYY-MM-DD>)`. Delta % = (now − then) / then × 100, one decimal. If `then` is 0 or missing, show "n/a".
-5. **Leadership slice.** `enrich_employee_list(url=<url>, boolean_role_search=<buyer_titles>, employment_status="current", enrich_profiles="enrich", page_size="5")`. Record name, title, start date of current role, tenure in months.
+3. **Profile.** `enrich_company_profile(url=<url>, categories="include", funding_data="include", exit_data="include", acquisitions="include", extra="include")`. Extract: name, website, industry, `company_size`, HQ, `founded_year`, specialities, categories, funding rounds (`funding_data`), exits, acquisitions, `affiliated_companies[]`, `extra` fields, `updates[]`, and `search_id`.
+   - **Total funding:** read `extra.total_funding_amount` first. Individual `funding_data[].money_raised` values are frequently `null`; only if the total is missing, sum the non-null rounds and label it `"partial (N undisclosed rounds)"`.
+   - **M&A:** `acquisitions.acquired` is often `[]` even for prolific acquirers — render `"no acquisition data on file"` (never `0`). `acquisitions.acquired_by` is a single object or `null`, never a list — render it as one row or `"not on file"`. Always surface `affiliated_companies[]` and dated `updates[]` alongside as the stronger corporate-activity evidence.
+4. **Headcount delta.** `enrich_employee_count(url=<url>, use_cache="if-present", coy_name_match="exclude")` and `enrich_employee_count(url=<url>, at_date=<run date − lookback months, YYYY-MM-DD>, use_cache="if-present", coy_name_match="exclude")`. Keep the same cache policy on both snapshots (never mix `if-present` and `if-recent`). Delta % = (now − then) / then × 100, one decimal. If `then` is 0 or missing, show "n/a".
+5. **Leadership slice.** `enrich_employee_list(url=<url>, coy_name_match="exclude", boolean_role_search=<buyer_titles>, employment_status="current", enrich_profiles="enrich", page_size="5")`. Strictly post-filter: keep a profile only if its `experiences[]` has an entry whose normalized `company_linkedin_profile_url` equals the target URL with `ends_at == null`; drop same-name companies, subsidiaries, and parents. Record name, `headline`, title, start date of current role, tenure in months. Never quote a person's `summary` verbatim (junk/placeholder text has been observed live); ground descriptions in `headline`, `experiences[]`, and `activities[]`.
 6. **Company updates.** From `updates[]`, take the 5 most recent with their `posted_on` dates; summarize each in ≤ 15 words. Do not paraphrase beyond the text.
 7. **Open roles.** `enrich_job_search(search_id=<search_id>, when="past-month"[, keyword=<job_keyword>])`. Group titles by function; list the 5 newest with posting dates.
 8. **Target buyer.** Pick the leader whose title best matches `buyer_titles` and the function with the most open roles; give a one-line reason.
-9. **Opt-in contact.** If `include_contact=true`: `enrich_work_email(profile_url=<buyer url>)`; pending → mark and continue.
+9. **Opt-in contact.** If `include_contact=true`: `enrich_work_email(profile_url=<buyer url>)`; the call always queues (HTTP 202, 3 credits up front, refunded if not found) → mark `pending (async)` and continue.
 10. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its API date (profile fetch date, round `announced_date`, update `posted_on`, job posting date).
 
 ## Output Format
@@ -57,8 +59,13 @@ Guardrails: `enrich_credit_balance` first; quote 58–65 credits and confirm; if
 **Headcount:** 742 today vs. 655 on 2025-12-15 (+13.3%)
 
 ## Funding & M&A
+**Total funding:** $2.2B (`extra.total_funding_amount`)
+
 | Date | Event | Amount | Investors / Target |
 |---|---|---|---|
+
+Acquisitions: no acquisition data on file · Acquired by: not on file
+Affiliated companies: Acme Labs, Acme Payments
 
 ## Leadership slice
 | Name | Title | In role since | Tenure (mo) |
@@ -73,19 +80,21 @@ Guardrails: `enrich_credit_balance` first; quote 58–65 credits and confirm; if
 |---|---|---|
 
 ## Recommended buyer
-Jane Doe, VP Engineering — 9 of 14 open roles are in engineering. Email: pending
+Jane Doe, VP Engineering — 9 of 14 open roles are in engineering. Email: pending (async)
 ```
 
 ```json
 {
   "company": {"name": "", "url": "", "domain": "", "fetched_on": "2026-12-15"},
   "headcount": {"now": 742, "then": 655, "then_date": "2025-12-15", "delta_pct": 13.3},
+  "total_funding": {"amount": null, "source": "extra.total_funding_amount | partial (N undisclosed rounds)"},
   "funding": [{"type": "", "announced_date": "", "amount": null}],
-  "acquisitions": [],
+  "acquisitions": {"acquired": "no acquisition data on file", "acquired_by": null},
+  "affiliated_companies": [],
   "leaders": [{"name": "", "title": "", "starts_at": "", "profile_url": ""}],
   "updates": [{"posted_on": "", "summary": ""}],
   "open_roles": [{"title": "", "posted_on": "", "url": ""}],
-  "recommended_buyer": {"profile_url": "", "reason": "", "work_email_status": "not_requested"},
+  "recommended_buyer": {"profile_url": "", "reason": "", "work_email_status": "not_requested | pending (async)"},
   "credits_spent": 58
 }
 ```
@@ -101,4 +110,7 @@ Jane Doe, VP Engineering — 9 of 14 open roles are in engineering. Email: pendi
 | 503 | Retry once; then render that section as "temporarily unavailable". |
 | Null lookup | Stop after the lookup; report that 2 credits were charged with no match. |
 | Empty section (no funding, no updates, no jobs) | Write "none returned as of <date>"; never fill gaps. |
-| `enrich_work_email` pending | Show "pending"; mention `callback_url` delivery; finish the dossier. |
+| `enrich_work_email` HTTP 202 | Show "pending (async)"; mention `callback_url` / dashboard delivery; finish the dossier. |
+| `enrich_employee_count` HTTP 400 | `use_cache` was omitted — re-run with `use_cache="if-present"`. |
+| Leader fails company-URL post-filter | Drop it (same-name or subsidiary noise); note how many were dropped. |
+| Empty `acquisitions.acquired` | "no acquisition data on file" — never 0. |

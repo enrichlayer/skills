@@ -27,10 +27,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 each (charged on 200 even on null match) | Domains → company URLs. |
 | `enrich_employee_list` | 3/employee; `boolean_role_search` `+10`/call `+3`/employee; `enrich_profiles="enrich"` `+1`/employee; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page | Team (domain mode) and target leaders. |
-| `enrich_person_profile` | 1 base (+1 with `use_cache="if-recent"`) | Team (URL mode) histories. |
-| `enrich_work_email` | 3, refunded if not found | Opt-in; may be pending when uncached (webhook-oriented via `callback_url`). |
+| `enrich_person_profile` | 1 each with `use_cache="if-present"` (2 with `if-recent`) | Team (URL mode) histories; follow-up for every URL-only `enrich_person_search` result. |
+| `enrich_person_search` (fallback) | 3 per URL returned (URL-only in MCP: `results[].profile` is `null`) | Only if target leaders are missing after post-filtering. |
+| `enrich_work_email` | 3 deducted up front, refunded if not found | Opt-in; always async (HTTP 202) — mark `pending (async)`; delivered via `callback_url` or dashboard logs. |
 
-**Estimate:** domain mode 2 + 2 + 40 (10 enriched teammates: `10×4`) + 80 (10 leaders via `boolean_role_search`: `10 + 10×7`) = **124 credits**; URL mode with 5 teammates ≈ 2 + 80 + 5–10 = **87–92**. Always confirm (> 20).
+**Estimate:** domain mode 2 + 2 + 40 (10 enriched teammates: `10×4`) + 80 (10 leaders via `boolean_role_search`: `10 + 10×7`) = **124 credits**; URL mode with 5 teammates ≈ 2 + 80 + 5 = **87**. Optional leader fallback: +4 per person (`enrich_person_search` 3 + `enrich_person_profile(..., use_cache="if-present")` 1), e.g. `page_size="5"` → 20. Always confirm (> 20).
 
 Guardrails: balance check first; dedupe domains (lookups bill on null); single-page lists are flagged "first 10 only".
 
@@ -38,11 +39,13 @@ Guardrails: balance check first; dedupe domains (lookups bill on null); single-p
 
 1. **Pre-flight.** `enrich_credit_balance`; quote; confirm.
 2. **Team histories.**
-   - Domain mode: `enrich_company_lookup(company_domain=<team domain>)` → `enrich_employee_list(url=<team url>, employment_status="current", enrich_profiles="enrich", page_size="<team_size>")`.
-   - URL mode: `enrich_person_profile(profile_url=<url>)` per teammate.
-3. **Target leaders.** `enrich_company_lookup(company_domain=<target>)` → `enrich_employee_list(url=<target url>, boolean_role_search=<target_titles>, employment_status="current", enrich_profiles="enrich", page_size="<target_size>")`.
+   - Domain mode: `enrich_company_lookup(company_domain=<team domain>)` → `enrich_employee_list(url=<team url>, coy_name_match="exclude", employment_status="current", enrich_profiles="enrich", page_size="<team_size>")`.
+   - URL mode: `enrich_person_profile(profile_url=<url>, use_cache="if-present")` per teammate.
+3. **Target leaders.** `enrich_company_lookup(company_domain=<target>)` → `enrich_employee_list(url=<target url>, coy_name_match="exclude", boolean_role_search=<target_titles>, employment_status="current", enrich_profiles="enrich", page_size="<target_size>")`. Strictly post-filter: keep a leader only if `experiences[]` has an entry whose normalized `company_linkedin_profile_url` equals the target URL with `ends_at == null` — same-name companies and subsidiaries must never become intro routes. Apply the same check (against the team URL) to domain-mode teammates.
+   - *Fallback (opt-in):* if key leaders are missing, `enrich_person_search(current_company_profile_url=<target url>, current_role_title=<title>, page_size="5")`, then `enrich_person_profile(profile_url=<url>, use_cache="if-present")` per returned URL (+1 each, quoted first), with the same company-URL check.
+   - *Bonus context:* enriched leader profiles include `people_also_viewed[]`; list any names there who are also teammates or target employees as optional, inferred adjacency (never scored).
 4. **Find overlaps** for every (teammate, leader) pair:
-   - **Employer overlap:** same company (match on company profile URL; fall back to exact normalized name) where date ranges intersect. Overlap months = min(end A, end B) − max(start A, start B); open-ended roles end at the run date. Require ≥ 3 months. Exclude the target company itself and the teammate's own current employer.
+   - **Employer overlap:** same company (match on company profile URL; fall back to exact normalized name) where date ranges intersect. Overlap months = min(end A, end B) − max(start A, start B); open-ended roles end at the run date. Year-only `ends_at` values may be padded to `{day: 31, month: 12, year: YYYY}` even in the future — clamp future dates to today and label "approx (year-only)". Require ≥ 3 months. Exclude the target company itself and the teammate's own current employer.
    - **School overlap:** same school where attendance years intersect by ≥ 1 year.
    - Missing dates → keep as `unverified` and never rank it above a dated overlap.
 5. **Score each route (0–100):**
@@ -55,7 +58,7 @@ Guardrails: balance check first; dedupe domains (lookups bill on null); single-p
    - *To teammate:* "You and <leader> overlapped at <company> (<start>–<end>). Would you be open to asking if they'd take a short intro? Here's a forwardable note…"
    - *Forwardable:* 2–3 sentences, the reason for reaching out, an easy out ("no worries if not").
    Double opt-in: the leader is never contacted until the teammate confirms and the leader agrees.
-7. **Opt-in contact.** If `include_work_email=true`: `enrich_work_email(profile_url=<top leader>)`; pending → mark and continue. Use only after the intro is accepted.
+7. **Opt-in contact.** If `include_work_email=true`: `enrich_work_email(profile_url=<top leader>)`; it always queues (HTTP 202) → mark `pending (async)` and continue. Never quote a leader's `summary` verbatim in asks; use `headline` and `experiences[]`. Use only after the intro is accepted.
 8. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its API date (role and school dates as returned; run date for fetches).
 
 ## Output Format
@@ -78,8 +81,9 @@ graph LR
   "target": "globex.com",
   "run_date": "2026-12-15",
   "routes": [
-    {"rank": 1, "teammate_url": "", "leader_url": "", "type": "employer", "shared": "Initech", "overlap_start": "2019-04", "overlap_end": "2021-08", "overlap_months": 28, "verified_dates": true, "score": 95, "ask_to_teammate": "", "forwardable_note": "", "work_email_status": "not_requested"}
+    {"rank": 1, "teammate_url": "", "leader_url": "", "type": "employer", "shared": "Initech", "overlap_start": "2019-04", "overlap_end": "2021-08", "overlap_months": 28, "verified_dates": true, "score": 95, "ask_to_teammate": "", "forwardable_note": "", "work_email_status": "not_requested | pending (async)"}
   ],
+  "adjacent": [{"leader_url": "", "also_viewed": "", "source": "people_also_viewed"}],
   "credits_spent": 124
 }
 ```
@@ -95,4 +99,5 @@ graph LR
 | 503 | Retry once; then proceed with available profiles. |
 | No overlaps | Say "no date-verified overlaps found"; suggest widening `target_titles`; never invent a connection. |
 | Null lookup | Report the 2-credit charge; ask for a profile URL. |
-| `enrich_work_email` pending | Show "pending"; `callback_url` can deliver it later. |
+| Leader/teammate fails company-URL post-filter | Drop it; never route an intro through same-name or subsidiary profiles. |
+| `enrich_work_email` HTTP 202 | Show "pending (async)"; `callback_url` or dashboard logs deliver it later. |

@@ -1,4 +1,6 @@
 """Unit tests for parse_connections.py and build_war_room.py (stdlib unittest)."""
+import contextlib
+import io
 import json
 import os
 import sys
@@ -103,6 +105,33 @@ class ParseConnectionsTest(unittest.TestCase):
         finally:
             os.unlink(path)
 
+    def test_account_company_fallback_enables_company_colleague(self):
+        records = parse_connections.parse_connections_text(LINKEDIN_EXPORT)
+        stakeholder = [{"full_name": "Someone Else", "title": "Head of Procurement"}]
+        self.assertEqual(parse_connections.match_stakeholders(records, stakeholder), [])
+        matches = parse_connections.match_stakeholders(records, stakeholder, account_company="Globex LLC")
+        self.assertEqual([m["match_type"] for m in matches], ["company_colleague"])
+        self.assertEqual(matches[0]["connection"]["last_name"], "Lindqvist")
+
+    def test_stakeholder_company_overrides_account_company(self):
+        records = parse_connections.parse_connections_text(LINKEDIN_EXPORT)
+        matches = parse_connections.match_stakeholders(
+            records, [{"full_name": "Someone Else", "company": "Initech", "title": "Head of Procurement"}],
+            account_company="Globex")
+        self.assertEqual(matches, [])
+
+    def test_cli_company_flag_applies_account_company(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            csv_path, stakeholders_path = os.path.join(tmp, "c.csv"), os.path.join(tmp, "s.json")
+            with open(csv_path, "w", encoding="utf-8") as handle:
+                handle.write(LINKEDIN_EXPORT)
+            with open(stakeholders_path, "w", encoding="utf-8") as handle:
+                json.dump([{"full_name": "Someone Else", "title": "Head of Procurement"}], handle)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(parse_connections.main([csv_path, "--stakeholders", stakeholders_path, "--company", "Globex"]), 0)
+            self.assertEqual([m["match_type"] for m in json.loads(out.getvalue())], ["company_colleague"])
+
 
 SAMPLE_PAYLOAD = {
     "generated_at": "2026-12-15",
@@ -172,6 +201,31 @@ class BuildWarRoomTest(unittest.TestCase):
             self.assertEqual(build_war_room.main([src, dst]), 0)
             with open(dst, encoding="utf-8") as handle:
                 self.assertTrue(handle.read().startswith("<!DOCTYPE html>"))
+
+    def test_growth_label_defaults_to_six_months(self):
+        acct = {"name": "A", "as_of": "2026-12-15", "overview": {"growth_6m_pct": 8.2}}
+        self.assertEqual(build_war_room.growth_window_label(acct), "6m growth")
+        self.assertIn("6m growth", build_war_room.render_overview(acct))
+        self.assertIn("+8.2%", build_war_room.render_overview(acct))
+
+    def test_growth_label_six_month_snapshot(self):
+        acct = {"name": "A", "as_of": "2026-12-15", "snapshot_date": "2026-06-15", "overview": {}}
+        self.assertEqual(build_war_room.growth_window_label(acct), "6m growth")
+
+    def test_growth_label_from_eighteen_month_snapshot(self):
+        acct = {"name": "A", "as_of": "2026-12-01", "snapshot_date": "2025-06-01", "overview": {"growth_pct": 31.0}}
+        out = build_war_room.render_overview(acct)
+        self.assertIn("18m growth (since 2025-06-01)", out)
+        self.assertIn("+31.0%", out)
+        self.assertNotIn(">6m growth<", out)
+
+    def test_growth_label_explicit_and_overview_snapshot(self):
+        acct = {"name": "A", "as_of": "2026-12-01", "overview": {"growth_window_label": "18m growth", "snapshot_date": "2026-06-01"}}
+        self.assertEqual(build_war_room.growth_window_label(acct), "18m growth")
+        acct["overview"].pop("growth_window_label")
+        self.assertEqual(build_war_room.growth_window_label(acct), "6m growth")
+        acct["overview"]["snapshot_date"] = "not-a-date"
+        self.assertEqual(build_war_room.growth_window_label(acct), "6m growth")
 
 
 if __name__ == "__main__":

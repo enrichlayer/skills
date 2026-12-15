@@ -6,6 +6,7 @@
     "assertions": [
       "Calls enrich_employee_list with sort_by=\"recently-joined\", a boolean_role_search, and enrich_profiles=\"enrich\"",
       "Keeps page_size at 10 or below",
+      "Passes coy_name_match=\"exclude\" and keeps only leaders whose experiences[] match the account company_linkedin_profile_url",
       "Computes days in role from starts_at and the run date"
     ]
   },
@@ -15,7 +16,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile"],
     "assertions": [
       "Calls enrich_person_search with past_company_name and current_role_after in YYYY-MM-DD",
-      "Verifies current employer through enrich_person_profile before counting a match",
+      "Verifies current employer through enrich_person_profile with use_cache=\"if-present\" (budgeted +1 per URL-only search result) before counting a match",
       "Quotes the estimate and asks for confirmation above 20 credits"
     ]
   },
@@ -25,7 +26,9 @@
     "expected_tools": ["enrich_company_lookup", "enrich_job_search", "enrich_job_profile"],
     "assertions": [
       "Uses search_id with a migration keyword on enrich_job_search",
-      "Confirms wording via enrich_job_profile and quotes it with the posting date",
+      "Confirms wording from enrich_job_profile job_description and quotes it with the posting date",
+      "Does not rely on job_functions or apply_url; records seniority_level and total_applicants",
+      "Retries enrich_job_search once on HTTP 503",
       "Distinguishes confirmed description matches from title-only matches"
     ]
   },

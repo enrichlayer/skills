@@ -2,19 +2,19 @@
   {
     "id": "hiring-intent-domain-list",
     "prompt": "We sell SOC 2 compliance automation. Check acme.com, globex.com and initech.com for hiring intent this month.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_job_count", "enrich_job_search", "enrich_employee_list"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_job_search", "enrich_employee_list"],
     "assertions": [
       "Shows the product-to-keyword mapping before spending credits",
-      "Uses when=\"past-month\" on enrich_job_count and enrich_job_search",
+      "Uses when=\"past-month\" on enrich_job_search and reports 10+ when next_page_no is present",
       "Uses search_id from the resolved company profile",
-      "Skips job search for accounts with zero matching openings",
+      "Skips the hiring-manager step for accounts with zero matching openings",
       "Every posting row carries a posted date and age in days"
     ]
   },
   {
     "id": "hiring-intent-icp-search",
     "prompt": "Find 10 US fintech companies with 200-1000 employees hiring RevOps people and rank them.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_job_count", "enrich_job_search"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_job_search"],
     "assertions": [
       "Calls enrich_company_search with enrich_profiles=\"enrich\" and page_size 10",
       "Quotes a credit estimate over 20 credits and asks for confirmation",
@@ -24,11 +24,12 @@
   {
     "id": "hiring-intent-work-email-pending",
     "prompt": "For acme.com's data engineering hiring, find the hiring manager and get their work email.",
-    "expected_tools": ["enrich_company_lookup", "enrich_job_count", "enrich_job_search", "enrich_employee_list", "enrich_work_email"],
+    "expected_tools": ["enrich_company_lookup", "enrich_job_search", "enrich_employee_list", "enrich_work_email"],
     "assertions": [
       "Calls enrich_employee_list with enrich_profiles=\"enrich\" and page_size no higher than 10",
-      "Falls back to enrich_role_lookup only if the employee list is empty",
-      "Reports a pending work email as pending instead of inventing an address"
+      "Passes coy_name_match=\"exclude\" and keeps only managers whose experiences[] match the account company_linkedin_profile_url with ends_at null",
+      "Does not use enrich_role_lookup as the primary path; mentions it only as an optional 3-credit fast try",
+      "Reports the work email as pending (async) instead of inventing an address"
     ]
   }
 ]

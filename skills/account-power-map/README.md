@@ -10,7 +10,7 @@ See who holds influence at a target account: leaders who worked together before 
 
 ## Credit estimate
 
-Target only ≈ 82 credits (the 10-leader `boolean_role_search` pull is 80). Each customer adds ~22–27. Target + 3 customers ≈ 148–163. You confirm before it runs.
+Target only ≈ 82 credits (the 10-leader `boolean_role_search` pull is 80). Each customer adds ~22 (lookup 2 + up to 5 URL-only search results at 3 + a follow-up `enrich_person_profile(use_cache="if-present")` at 1 each). Target + 3 customers ≈ 148. Leaders are pulled with `coy_name_match="exclude"` and kept only if currently at the exact target company URL; `people_also_viewed[]` on enriched leaders is shown as bonus adjacency context. You confirm before it runs.
 
 ## Output preview
 

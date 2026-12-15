@@ -40,15 +40,15 @@ Charge-on-null: always try `lookup_depth="superficial"` first on `enrich_reverse
 2. **Resolve the attendee.**
    - URL given → go to step 3.
    - Email given → `enrich_disposable_email(email=<email>)`. If `is_disposable_email` is true, triage ends with "low-quality lead" (0 credits). Otherwise `enrich_reverse_email(email=<email>, lookup_depth="superficial")`. No match → report and stop.
-3. **Person.** `enrich_person_profile(profile_url=<url>, extra="include", skills="include")`. Extract headline, current role + `starts_at`, prior 3 roles, education, top skills, the 3 most recent `activities` and `articles` with dates.
-4. **Company.** From the current experience's company profile URL: `enrich_company_profile(url=<company url>, funding_data="include")`. Extract size, industry, last funding round + date, 3 newest `updates[]` with `posted_on`, `search_id`.
-5. **Hiring.** `enrich_job_search(search_id=<id>, when="past-month")`; summarize count by function and 3 newest titles.
+3. **Person.** `enrich_person_profile(profile_url=<url>, extra="include", skills="include")`. Lead with `activities[]` (live profiles carry up to ~38 rich posts — the best talking-point source), then `headline`, current role + `starts_at`, prior 3 roles from `experiences[]`, education, top skills. `articles[]` is often empty — use it only if present. **Never quote `summary` verbatim** (polluted/lorem-ipsum text has been observed on real profiles); do not paraphrase it either unless it is clearly coherent and corroborated by `experiences[]`. Year-only `ends_at` values may be padded to `{day: 31, month: 12, year: YYYY}` even in the future — clamp future dates to today and label "approx (year-only)".
+4. **Company.** From the current experience's company profile URL: `enrich_company_profile(url=<company url>, funding_data="include")`. Extract size, industry, last funding round + date, the newest dated `updates[]` with `posted_on` (a primary talking-point source), `search_id`.
+5. **Hiring.** `enrich_job_search(search_id=<id>, when="past-month")` (retry once on HTTP 503); count = `len(job)` if `< 10` and no `next_page_no`, else `"10+"`; summarize by function and the 3 newest titles (`list_date` is an ISO `"YYYY-MM-DD"` string).
 6. **Mode-specific synthesis:**
    - **triage:** fit verdict (`Pursue` / `Nurture` / `Disqualify`) from seniority (Director+ → strong), company size vs. ICP, and free/disposable email. Skip step 5 to save credits.
-   - **pre-call:** 3 talking points, each tied to a dated fact (new role, funding, update, hiring trend); 1 rapport hook from activities/articles/education.
+   - **pre-call:** 3 talking points, each tied to a dated fact (new role, funding, update, hiring trend); 1 rapport hook from `activities[]` first, then education; `articles[]` only if non-empty.
    - **discovery:** 5 open questions mapped to observed signals, likely pains for their function, and success criteria to confirm on the call.
 7. **Date math.** Days in role = `meeting_date` − `starts_at`; days since funding = `meeting_date` − announced date.
-8. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its API date. If `activities` or `articles` are empty, say so; never invent a post.
+8. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its API date. If `activities` or `articles` are empty, say "none on file" gracefully and fall back to `headline`, `experiences[]`, and company `updates[]`; never invent a post. Never quote `summary` verbatim.
 
 ## Output Format
 
@@ -88,4 +88,6 @@ Charge-on-null: always try `lookup_depth="superficial"` first on `enrich_reverse
 | 429 | Back off and retry the same call (max 3 tries). |
 | 503 | Retry once; then mark the section "temporarily unavailable". |
 | No reverse-email match | Report "not resolvable from email"; ask for a profile URL; do not guess. |
+| Empty `articles[]` / `activities[]` | "none on file"; lean on `headline`, `experiences[]`, company `updates[]`. |
+| Junk/placeholder `summary` | Ignore it; never quote `summary` in the brief. |
 | No `search_id` / no jobs | Hiring line reads "no postings returned in the past month". |

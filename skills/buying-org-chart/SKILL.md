@@ -26,11 +26,13 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain → company `url` (skip if URL given). |
-| `enrich_employee_count` | 1 | Size check before tiered pulls. |
+| `enrich_employee_count` | 1 with `use_cache="if-present"` (required — omitting it returns HTTP 400 on `if-recent` accounts) | Size check before tiered pulls. |
 | `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee) = `10 + 7N` per tier; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page per call | One query per tier. |
+| `enrich_person_search` (fallback) | 3 per URL returned (URL-only in MCP: `results[].profile` is `null`) | Only if a key executive tier comes back empty after post-filtering. |
+| `enrich_person_profile` (fallback) | 1 each with `use_cache="if-present"` | Enrich each fallback search URL. |
 | `enrich_person_picture` | 0 | Headshot URL per person. |
 
-**Estimate:** 2 + 1 + tiers × (10 + per_tier × 7). Default 4 tiers × 10 = up to **323 credits**; a lean 3 tiers × 5 = 138. No `sort_by` is used (it would add `+50`/call and `+10`/employee). Quote the maximum and confirm (always > 20).
+**Estimate:** 2 + 1 + tiers × (10 + per_tier × 7). Default 4 tiers × 10 = up to **323 credits**; a lean 3 tiers × 5 = 138. Optional executive fallback: +4 per person found (`enrich_person_search` 3 + `enrich_person_profile` 1), e.g. `page_size="3"` → ≤ 12 per missed tier. No `sort_by` is used (it would add `+50`/call and `+10`/employee). Quote the maximum and confirm (always > 20).
 
 Guardrails: balance check first; confirm before the tier pulls; `enrich_company_lookup` bills on null so never retry it; because each call returns one page of at most 10 enriched profiles, a full tier is flagged "first 10 only — there may be more".
 
@@ -38,8 +40,8 @@ Guardrails: balance check first; confirm before the tier pulls; `enrich_company_
 
 1. **Pre-flight.** `enrich_credit_balance`.
 2. **Resolve.** `enrich_company_lookup(company_domain=<domain>)` → `url`. Null → stop.
-3. **Size check.** `enrich_employee_count(url=<url>, employment_status="current")`. If < 50, suggest 2 tiers with `per_tier="5"`; quote the final estimate and confirm.
-4. **Tiered pulls** (one call each, `employment_status="current"`, `enrich_profiles="enrich"`, `page_size="<per_tier>"`):
+3. **Size check.** `enrich_employee_count(url=<url>, employment_status="current", use_cache="if-present", coy_name_match="exclude")`. If < 50, suggest 2 tiers with `per_tier="5"`; quote the final estimate and confirm.
+4. **Tiered pulls** (one call each, `coy_name_match="exclude"`, `employment_status="current"`, `enrich_profiles="enrich"`, `page_size="<per_tier>"`):
    | Tier | `boolean_role_search` (example for Marketing) |
    |---|---|
    | C | `CMO OR "Chief Marketing Officer" OR "Chief Growth Officer"` |
@@ -47,6 +49,8 @@ Guardrails: balance check first; confirm before the tier pulls; `enrich_company_
    | Director | `"Director of Marketing" OR "Marketing Director" OR "Head of Marketing"` |
    | Manager | `"Marketing Manager" OR "Manager, Marketing"` |
    Boolean rules: quote multi-word titles, uppercase `OR`/`AND`/`NOT`, use `NOT` to exclude neighbors (e.g. `NOT "Product Marketing"` when not wanted). Dedupe people returned in more than one tier, keeping the higher tier.
+   **Strict company filter:** `coy_name_match` defaults to `"include"` and pulls same-name companies (live: an unrelated `stripe-ca` profile for Stripe). Keep a person only if their `experiences[]` contains an entry whose normalized `company_linkedin_profile_url` equals the target URL with `ends_at == null`; drop subsidiaries/parent orgs unless the user asked for them, and report the dropped count.
+   **Executive fallback:** if the C or VP tier is empty after filtering, offer `enrich_person_search(current_company_profile_url=<url>, current_role_title=<tier titles>, page_size="3")` and enrich each returned URL with `enrich_person_profile(profile_url=<url>, use_cache="if-present")` (+1 each), applying the same company-URL check. Quote the extra cost first.
 5. **Photos.** `enrich_person_picture(person_profile_url=<url>)` for each person (0 credits).
 6. **Infer structure.**
    - Parent of each node = the person in the tier above with the closest matching sub-function keyword in the title (e.g. "Demand Gen"); otherwise the most senior person in the tier above.
@@ -94,5 +98,7 @@ graph TD
 | 404 | Company not found — stop; ask for a company profile URL. |
 | 429 | Back off and retry the same tier call (max 3 tries). |
 | 503 | Retry once; then render that tier as "unavailable". |
+| `enrich_employee_count` HTTP 400 | `use_cache` was omitted — re-run with `use_cache="if-present"`. |
+| Person fails company-URL post-filter | Drop (same-name/subsidiary noise); never place them in the chart. |
 | Empty tier | Show "no current matches for this title query"; suggest a broader query; no placeholder people. |
 | Null lookup | Stop and report the 2-credit charge. |

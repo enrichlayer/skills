@@ -106,8 +106,10 @@ def _role_overlap(a, b):
     return len(ta & tb) / len(ta | tb)
 
 
-def match_stakeholders(connections, stakeholders, role_threshold=0.5):
+def match_stakeholders(connections, stakeholders, role_threshold=0.5, account_company=""):
     """Match stakeholders ({full_name, company, title, profile_url}) to connections.
+
+    Stakeholders without a "company" inherit `account_company` (the target account name).
 
     Match order: exact profile URL, normalized full name (only when companies match or either
     company is unknown), then same company + role overlap ("company_colleague"). Same-name
@@ -122,7 +124,7 @@ def match_stakeholders(connections, stakeholders, role_threshold=0.5):
     for s in stakeholders:
         url = (s.get("profile_url") or "").rstrip("/").lower()
         name = normalize_text(s.get("full_name"))
-        company = normalize_company(s.get("company"))
+        company = normalize_company(s.get("company") or account_company)
         if url and url in by_url:
             matches.append({"stakeholder": s, "connection": by_url[url], "match_type": "profile_url"})
             continue
@@ -149,12 +151,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("csv_path")
     parser.add_argument("--stakeholders", help="JSON file with a list of stakeholder objects")
+    parser.add_argument("--company", default="", help="Account name used for stakeholders that omit \"company\"")
     args = parser.parse_args(argv)
     connections = parse_connections_file(args.csv_path)
     if args.stakeholders:
         with open(args.stakeholders, encoding="utf-8") as handle:
             stakeholders = json.load(handle)
-        json.dump(match_stakeholders(connections, stakeholders), sys.stdout, indent=2)
+        json.dump(match_stakeholders(connections, stakeholders, account_company=args.company), sys.stdout, indent=2)
     else:
         json.dump(connections, sys.stdout, indent=2)
     sys.stdout.write("\n")

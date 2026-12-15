@@ -4,7 +4,8 @@
     "prompt": "Build the marketing org chart at acme.com.",
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_count", "enrich_employee_list", "enrich_person_picture"],
     "assertions": [
-      "Runs enrich_employee_count before the tiered pulls",
+      "Runs enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" before the tiered pulls",
+      "Passes coy_name_match=\"exclude\" and keeps only people whose experiences[] match the target company_linkedin_profile_url with ends_at null",
       "Makes one enrich_employee_list call per tier with page_size no higher than 10 and enrich_profiles=\"enrich\"",
       "Uses employment_status=\"current\"",
       "Labels the chart and every edge as inferred",
@@ -27,7 +28,8 @@
     "expected_tools": ["enrich_company_lookup", "enrich_employee_count", "enrich_employee_list"],
     "assertions": [
       "Suggests fewer tiers after a small headcount",
-      "Shows empty tiers as no matches rather than inventing people"
+      "Shows empty tiers as no matches rather than inventing people",
+      "Offers an enrich_person_search plus enrich_person_profile(use_cache=\"if-present\") fallback for a missing executive tier"
     ]
   }
 ]

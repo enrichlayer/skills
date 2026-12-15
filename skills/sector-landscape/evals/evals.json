@@ -5,7 +5,8 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_company_picture"],
     "assertions": [
       "Proposes 4-6 sub-categories and lets the user edit before spending credits",
-      "Uses enrich_company_search with description keywords and enrich_profiles=enrich",
+      "Uses enrich_company_search with description keywords, an employee_count_min floor and enrich_profiles=enrich, reporting total_result_count for market size",
+      "Verifies funding via enrich_company_profile with funding_data and extra included and use_cache=\"if-present\", reading extra.total_funding_amount first",
       "Uses free enrich_company_picture for logos",
       "Produces a self-contained HTML grid with no external assets"
     ]
@@ -16,7 +17,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_company_picture"],
     "assertions": [
       "Uses page_size=5 and region or country filters",
-      "Expands via similar_companies and confirms fit with enrich_company_profile funding_data=include",
+      "Expands via similar_companies and confirms fit with enrich_company_profile funding_data=include and extra=include",
       "Every company row has an as_of date"
     ]
   },

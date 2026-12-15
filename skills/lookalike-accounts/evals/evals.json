@@ -6,14 +6,15 @@
     "assertions": [
       "Calls enrich_company_lookup with company_domain and enrich_profile set to enrich for each seed",
       "Calls enrich_company_profile with categories and funding_data included",
-      "Counts similar_companies overlap across seeds",
+      "Uses similar_companies[] as the primary engine and ranks candidates by multi-seed frequency",
+      "Runs enrich_company_search only as a fallback when similar_companies yields too few candidates, with an employee_count_min floor of at least 11",
       "Every lookalike has explicit match_reasons"
     ]
   },
   {
     "id": "lookalike-unresolved-seed",
     "prompt": "Lookalikes for acme.com, not-a-real-co-xyz.com, ledgerly.io, billpath.com",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_company_search"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile"],
     "assertions": [
       "Marks the null seed as unresolved and notes the 2 credits charged",
       "Does not retry the null domain with guessed spellings"
@@ -24,7 +25,8 @@
     "prompt": "Find companies like acme.com",
     "expected_tools": [],
     "assertions": [
-      "Asks for at least 3 seed domains before spending credits"
+      "Asks for at least 3 seed domains before spending credits",
+      "Does not call any paid tool before the seeds are provided"
     ]
   }
 ]

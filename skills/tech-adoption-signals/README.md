@@ -11,7 +11,9 @@ Evidence-based "who uses what" prospecting from job postings and employee skills
 ## Credit estimate
 
 - Account mode: ~9 credits per account per tool.
-- Discovery mode: ~40–50 credits per tool for 10 people.
+- Discovery mode: ~40 credits per tool for 10 people (person search returns URLs only, so each is followed by a 1-credit `enrich_person_profile` with `use_cache="if-present"`).
+
+Job evidence comes from each posting's `job_description` (plus `seniority_level` and `total_applicants`), not the often-empty `job_functions` or `apply_url`; job searches are retried once on a 503.
 
 Balance is checked first, and batches above 20 credits need your confirmation.
 

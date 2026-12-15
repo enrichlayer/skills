@@ -1,6 +1,6 @@
 # Founder Diligence
 
-Evidence-only diligence on a startup's founders: funding history, founder education and prior roles, GitHub ID when listed, and verification of claimed prior exits against the prior employer's Enrich Layer acquisition/exit data.
+Evidence-only diligence on a startup's founders: funding history (total from `extra.total_funding_amount`), verified career progression, prior company scale, education, recent activity, and verification of claimed prior exits against the prior employer's Enrich Layer acquisition/exit data.
 
 ## Example prompts
 
@@ -10,7 +10,7 @@ Evidence-only diligence on a startup's founders: funding history, founder educat
 
 ## Credit estimate
 
-~77 credits for 4 founders with 2 prior-employer checks each (lookup 2, target profile 5, founder list via `boolean_role_search` + enriched profiles 38, founder profiles 8, prior employers 24). Confirmed before running.
+~77 credits for 4 founders with 2 prior-employer checks each (lookup 2, target profile 5, founder list via `boolean_role_search` + enriched profiles 38, founder profiles 8, prior employers 24). Confirmed before running. Scoring ignores fields that are usually empty live (GitHub ID, publications, patents, `exit_data`) and shows them as "not on file"; profile summaries are never quoted.
 
 ## Output preview
 

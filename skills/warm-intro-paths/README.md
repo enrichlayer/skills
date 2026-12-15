@@ -10,7 +10,7 @@ Find out which of your teammates actually worked or studied alongside leaders at
 
 ## Credit estimate
 
-Domain mode ≈ 124 credits (10 enriched teammates 40 + 10 leaders via `boolean_role_search` 80 + lookups). URL mode with 5 teammates ≈ 87–92. A work email adds 3 (refunded if not found). You confirm before it runs.
+Domain mode ≈ 124 credits (10 enriched teammates 40 + 10 leaders via `boolean_role_search` 80 + lookups). URL mode with 5 teammates ≈ 87. Team and leader pulls use `coy_name_match="exclude"` and keep only people currently at the exact company URL, so same-name companies never become intro routes. An optional `enrich_person_search` fallback for missed leaders costs ~4 per person (search 3 + a 1-credit `enrich_person_profile` with `use_cache="if-present"`). `people_also_viewed[]` is shown as bonus context. A work email adds 3 (charged up front, refunded if not found; async, shown as `pending (async)`). You confirm before it runs.
 
 ## Output preview
 

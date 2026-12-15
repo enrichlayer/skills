@@ -4,7 +4,8 @@
     "prompt": "Find warm intro paths from mycompany.com to finance leaders at globex.com.",
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list"],
     "assertions": [
-      "Pulls both team and target with enrich_employee_list using enrich_profiles=\"enrich\" and page_size no higher than 10",
+      "Pulls both team and target with enrich_employee_list using coy_name_match=\"exclude\", enrich_profiles=\"enrich\" and page_size no higher than 10",
+      "Keeps only leaders whose experiences[] match the target company_linkedin_profile_url with ends_at null",
       "Only counts employer overlaps where date ranges intersect by at least 3 months",
       "Shows overlap start, end and months for each route",
       "Drafts double-opt-in asks for the top routes"
@@ -15,7 +16,8 @@
     "prompt": "These are my 5 teammates' profile URLs. Who can intro me to Acme's CRO?",
     "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_lookup", "enrich_employee_list"],
     "assertions": [
-      "Calls enrich_person_profile once per teammate URL",
+      "Calls enrich_person_profile with use_cache=\"if-present\" once per teammate URL",
+      "Clamps future year-only ends_at dates to today before computing overlap months",
       "Ranks undated overlaps below date-verified overlaps",
       "Excludes the target company itself as a shared employer"
     ]
@@ -26,7 +28,7 @@
     "expected_tools": ["enrich_company_lookup", "enrich_employee_list", "enrich_work_email"],
     "assertions": [
       "Reports no date-verified overlaps honestly when none exist",
-      "Treats a pending work email as pending",
+      "Marks the work email pending (async)",
       "Does not invent connections"
     ]
   }

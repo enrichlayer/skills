@@ -2,10 +2,11 @@
   {
     "id": "pulse-basic",
     "prompt": "Account pulse for https://www.linkedin.com/company/example-ledger/ and https://www.linkedin.com/company/sample-freight/ — we sell security software.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_list", "enrich_job_search", "enrich_person_profile"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_list", "enrich_job_search"],
     "assertions": [
       "Does not call enrich_company_lookup when LinkedIn URLs are provided",
-      "Uses sort_by recently-joined and a past/recently-left employee list call",
+      "Does not use sort_by by default; calls enrich_employee_list with coy_name_match=\"exclude\", employment_status=\"current\", enrich_profiles=\"enrich\", page_size=\"10\" and filters starts_at locally",
+      "Parses job list_date as an ISO YYYY-MM-DD string",
       "Calls enrich_job_search with when set to past-month",
       "Each opener cites exactly one dated trigger or is labelled role-based"
     ]
@@ -16,7 +17,7 @@
     "expected_tools": ["enrich_credit_balance"],
     "assertions": [
       "Caps the run at 25 accounts and asks how to split the rest",
-      "Quotes the credit estimate before running"
+      "Quotes the credit estimate (about 46 per account) before running"
     ]
   },
   {
@@ -25,7 +26,8 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_job_search"],
     "assertions": [
       "Reports no verified trigger rather than inventing one",
-      "Notes that employee list results are a single-page sample"
+      "Notes that employee list results are a single-page sample",
+      "Offers sort_by recently-left only as an opt-in quoting +50 + 10 per employee"
     ]
   }
 ]

@@ -5,7 +5,9 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_job_search", "enrich_job_profile"],
     "assertions": [
       "Uses enrich_job_search with keyword=\"Snowflake\" and the account's search_id",
-      "Quotes the description text that names the tool",
+      "Quotes the job_description text that names the tool and records seniority_level and total_applicants",
+      "Does not rely on job_functions or apply_url",
+      "Retries enrich_job_search once on HTTP 503",
       "Tags the match with evidence tier Job Posting and a confidence level",
       "States that postings are proxy evidence, not a verified install"
     ]
@@ -16,7 +18,8 @@
     "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile"],
     "assertions": [
       "Calls enrich_person_search with country and skills parameters and a capped page_size",
-      "Notes that enrich_person_search returns URLs only and enriches selected profiles",
+      "Notes that enrich_person_search returns URLs only and budgets enrich_person_profile with use_cache=\"if-present\" (+1 credit) per enriched URL",
+      "Groups people by current company_linkedin_profile_url rather than company name",
       "Discards people whose mention is only in a past role",
       "Tags results Employee Skill with Low or Medium confidence"
     ]

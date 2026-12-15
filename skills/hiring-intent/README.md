@@ -10,7 +10,7 @@ Find companies that are actively staffing the team that would buy your product, 
 
 ## Credit estimate
 
-About 52 credits per account (enriched lookup 3, job count 2, job search 2, a 5-profile `boolean_role_search` manager list 45). Accounts with zero matching openings stop after ~5 credits. Work emails add 3 each and are refunded when not found. The skill checks your balance and asks before spending more than 20 credits.
+About 50 credits per account (enriched lookup 3, one `enrich_job_search` 2 — shown as "10+" when more postings exist — and a 5-profile `boolean_role_search` manager list 45 with `coy_name_match="exclude"` and a strict company-URL filter). Accounts with zero matching openings stop after ~5 credits. `enrich_role_lookup` is only an optional fast try (3 credits even on no match). Work emails add 3 each (charged up front, refunded when not found; async, so they show as `pending (async)`). The skill checks your balance and asks before spending more than 20 credits.
 
 ## Output preview
 

@@ -4,7 +4,8 @@
     "prompt": "Power map globex.com's leadership.",
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list"],
     "assertions": [
-      "Calls enrich_employee_list with a boolean_role_search, enrich_profiles=\"enrich\" and page_size no higher than 10",
+      "Calls enrich_employee_list with coy_name_match=\"exclude\", a boolean_role_search, enrich_profiles=\"enrich\" and page_size no higher than 10",
+      "Drops leaders whose experiences[] lack the target company_linkedin_profile_url with ends_at null",
       "Lists alliances only where prior-employer dates overlap by at least 3 months",
       "Labels alliances as inferred",
       "Ranks power centers with the documented influence score"
@@ -16,7 +17,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list", "enrich_person_search", "enrich_person_profile"],
     "assertions": [
       "Calls enrich_person_search with current_company_profile_url and past_company_profile_url and a capped page_size",
-      "Notes that enrich_person_search returns URLs only and enriches the returned URLs",
+      "Notes that enrich_person_search returns URLs only and budgets enrich_person_profile with use_cache=\"if-present\" (+1 credit) per returned URL",
       "Shows which target leaders each customer-side person overlapped with"
     ]
   },
@@ -27,6 +28,7 @@
     "assertions": [
       "Lists feeder companies with at least two leaders",
       "Groups shared schools and marks overlapping years",
+      "Clamps future year-only ends_at dates to today and labels them approx",
       "Does not invent relationships when no overlaps exist"
     ]
   }

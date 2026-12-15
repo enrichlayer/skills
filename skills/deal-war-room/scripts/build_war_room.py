@@ -11,7 +11,9 @@ Input shape (all keys optional except accounts[].name):
     "name": "Acme Robotics", "domain": "acme.example", "as_of": "2026-12-15",
     "overview": {"industry": "...", "hq": "...", "employee_count": 420,
                  "growth_6m_pct": 8.2, "growth_12m_pct": 15.0, "funding_total_usd": 52000000,
+                 "growth_pct": 8.2, "growth_window_label": "6m growth", "snapshot_date": "2026-06-15",
                  "summary": "..."},
+    "snapshot_date": "2026-06-15",
     "stakeholders": [{"full_name": "...", "title": "...", "role": "Champion",
                       "profile_url": "...", "work_email": "...", "email_status": "found|pending|not_found",
                       "connection": "Jane Doe (1st-degree)", "source_date": "2026-12-15"}],
@@ -21,6 +23,7 @@ Input shape (all keys optional except accounts[].name):
   }]
 }
 """
+import datetime
 import html
 import math
 import json
@@ -117,13 +120,39 @@ def fmt_usd(value):
     return "&mdash;" if num is None else "$%s" % format(int(round(num)), ",")
 
 
+def parse_iso_date(value):
+    """Return a date for a "YYYY-MM-DD" string (longer ISO datetimes are truncated); None otherwise."""
+    try:
+        return datetime.date.fromisoformat(str(value or "")[:10])
+    except ValueError:
+        return None
+
+
+def growth_window_label(acct):
+    """Label for the growth card: explicit label, else months between snapshot_date and as_of, else "6m growth"."""
+    ov = acct.get("overview") or {}
+    label = str(ov.get("growth_window_label") or "").strip()
+    if label:
+        return label
+    snap_text = acct.get("snapshot_date") or ov.get("snapshot_date")
+    snap = parse_iso_date(snap_text)
+    as_of = parse_iso_date(acct.get("as_of"))
+    if snap and as_of:
+        months = max(1, round((as_of - snap).days / 30.4375))
+        if months == 6:
+            return "6m growth"
+        return "%dm growth (since %s)" % (months, snap.isoformat())
+    return "6m growth"
+
+
 def render_overview(acct):
     ov = acct.get("overview") or {}
+    growth_pct = ov.get("growth_pct", ov.get("growth_6m_pct"))
     cards = [
         ("Industry", esc(ov.get("industry"))),
         ("HQ", esc(ov.get("hq"))),
         ("Employees", esc(ov.get("employee_count"))),
-        ("6m growth", fmt_pct(ov.get("growth_6m_pct"))),
+        (esc(growth_window_label(acct)), fmt_pct(growth_pct)),
         ("12m growth", fmt_pct(ov.get("growth_12m_pct"))),
         ("Total funding", fmt_usd(ov.get("funding_total_usd"))),
     ]

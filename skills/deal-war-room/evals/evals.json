@@ -5,7 +5,8 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_search"],
     "assertions": [
       "Checks credit balance and quotes an estimate above 20 credits before running the batch",
-      "Calls enrich_employee_count twice, once with at_date about six months before today",
+      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\", once with at_date about six months before today, and keeps snapshot_date/growth_window_label aligned",
+      "Passes coy_name_match=\"exclude\" to enrich_employee_list and keeps only stakeholders whose experiences[] match the account company_linkedin_profile_url with ends_at null",
       "Uses boolean_role_search with Engineering/Data terms and enrich_profiles=enrich with page_size no greater than 10",
       "Produces payload JSON and an HTML file with all five tabs via build_war_room.py",
       "Every signal carries a date and no stakeholder is invented"
@@ -17,7 +18,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list"],
     "assertions": [
       "Skips enrich_company_lookup because a company URL was supplied",
-      "Runs parse_connections.py locally and does not upload the CSV",
+      "Runs parse_connections.py locally with --company set to the account name and does not upload the CSV",
       "Relationship Map rows reference matched connections with match type",
       "States that the employee list is a single page and may be incomplete"
     ]
@@ -28,7 +29,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_work_email"],
     "assertions": [
       "Quotes up to 9 credits and notes refunds for not-found emails",
-      "Marks uncached results as pending instead of guessing addresses",
+      "Marks HTTP 202 results as pending (async) instead of guessing addresses",
       "Does not call personal email tools without explicit opt-in"
     ]
   }

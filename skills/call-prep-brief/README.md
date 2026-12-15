@@ -14,7 +14,7 @@ A one-screen, dated brief before any conversation. Three modes:
 
 ## Credit estimate
 
-Triage 0–5 · Pre-call ≈ 6 per attendee company (≈ 8 when the `if-recent` cache default adds 1 to each profile call) · Discovery ≈ 6–14. Larger meetings over 20 credits require confirmation.
+Triage 0–5 · Pre-call ≈ 6 per attendee company (≈ 8 when the `if-recent` cache default adds 1 to each profile call) · Discovery ≈ 6–14. Larger meetings over 20 credits require confirmation. Talking points lead with the attendee's recent `activities[]`, `headline`, career history, and dated company `updates[]`; the profile `summary` is never quoted (junk text has been seen on real profiles), and empty `articles[]` are reported as "none on file".
 
 ## Output preview
 

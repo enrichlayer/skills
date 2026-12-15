@@ -8,7 +8,7 @@ Give it 3–5 of your best customer domains; get back ranked lookalike companies
 - "Find accounts like these four domains but exclude ones we already sell to."
 
 ## Credit estimate
-≈ 6 credits per seed + 4 per search result (5 seeds, 15 results ≈ 90). Confirmation required.
+≈ 6 credits per seed (5 seeds ≈ 30). Lookalikes come primarily from the seeds' LinkedIn `similar_companies[]` lists (about 10 strong peers each), ranked by how many seeds list them. Only if that yields too few candidates does a fallback `enrich_company_search` run (4 per result, with an `employee_count_min` floor of at least 11 to reject tiny shells; worst case ≈ 90). Confirmation required.
 
 ## Output preview
 

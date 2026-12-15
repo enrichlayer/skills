@@ -2,20 +2,22 @@
   {
     "id": "radar-series-a",
     "prompt": "Funding radar: US fintech Series A in the last 90 days, find the CFO.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_role_lookup"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_employee_list"],
     "assertions": [
       "Maps series-a to funding_amount_min 5000000 and funding_amount_max 19999999",
       "Sets funding_raised_after to today minus 90 days",
-      "Verifies funding_type and investor_list via enrich_company_profile",
+      "Applies an employee_count_min floor on enrich_company_search",
+      "Verifies funding_type and investor_list via enrich_company_profile with funding_data and extra included and use_cache=\"if-present\", reading extra.total_funding_amount first",
+      "Finds buyers with enrich_employee_list coy_name_match=\"exclude\" and a strict company_linkedin_profile_url / ends_at null post-filter instead of enrich_role_lookup",
       "Does not call enrich_work_email without opt-in"
     ]
   },
   {
     "id": "radar-with-email",
     "prompt": "UK climate tech seed rounds this quarter with work emails for the CEO.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_role_lookup", "enrich_work_email"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_employee_list", "enrich_work_email"],
     "assertions": [
-      "Reports pending work emails with status pending",
+      "Reports work emails as pending (async)",
       "Excludes unverified rounds from buyer lookups"
     ]
   },
@@ -25,7 +27,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile"],
     "assertions": [
       "Labels rounds whose funding_type differs from series B as stage mismatch",
-      "Warns that enrich_role_lookup charges on null before calling it"
+      "Mentions enrich_role_lookup only as an optional fast try that charges 3 credits even on null"
     ]
   }
 ]

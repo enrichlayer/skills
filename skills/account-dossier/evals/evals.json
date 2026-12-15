@@ -5,7 +5,9 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_search"],
     "assertions": [
       "Calls enrich_company_profile with categories, funding_data, exit_data, acquisitions and extra set to include",
-      "Calls enrich_employee_count twice, once with at_date in YYYY-MM-DD",
+      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\", once with at_date in YYYY-MM-DD",
+      "Reads extra.total_funding_amount first for total funding",
+      "Renders empty acquisitions.acquired as no acquisition data on file, not 0",
       "Computes headcount delta percentage correctly",
       "Uses search_id with when=\"past-month\" on enrich_job_search",
       "Quotes about 58–62 credits and asks for confirmation"
@@ -26,9 +28,11 @@
     "prompt": "Research globex.com for a deal, focus on security leaders, and get the buyer's work email.",
     "expected_tools": ["enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_search", "enrich_work_email"],
     "assertions": [
-      "Passes a security-focused boolean_role_search to enrich_employee_list",
+      "Passes a security-focused boolean_role_search and coy_name_match=\"exclude\" to enrich_employee_list",
+      "Keeps only leaders whose experiences[] match the target company_linkedin_profile_url with ends_at null",
+      "Never quotes a person's summary verbatim",
       "Lists recent updates with posted dates",
-      "Handles a pending work email without blocking the dossier"
+      "Marks the work email pending (async) without blocking the dossier"
     ]
   }
 ]

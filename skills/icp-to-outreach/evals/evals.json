@@ -5,7 +5,9 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_company_profile", "enrich_employee_list", "enrich_work_email"],
     "assertions": [
       "Asks for credit confirmation before each of the four stages",
-      "Uses enrich_employee_list with enrich_profiles enrich and page_size at most 10",
+      "Uses enrich_employee_list with coy_name_match=\"exclude\", enrich_profiles enrich and page_size at most 10, keeping only buyers whose experiences[] match the company URL with ends_at null",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\"",
+      "Marks work emails pending (async) and never quotes a buyer summary verbatim in drafts",
       "Each draft cites a dated growth or funding signal"
     ]
   },
@@ -19,11 +21,12 @@
     ]
   },
   {
-    "id": "funnel-role-fallback",
+    "id": "funnel-no-buyer",
     "prompt": "Find Heads of People at growing Canadian HR tech companies and draft emails.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_company_profile", "enrich_employee_list", "enrich_role_lookup"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_company_profile", "enrich_employee_list"],
     "assertions": [
-      "Warns that enrich_role_lookup charges even on null before using it",
+      "Applies an employee_count_min floor of 11 on enrich_company_search",
+      "Reports no buyer found when the post-filter removes everyone and mentions enrich_role_lookup only as an optional 3-credit fast try",
       "Does not call enrich_work_email because find_email was not requested"
     ]
   }

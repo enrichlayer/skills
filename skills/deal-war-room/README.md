@@ -10,12 +10,12 @@ One offline HTML workspace per deal: account overview, buying committee, warm pa
 
 ## Credit estimate
 
-~76 credits per account on Growth+ plans or ~80 on other plans (lookup 2, profile with funding + extra 3, current headcount 1 + six-month `at_date` snapshot 2 on Growth+ / 6 on other plans, 8 enriched committee members via `boolean_role_search` 66, job search 2). The opt-in executive-moves pull uses `sort_by` and adds ~140 (≈ 216 / 220 per account). Optional work emails add up to 3 each (refunded when not found). The skill checks your balance and asks before spending more than 20 credits.
+~76 credits per account on Growth+ plans or ~80 on other plans (lookup 2, profile with funding + extra 3, current headcount 1 + six-month `at_date` snapshot 2 on Growth+ / 6 on other plans, 8 enriched committee members via `boolean_role_search` 66, job search 2). The opt-in executive-moves pull uses `sort_by` and adds ~140 (≈ 216 / 220 per account). Optional work emails add up to 3 each (charged up front, refunded when not found; always async, so they show as `pending (async)`). Both headcount snapshots use `use_cache="if-present"` + `coy_name_match="exclude"`, committee members must currently work at the exact account URL, and total funding comes from `extra.total_funding_amount`. The growth card is labelled from `growth_window_label` or `snapshot_date` (e.g. "18m growth (since 2025-06-01)"). The skill checks your balance and asks before spending more than 20 credits.
 
 ## Scripts
 
 ```bash
-python3 scripts/parse_connections.py Connections.csv --stakeholders stakeholders.json
+python3 scripts/parse_connections.py Connections.csv --stakeholders stakeholders.json --company "Northwind Labs"
 python3 scripts/build_war_room.py payload.json deal-war-room.html
 python3 -m unittest scripts/test_war_room.py
 ```

@@ -6,7 +6,9 @@
     "assertions": [
       "Uses boolean_role_search=(Founder OR Co-Founder OR CEO) with enrich_profiles=enrich",
       "Calls enrich_person_profile with extra=include for each founder",
-      "Outputs founder table with fit score out of 15 and evidence",
+      "Outputs founder table with fit score out of 15 weighted on experiences[] progression, prior company scale, activities[] and funding (extra.total_funding_amount first)",
+      "Gives no scoring weight to github_profile_id, publications, patents or exit_data and labels empty ones not on file",
+      "Never quotes a founder summary verbatim",
       "Stamps the memo with an as_of date"
     ]
   },
@@ -16,7 +18,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_person_profile"],
     "assertions": [
       "Checks the prior employer with acquisitions=include and exit_data=include",
-      "Labels the claim verified only when acquired_by or an exit record exists",
+      "Labels the claim verified only when a non-null acquired_by object or an exit record exists, treating acquired_by as a scalar",
       "Uses unverified rather than guessing when data is missing"
     ]
   },

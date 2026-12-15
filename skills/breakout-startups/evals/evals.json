@@ -2,10 +2,12 @@
   {
     "id": "bs-city-sector",
     "prompt": "Find breakout climate-tech startups in Berlin founded after 2021.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_employee_list", "enrich_job_count"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_employee_list", "enrich_company_profile", "enrich_job_search"],
     "assertions": [
       "Uses enrich_company_search with country=DE, city, founded_after_year=2021 and enrich_profiles=enrich",
-      "Calls enrich_employee_count with and without at_date about 182 days ago",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\", with and without at_date about 182 days ago",
+      "Applies an employee_count_min floor of 11 by default",
+      "Uses enrich_job_search with when=\"past-month\" and reports 10+ when next_page_no is present",
       "Audits only the top N with enrich_employee_list sort_by=recently-joined",
       "Ranked table includes flags and an as_of date"
     ]
@@ -13,10 +15,11 @@
   {
     "id": "bs-noise-filter",
     "prompt": "Rank the fastest growing US fintech startups with 20-200 employees and tell me which growth looks fake.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_employee_list", "enrich_job_count"],
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_employee_list", "enrich_company_profile", "enrich_job_search"],
     "assertions": [
       "Applies stale, mismatch, contractor skew and rebrand checks with evidence",
-      "Uses employee_count_min=20 and employee_count_max=200"
+      "Uses employee_count_min=20 and employee_count_max=200",
+      "Verifies funding with enrich_company_profile funding_data and extra included, reading extra.total_funding_amount first"
     ]
   },
   {

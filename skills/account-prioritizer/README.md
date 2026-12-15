@@ -8,11 +8,11 @@ Paste your territory or upload a CSV of domains; get every account tiered A / B 
 - "Re-rank my book focusing on engineering hiring."
 
 ## Credit estimate
-≈ 10 credits per unique account on Growth+ plans or 14 on other plans, because the six-month `at_date` headcount snapshot costs 2 / 6 (25 accounts ≈ 250 / 350). Duplicates are removed before spending.
+≈ 10 credits per unique account on Growth+ plans or 14 on other plans, because the six-month `at_date` headcount snapshot costs 2 / 6 (25 accounts ≈ 250 / 350). Hiring is measured with `enrich_job_search` (2 credits, up to 10 past-month postings; shown as "10+" when more exist), and headcount calls pass `use_cache="if-present"` + `coy_name_match="exclude"`. Duplicates are removed before spending.
 
 ## Output preview
 
 | Tier | Company | 6m delta | Jobs | Last round | Why |
 |---|---|---|---|---|---|
-| A | Example Ledger | +24% | 14 | Series B (2026-09-10) | growth, hiring, fresh round |
+| A | Example Ledger | +24% | 10+ | Series B (2026-09-10) | growth, hiring, fresh round |
 | C | Sample Retail | -3% | 0 | — | no growth signals |
