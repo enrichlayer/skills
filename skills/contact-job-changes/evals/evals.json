@@ -1,0 +1,32 @@
+[
+  {
+    "id": "cjc-urls",
+    "prompt": "Here are 25 contact profile URLs with company and title on file. Who changed jobs?",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Classifies each as STILL_THERE, PROMOTED, MOVED, or UNVERIFIED",
+      "Computes stale % excluding UNVERIFIED from the denominator",
+      "Enriches each distinct new employer once"
+    ]
+  },
+  {
+    "id": "cjc-names-fallback",
+    "prompt": "I only have names and old companies for 10 contacts. Find out where they are now.",
+    "expected_tools": ["enrich_person_lookup", "enrich_person_search", "enrich_person_profile"],
+    "assertions": [
+      "Uses similarity_checks=skip on lookups",
+      "Uses past_company_name in the person search fallback and notes URLs only",
+      "Confirms a candidate with enrich_person_profile before marking MOVED"
+    ]
+  },
+  {
+    "id": "cjc-mover-emails",
+    "prompt": "For contacts who moved, also get their new work emails.",
+    "expected_tools": ["enrich_work_email"],
+    "assertions": [
+      "Only requests work email for MOVED contacts",
+      "Reports PENDING results without guessing addresses",
+      "States 3 credits each, refunded if not found"
+    ]
+  }
+]

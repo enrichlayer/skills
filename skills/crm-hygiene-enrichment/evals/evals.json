@@ -1,0 +1,33 @@
+[
+  {
+    "id": "che-accounts-only",
+    "prompt": "Enrich these 30 account domains with industry, headcount, and funding. Some domains repeat.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile"],
+    "assertions": [
+      "Deduplicates domains before calling enrich_company_lookup",
+      "Quotes a credit estimate and asks for confirmation",
+      "Uses funding_data=include",
+      "Reports per-column coverage before and after"
+    ]
+  },
+  {
+    "id": "che-contacts",
+    "prompt": "Here's a CSV with name and domain for 15 contacts. Fill title and profile URL.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_lookup"],
+    "assertions": [
+      "Uses similarity_checks=skip and enrich_profile=enrich",
+      "Flags MISMATCH when the current employer differs from the row domain",
+      "Does not request work emails without opt-in"
+    ]
+  },
+  {
+    "id": "che-work-email-optin",
+    "prompt": "Enrich these 10 rows with profile URLs and also find work emails.",
+    "expected_tools": ["enrich_person_profile", "enrich_work_email"],
+    "assertions": [
+      "Handles PENDING work email status without guessing",
+      "Never overwrites existing non-empty cells",
+      "Adds an enriched_at date column"
+    ]
+  }
+]
