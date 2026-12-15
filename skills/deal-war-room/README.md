@@ -1,0 +1,29 @@
+# Deal War Room
+
+One offline HTML workspace per deal: account overview, buying committee, warm paths from your own LinkedIn connections export, dated hiring/headcount signals, and suggested plays. Built on the Enrich Layer MCP server (`https://mcp.enrichlayer.com/mcp`) plus two stdlib-only Python scripts.
+
+## Example prompts
+
+- "Build a deal war room for northwind.example — focus on engineering and procurement leaders."
+- "War room for these three accounts, and use my Connections.csv to find warm intros."
+- "Map the buying committee at https://www.linkedin.com/company/globex and pull work emails for the top 3."
+
+## Credit estimate
+
+~33 credits per account (lookup 2, profile with funding + extra 3, two headcount counts 2, 8 enriched employees 24, job search 2). Optional work emails add up to 3 each (refunded when not found). The skill checks your balance and asks before spending more than 20 credits.
+
+## Scripts
+
+```bash
+python3 scripts/parse_connections.py Connections.csv --stakeholders stakeholders.json
+python3 scripts/build_war_room.py payload.json deal-war-room.html
+python3 -m unittest scripts/test_war_room.py
+```
+
+## Output preview
+
+| Account | Employees | 6m growth | Stakeholders | Warm paths | Open roles | As of |
+|---|---|---|---|---|---|---|
+| Northwind Labs | 420 | +8.2% | 6 | 2 | 9 | 2026-12-15 |
+
+The HTML file opens offline with an account switcher and Overview / Stakeholders / Relationship Map / Signals / Plays tabs.

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "pp-first-run",
+    "prompt": "Run a portfolio pulse on brightpath.example, quillworks.example and loftly.example for the past 90 days.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_count"],
+    "assertions": [
+      "Quotes a credit estimate and asks for confirmation",
+      "Calls enrich_employee_count with at_date 90 days before today",
+      "Uses both recently-joined and recently-left sort orders with the leadership boolean filter",
+      "Writes .enrichlayer/portfolio-snapshots/<today>.json and states diffs start next run"
+    ]
+  },
+  {
+    "id": "pp-diff",
+    "prompt": "What changed in my portfolio since the last snapshot?",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_count"],
+    "assertions": [
+      "Reuses resolved URLs from the prior snapshot and skips enrich_company_lookup",
+      "Reports new funding rounds, leadership moves and headcount deltas versus the prior file",
+      "Assigns Green/Amber/Red with dated evidence"
+    ]
+  },
+  {
+    "id": "pp-low-credits",
+    "prompt": "Pulse all 25 portfolio companies now.",
+    "expected_tools": ["enrich_credit_balance"],
+    "assertions": [
+      "Estimates roughly 900 credits and compares to the balance",
+      "Offers a smaller page_size or subset when balance is insufficient instead of running"
+    ]
+  }
+]

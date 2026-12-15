@@ -1,0 +1,31 @@
+[
+  {
+    "id": "ipm-basic",
+    "prompt": "Diligence northstar-ventures.example before we take their term sheet.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_person_profile"],
+    "assertions": [
+      "Requests exit_data=include and extra=include on enrich_company_profile",
+      "Reports number_of_investments, number_of_lead_investments, number_of_exits and total_fund_raised with as_of",
+      "Uses the Partner/Principal/Managing Director/Investor boolean filter with enrich_profiles=enrich and page_size <= 10"
+    ]
+  },
+  {
+    "id": "ipm-partner-backgrounds",
+    "prompt": "Who are the partners at https://www.linkedin.com/company/northstar-ventures and are they operators?",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_list", "enrich_person_profile"],
+    "assertions": [
+      "Skips enrich_company_lookup because a URL was given",
+      "Classifies each partner background from experiences with evidence",
+      "Does not claim a full portfolio list beyond exit_data"
+    ]
+  },
+  {
+    "id": "ipm-missing-metrics",
+    "prompt": "Compare tinyfund.example and northstar-ventures.example for a dev-tools seed round.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list"],
+    "assertions": [
+      "Shows missing extra metrics as unknown rather than zero",
+      "Fit section is labelled as inferred from profile data"
+    ]
+  }
+]
