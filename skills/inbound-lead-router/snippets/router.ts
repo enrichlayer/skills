@@ -1,8 +1,10 @@
 // Inbound lead router backed by the Enrich Layer v2 API.
-// Usage: npx tsx router.ts rules.json lead1@acme.com lead2@beta.io
-// Requires Node 18+ and ENRICHLAYER_API_KEY in the environment.
+// Usage: node --strip-types router.ts rules.json lead1@acme.com lead2@beta.io
+// Runs directly on Node 26 `--strip-types`; importing it has no side effects.
+// Requires ENRICHLAYER_API_KEY in the environment.
 
 import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const API_BASE = "https://enrichlayer.com/api/v2";
 const API_KEY = process.env.ENRICHLAYER_API_KEY ?? process.env.ENRICH_LAYER_API_KEY;
@@ -37,25 +39,30 @@ export type Routed = {
   matchedRule: string;
   company: Firmo | null;
   status: "routed" | "enrichment_error";
+  checkSkipped?: boolean; // disposable check was rate limited (429) and failed open
 };
 
 // Raised when 429/503 retries are exhausted, so callers can report an enrichment
 // error instead of silently routing the lead as "no_match".
 export class EnrichmentRetryError extends Error {
-  constructor(readonly path: string, readonly status: number) {
+  readonly path: string;
+  readonly status: number;
+  constructor(path: string, status: number) {
     super(`${path} -> HTTP ${status} after retries`);
     this.name = "EnrichmentRetryError";
+    this.path = path;
+    this.status = status;
   }
 }
 
-async function callApi<T>(path: string, params: Record<string, string>): Promise<T | null> {
+async function callApi<T>(path: string, params: Record<string, string>, maxAttempts = 4): Promise<T | null> {
   if (!API_KEY) throw new Error("Set ENRICHLAYER_API_KEY");
   const url = `${API_BASE}${path}?${new URLSearchParams(params)}`;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${API_KEY}` } });
     if (res.status === 404) return null;
     if (res.status === 429 || res.status === 503) {
-      if (attempt >= 3) throw new EnrichmentRetryError(path, res.status);
+      if (attempt >= maxAttempts - 1) throw new EnrichmentRetryError(path, res.status);
       await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
       continue;
     }
@@ -63,6 +70,36 @@ async function callApi<T>(path: string, params: Record<string, string>): Promise
     return (await res.json()) as T;
   }
   throw new EnrichmentRetryError(path, 0);
+}
+
+// Zero-API fast path for the disposable check, which is rate limited to ~2 calls / 30s live.
+export const LOCAL_FREE_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com",
+  "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "yandex.com",
+]);
+export const LOCAL_DISPOSABLE_DOMAINS = new Set([
+  "mailinator.com", "guerrillamail.com", "10minutemail.com", "temp-mail.org", "tempmail.com",
+  "yopmail.com", "trashmail.com", "sharklasers.com", "getnada.com", "dispostable.com", "maildrop.cc",
+]);
+type Triage = { is_disposable_email: boolean; is_free_email: boolean; checkSkipped?: boolean };
+const disposableCache = new Map<string, Triage>();
+
+async function triageEmail(email: string, domain: string): Promise<Triage | null> {
+  if (LOCAL_DISPOSABLE_DOMAINS.has(domain)) return { is_disposable_email: true, is_free_email: false };
+  if (LOCAL_FREE_DOMAINS.has(domain)) return { is_disposable_email: false, is_free_email: true };
+  const cached = disposableCache.get(domain);
+  if (cached) return cached;
+  try {
+    // 0 credits; one short retry, then fail open so corporate leads still get enriched.
+    const triage = await callApi<Triage>("/disposable-email", { email }, 2);
+    if (triage) disposableCache.set(domain, triage);
+    return triage;
+  } catch (err) {
+    if (err instanceof EnrichmentRetryError && err.status === 429) {
+      return { is_disposable_email: false, is_free_email: false, checkSkipped: true };
+    }
+    throw err;
+  }
 }
 
 const needsFunding = (rules: Rules) =>
@@ -84,12 +121,18 @@ async function firmographics(domain: string, withFunding: boolean): Promise<Firm
     asOf: hit.last_updated?.slice(0, 10) ?? null,
   };
   if (withFunding) {
-    // 2 credits with use_cache=if-present (1 base + 1 for funding_data); 3 under the
-    // if-recent default that new accounts use.
-    const full = await callApi<any>("/company", { url: hit.url, funding_data: "include" });
+    // 2 credits with use_cache=if-present (1 base + 1 for funding_data).
+    const full = await callApi<any>("/company", { url: hit.url, funding_data: "include", use_cache: "if-present" });
     const rounds: any[] = full?.funding_data ?? [];
+    // Prefer the aggregate: individual funding_data[].money_raised values are frequently null.
+    const fundedRounds = rounds.filter((r) => typeof r.money_raised === "number");
+    firmo.totalFundingUsd =
+      typeof full?.extra?.total_funding_amount === "number"
+        ? full.extra.total_funding_amount
+        : fundedRounds.length
+          ? fundedRounds.reduce((sum, r) => sum + r.money_raised, 0)
+          : null;
     if (rounds.length) {
-      firmo.totalFundingUsd = rounds.reduce((sum, r) => sum + (r.money_raised ?? 0), 0);
       const dates = rounds
         .map((r) => r.announced_date)
         .filter((d) => d?.year)
@@ -145,9 +188,9 @@ export async function routeLeads(emails: string[], rules: Rules): Promise<Routed
       status: "enrichment_error",
     });
 
-    let triage: { is_disposable_email: boolean; is_free_email: boolean } | null;
+    let triage: Triage | null;
     try {
-      triage = await callApi<{ is_disposable_email: boolean; is_free_email: boolean }>("/disposable-email", { email });
+      triage = await triageEmail(email, domain);
     } catch (err) {
       if (!(err instanceof EnrichmentRetryError)) throw err;
       out.push(enrichmentError());
@@ -184,13 +227,16 @@ export async function routeLeads(emails: string[], rules: Rules): Promise<Routed
       matchedRule: hit?.id ?? (firmo ? "default" : "no_match"),
       company: firmo,
       status: "routed",
+      ...(triage?.checkSkipped ? { checkSkipped: true } : {}),
     });
   }
   return out;
 }
 
-const [rulesPath, ...emails] = process.argv.slice(2);
-if (rulesPath && emails.length) {
-  const rules = JSON.parse(readFileSync(rulesPath, "utf8")) as Rules;
-  routeLeads(emails, rules).then((r) => console.log(JSON.stringify(r, null, 2)));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [rulesPath, ...emails] = process.argv.slice(2);
+  if (rulesPath && emails.length) {
+    const rules = JSON.parse(readFileSync(rulesPath, "utf8")) as Rules;
+    routeLeads(emails, rules).then((r) => console.log(JSON.stringify(r, null, 2)));
+  }
 }

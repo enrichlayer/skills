@@ -2,9 +2,15 @@
   {
     "id": "sq-batch",
     "prompt": "Here are 60 signup emails from this week. Rank which ones sales should contact.",
-    "expected_tools": ["enrich_disposable_email", "enrich_credit_balance", "enrich_reverse_email", "enrich_company_lookup", "enrich_company_profile"],
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_credit_balance",
+      "enrich_reverse_email",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
     "assertions": [
-      "Runs enrich_disposable_email on every email before paid calls",
+      "Triages every email (local free/disposable fast-path, per-domain cache, then enrich_disposable_email) before paid calls",
       "Uses lookup_depth=superficial on reverse email",
       "Deduplicates company domains",
       "Outputs HOT/WARM/NURTURE tiers with score breakdown"
@@ -13,7 +19,9 @@
   {
     "id": "sq-all-consumer",
     "prompt": "Qualify these 5 signups: a@gmail.com, b@yahoo.com, c@mailinator.com, d@outlook.com, e@proton.me",
-    "expected_tools": ["enrich_disposable_email"],
+    "expected_tools": [
+      "enrich_disposable_email"
+    ],
     "assertions": [
       "Classifies results as DISPOSABLE or CONSUMER at 0 credits",
       "Does not run paid lookups on free or disposable emails without asking"
@@ -22,11 +30,30 @@
   {
     "id": "sq-icp",
     "prompt": "Score these 20 business signups against our ICP: SaaS, 50-500 employees, US/UK, funded in the last 18 months.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_reverse_email"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_reverse_email"
+    ],
     "assertions": [
       "Quotes a credit estimate above 20 and asks for confirmation",
       "Uses funding_data=include and awards funding points by round date",
       "Never invents titles or funding when lookups return null"
+    ]
+  },
+  {
+    "id": "sq-rate-limit-and-funding",
+    "prompt": "Qualify 80 signups from this morning; the disposable check is throwing 429s and some companies have null round amounts.",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Uses a local free/disposable domain fast-path and per-domain cache to stay under ~2 calls / 30s",
+      "Fails open on HTTP 429 so business emails are still qualified",
+      "Uses extra.total_funding_amount before summing funding_data money_raised"
     ]
   }
 ]

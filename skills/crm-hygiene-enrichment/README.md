@@ -8,7 +8,7 @@ Takes a CRM/CSV export, deduplicates domains, backfills company firmographics, f
 - "Clean my CRM export and tell me which columns are still under 50% filled."
 
 ## Credit estimate
-~5 credits per unique domain (enriched lookup 3 + funding profile 2), ~3 per enriched person lookup, 1–2 per known profile URL, +3 per opt-in work email. 40 rows ≈ **~225–235 credits**.
+~5 credits per unique domain (enriched lookup 3 + funding profile 2), ~3 per enriched person lookup, 1–2 per known profile URL, +3 per opt-in work email (deducted upfront; async rows show `pending (async)`). Industry is written from one canonical endpoint per sync so repeated runs don't flip labels; total funding uses `extra.total_funding_amount` first. 40 rows ≈ **~225–235 credits**.
 
 ## Output preview
 | Column | Before | After |

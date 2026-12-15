@@ -2,29 +2,40 @@
   {
     "id": "hdm-geo-only",
     "prompt": "How many remote data engineer jobs were posted worldwide in the past week? Use geo_id 92000000.",
-    "expected_tools": ["enrich_job_count", "enrich_job_search"],
+    "expected_tools": [
+      "enrich_job_search"
+    ],
     "assertions": [
       "Passes geo_id as the numeric value 92000000",
-      "Uses when=past-week and flexibility=remote on both calls",
-      "Notes that only one page of listings is returned",
+      "Uses when=past-week and flexibility=remote on enrich_job_search",
+      "Reports len(job) as open roles, or \"10+\" when next_page_no is present, noting only one page is returned per call",
       "Does not invent salary data"
     ]
   },
   {
     "id": "hdm-cohort-search",
     "prompt": "Find 10 software companies in Austin and tell me which ones are hiring account executives right now.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_job_count", "enrich_job_search"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_job_search"
+    ],
     "assertions": [
       "Checks credit balance and quotes an estimate above 20 credits before running",
       "Reads search_id from each company profile before calling job tools",
-      "Ranks companies by job_count with High/Medium/Low/None buckets",
+      "Ranks companies by open roles from enrich_job_search with High (10+)/Medium/Low/None buckets and retries once on 503",
       "Stamps output with the retrieval date"
     ]
   },
   {
     "id": "hdm-comp-scan",
     "prompt": "For these 3 company URLs, list open product manager roles and tell me if any mention pay.",
-    "expected_tools": ["enrich_company_profile", "enrich_job_search", "enrich_job_profile"],
+    "expected_tools": [
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_job_profile"
+    ],
     "assertions": [
       "Explains salary is unstructured job description text only",
       "Quotes compensation snippets verbatim or marks 'not stated'",
@@ -38,6 +49,20 @@
     "assertions": [
       "Does not guess a geo_id from the city name",
       "Asks for a numeric geo_id or offers cohort mode via enrich_company_search with city filter"
+    ]
+  },
+  {
+    "id": "hdm-applicant-competition",
+    "prompt": "Which of these 4 company URLs has the most competitive senior data engineer openings, and how recent are they?",
+    "expected_tools": [
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_job_profile"
+    ],
+    "assertions": [
+      "Samples enrich_job_profile for total_applicants, seniority_level, and employment_type",
+      "Parses list_date as an ISO \"YYYY-MM-DD\" string",
+      "Does not rely on apply_url or job_functions"
     ]
   }
 ]

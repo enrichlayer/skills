@@ -37,15 +37,15 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 ## Workflow
 
 1. **Normalize** each email: trim, lowercase, validate `local@domain.tld`. Reject malformed input with `status="invalid_email"` (0 credits).
-2. **Triage** with `enrich_disposable_email(email=...)`.
+2. **Triage:** classify well-known free webmail (gmail.com, outlook.com, …) and common disposable providers (mailinator.com, yopmail.com, …) locally and reuse a per-domain verdict cache; call `enrich_disposable_email(email=...)` only for unknown domains — the live endpoint allows only ~2 calls / 30s. On HTTP 429, **fail open** (treat as corporate, `check_skipped=true`) so valid corporate signups still autofill.
    - `is_disposable_email=true` → `status="skipped_disposable"`, stop.
    - `is_free_email=true` and `allow_free_email=false` → `status="skipped_free"`, stop.
 3. **Estimate & confirm** (batch): `enrich_credit_balance`, compute cost, confirm if > 20 credits.
 4. **Person:** `enrich_reverse_email(email=..., lookup_depth="superficial", enrich_profile="enrich")`.
    - `name` ← `profile.full_name`; `title` ← current entry in `profile.experiences` (no `ends_at`), else `profile.occupation`.
 5. **Company:** extract the domain and call `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")` once per unique domain (add `company_location` if supplied).
-   - `company` ← `profile.name`; `industry` ← `profile.industry`; `size` ← `profile.company_size` rendered as `"min-max"` (or `"min+"` when max is null); `logo` ← `profile.profile_pic_url`.
-6. **Logo fallback:** if `logo` is null and a company `url` was returned, call `enrich_company_picture(company_profile_url=<url>)` and use `tmp_profile_pic_url`. Mark it `logo_is_temporary=true` — the link expires, so the integrator must copy the image to their own storage.
+   - `company` ← `profile.name`; `industry` ← `profile.industry` from this lookup only. Industry taxonomies differ by endpoint (`enrich_company_lookup` may return e.g. "Technology, Information and Internet" while `enrich_company_profile` returns "Software Development"), so always label industry from ONE endpoint to keep repeated signups consistent; `size` ← `profile.company_size` rendered as `"min-max"` (or `"min+"` when max is null); `logo` ← `profile.profile_pic_url`.
+6. **Logo fallback:** if `logo` is null and a company `url` was returned, call `enrich_company_picture(company_profile_url=<url>)` and use `tmp_profile_pic_url`. Mark it `logo_is_temporary=true` — the `assets.enrichlayer.com` link expires, so the integrator must download and mirror the image to their own storage/CDN before saving it on the account.
 7. **Confidence:** `high` = person and company resolved and the person's current employer matches the company name; `medium` = only one side resolved; `low` = nothing resolved (return empty fields, never guesses).
 8. **Stamp & emit:** never fabricate signals or fields; stamp every claim with its API date (`last_updated` from the response, else the call date in `YYYY-MM-DD`). Leave fields `null` when the API did not return them.
 
@@ -88,7 +88,9 @@ JSON payload per email:
 | 401 | API key missing/invalid. Stop the batch; ask the user to check their Enrich Layer key. |
 | 403 | Out of credits or plan restriction. Stop, report `enrich_credit_balance`, return results gathered so far. |
 | 404 | Treat as `no_match` for that email; continue. |
-| 429 | Back off (1s, 2s, 4s, max 3 retries), then mark `error` and continue. |
+| 429 | `enrich_disposable_email` (~2 calls / 30s): fail open immediately and continue with enrichment. Other tools: back off (1s, 2s, 4s, max 3 retries), then mark `error` and continue. |
 | 503 | Upstream fetch failed; retry once after 5s, then mark `error`. Never fill fields from memory. |
 | Empty/null match | Return the email with `null` fields and `status="no_match"` or `partial`; the form simply stays blank. |
-| Pending `enrich_work_email` | Not used here. If the user asks for a work email, point them to a skill that offers it and note it may arrive asynchronously via `callback_url`. |
+| Pending `enrich_work_email` | Not used here. If the user asks for a work email, point them to a skill that offers it and note it is async-only: HTTP 202 deducts 3 credits upfront (refunded if not found) and the row stays `pending (async)` until delivered via `callback_url` or dashboard logs. |
+
+`snippets/autofill.ts` runs directly on Node 26 `node --strip-types` (explicit class fields, guarded CLI block, no import-time side effects).

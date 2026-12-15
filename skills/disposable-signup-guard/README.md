@@ -21,4 +21,6 @@ Stop trial abuse and wasted enrichment spend. Every email is classified as dispo
 | ted@mailinator.com | disposable | block |
 | raj@copperlane.co | corporate | allow |
 
-See `snippets/signup-guard.ts` for drop-in signup middleware.
+Live rate limit: the disposable check allows ~2 calls / 30s. The guard classifies common free and disposable domains locally, caches each domain verdict for 24h, and **fails open** on HTTP 429 (`decision: "allow"`, `reason: "rate_limited_fail_open"`) so valid corporate signups are never rejected.
+
+See `snippets/signup-guard.ts` for drop-in signup middleware (runs directly on Node 26 `node --strip-types`; importing it has no side effects).

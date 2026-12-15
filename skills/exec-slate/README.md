@@ -8,7 +8,7 @@ Find leadership candidates and prove they've actually scaled organizations: Enri
 - "Give me 6 Chief Product Officer candidates with verified scale-up experience."
 
 ## Credit estimate
-Defaults (15 searched, 8 enriched, 2 roles verified each): ~149 credits on Growth+ plans or ~277 on other plans (each `at_date` headcount snapshot costs 2 / 6). Confirmed before running.
+Defaults (15 searched, 8 enriched, 2 roles verified each): ~149 credits on Growth+ plans or ~277 on other plans (each `at_date` headcount snapshot costs 2 / 6). Every headcount snapshot uses `use_cache="if-present"` + `coy_name_match="exclude"`; search results are URL-only, so each enriched candidate costs a follow-up profile call. Confirmed before running.
 
 ## Output preview
 

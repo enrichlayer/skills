@@ -27,11 +27,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | Tool | Cost | Use |
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
-| `enrich_school_profile` | 1 base (`use_cache="if-recent"` +1; `live_fetch="force"` +9 — not used here) | School overview and canonical URL. |
-| `enrich_person_search` | 3 per URL returned | Alumni search. **Returns profile URLs only in MCP.** |
-| `enrich_person_profile` | 1 base (+1 if `use_cache="if-recent"`) | Selective enrichment of chosen alumni. |
+| `enrich_school_profile` | 1 base (`use_cache="if-recent"` +1; `live_fetch="force"` +9 — not used here) | School overview and canonical URL. Verified reliable live; returns `updates`, `similar_companies`, and `affiliated_companies`. `founded_year` may be `null` — report `"not on file"`. |
+| `enrich_person_search` | 3 per URL returned | Alumni search. **Returns profile URLs + `total_result_count` only in MCP** (`results[].profile` is `null`); `total_result_count` is the full alumni count for the filters. |
+| `enrich_person_profile` | 1 with `use_cache="if-present"` (+1 under `if-recent`) | Mandatory follow-up for every alumnus you need names/titles for — budget +1 each. |
 
-Budget example: school (1) + 25 alumni URLs (75) + enrich 5 (5–10) = **~81–86 credits**.
+Budget example: school (1) + 25 alumni URLs (75) + 5 × `enrich_person_profile(..., use_cache="if-present")` (5) = **~81 credits**.
 
 Guardrails:
 - Run `enrich_credit_balance` first; confirm with the user if the estimate exceeds 20 credits.
@@ -42,9 +42,9 @@ Guardrails:
 ## Workflow
 
 1. **Pre-flight.** `enrich_credit_balance`. Estimate = 1 + 3 × `max_results` + `top_n_to_enrich` (×2 if cache is `if-recent`). Confirm if > 20.
-2. **School profile.** `enrich_school_profile(url=...)`. Capture name, location, size, and the canonical profile URL. If only a name was given, ask the user for the school profile URL, or proceed with `education_school_name` only and say matching is by name text.
+2. **School profile.** `enrich_school_profile(url=...)`. Capture name, location, size, `founded_year` (or `"not on file"` when `null`), the canonical profile URL, and optionally `affiliated_companies` / `similar_companies` / recent `updates` as context. If only a name was given, ask the user for the school profile URL, or proceed with `education_school_name` only and say matching is by name text.
 3. **Alumni search.** `enrich_person_search(education_school_profile_url=<url>` — or `education_school_name=<name>` — `, education_degree_name=..., education_field_of_study=..., current_role_title=..., country=..., city=..., page_size="<max_results>")`. Text fields accept boolean expressions (e.g. `current_role_title="(product manager OR product lead) AND NOT intern"`); use uppercase `AND`/`OR`/`NOT` and parentheses.
-4. **Select.** Present returned URLs. If `top_n_to_enrich > 0`, enrich the first N (or user-picked) with `enrich_person_profile(profile_url=...)`.
+4. **Select.** Present returned URLs. Report `total_result_count` as the full alumni count. If `top_n_to_enrich > 0`, enrich the first N (or user-picked) with `enrich_person_profile(profile_url=..., use_cache="if-present")` (+1 each).
 5. **Verify match.** For enriched rows, confirm the education list actually contains the school; mark `VERIFIED` or `UNCONFIRMED`. Extract graduation year, degree, current title, company, location.
 6. **Rank (enriched rows).** Score 0–100: role match 40, location match 20, degree/field match 20, recency of current role (started within 24 months) 20.
 7. **Report.** Stamp each row with retrieval date. Never fabricate signals or fields; unenriched rows show URL only.

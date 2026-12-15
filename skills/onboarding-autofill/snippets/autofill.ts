@@ -1,6 +1,9 @@
 // Server-side signup autofill using the Enrich Layer v2 API.
 // Run on your backend only — never expose the API key to the browser.
-// Requires Node 18+ (global fetch).
+// Runs directly on Node 26 `node --strip-types`; importing it has no side effects.
+// Industry comes from ONE source (the enriched company lookup) so repeated runs stay consistent.
+
+import { pathToFileURL } from "node:url";
 
 const API_BASE = "https://enrichlayer.com/api/v2";
 const API_KEY = process.env.ENRICHLAYER_API_KEY ?? process.env.ENRICH_LAYER_API_KEY;
@@ -18,22 +21,37 @@ export interface AutofillResult {
     logoIsTemporary: boolean;
   };
   asOf: string;
+  checkSkipped?: boolean; // disposable check was rate limited (429) and failed open
   error?: string;
 }
 
 class EnrichLayerError extends Error {
-  constructor(public status: number, message: string) {
+  status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 
-async function callApi<T>(path: string, params: Record<string, string>): Promise<T | null> {
+// Zero-API fast path: the live disposable-email endpoint allows only ~2 calls / 30s.
+export const LOCAL_FREE_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com",
+  "icloud.com", "me.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "yandex.com",
+]);
+export const LOCAL_DISPOSABLE_DOMAINS = new Set([
+  "mailinator.com", "guerrillamail.com", "10minutemail.com", "temp-mail.org", "tempmail.com",
+  "yopmail.com", "trashmail.com", "sharklasers.com", "getnada.com", "dispostable.com", "maildrop.cc",
+]);
+type Triage = { is_disposable_email: boolean; is_free_email: boolean; checkSkipped?: boolean };
+const disposableCache = new Map<string, Triage>();
+
+async function callApi<T>(path: string, params: Record<string, string>, maxAttempts = 4): Promise<T | null> {
   if (!API_KEY) throw new Error("Set ENRICHLAYER_API_KEY");
   const url = `${API_BASE}${path}?${new URLSearchParams(params)}`;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${API_KEY}` } });
     if (res.status === 404) return null;
-    if (res.status === 429 && attempt < 3) {
+    if (res.status === 429 && attempt < maxAttempts - 1) {
       await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
       continue;
     }
@@ -41,6 +59,24 @@ async function callApi<T>(path: string, params: Record<string, string>): Promise
     return (await res.json()) as T;
   }
   throw new EnrichLayerError(429, `${path} -> rate limited`);
+}
+
+async function triageEmail(email: string, domain: string): Promise<Triage | null> {
+  if (LOCAL_DISPOSABLE_DOMAINS.has(domain)) return { is_disposable_email: true, is_free_email: false };
+  if (LOCAL_FREE_DOMAINS.has(domain)) return { is_disposable_email: false, is_free_email: true };
+  const cached = disposableCache.get(domain);
+  if (cached) return cached;
+  try {
+    const triage = await callApi<Triage>("/disposable-email", { email }, 1); // 0 credits
+    if (triage) disposableCache.set(domain, triage);
+    return triage;
+  } catch (err) {
+    // Fail open on rate limit so valid corporate signups still autofill.
+    if (err instanceof EnrichLayerError && err.status === 429) {
+      return { is_disposable_email: false, is_free_email: false, checkSkipped: true };
+    }
+    throw err;
+  }
 }
 
 function formatSize(size?: [number | null, number | null] | null): string | null {
@@ -58,15 +94,12 @@ export async function autofillFromEmail(rawEmail: string): Promise<AutofillResul
   }
 
   try {
-    // 1. Free triage (0 credits).
-    const triage = await callApi<{ is_disposable_email: boolean; is_free_email: boolean }>(
-      "/disposable-email",
-      { email },
-    );
+    const domain = email.split("@")[1];
+
+    // 1. Free triage (0 credits): local fast-path + per-domain cache before the API.
+    const triage = await triageEmail(email, domain);
     if (triage?.is_disposable_email) return { email, status: "skipped_disposable", prefill: empty, asOf: today };
     if (triage?.is_free_email) return { email, status: "skipped_free", prefill: empty, asOf: today };
-
-    const domain = email.split("@")[1];
 
     // 2. Person (4 credits on match: 3 + 1 for enrich_profile="enrich"; superficial avoids null-match charges) and
     // 3. Company (3 credits: 2 + 1 for enrich_profile="enrich", charged even on null) in parallel.
@@ -89,7 +122,8 @@ export async function autofillFromEmail(rawEmail: string): Promise<AutofillResul
       logoIsTemporary: false,
     };
 
-    // 4. Logo fallback (0 credits). The returned URL is temporary — copy it to your own storage.
+    // 4. Logo fallback (0 credits). tmp_profile_pic_url (assets.enrichlayer.com) is temporary —
+    // download and mirror it to your own storage/CDN before persisting.
     if (!prefill.logo && company?.url) {
       const pic = await callApi<{ tmp_profile_pic_url: string }>("/company/profile-picture", {
         company_profile_url: company.url,
@@ -103,7 +137,7 @@ export async function autofillFromEmail(rawEmail: string): Promise<AutofillResul
     const filled = [p, c].filter(Boolean).length;
     const status = filled === 2 ? "enriched" : filled === 1 ? "partial" : "no_match";
     const asOf = (company?.last_updated ?? person?.last_updated ?? today).slice(0, 10);
-    return { email, status, prefill, asOf };
+    return { email, status, prefill, asOf, ...(triage?.checkSkipped ? { checkSkipped: true } : {}) };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     // 401/403 should halt the caller's batch; surface them unchanged.
@@ -112,8 +146,8 @@ export async function autofillFromEmail(rawEmail: string): Promise<AutofillResul
   }
 }
 
-// Example: npx tsx autofill.ts ana@northwind.io
-const arg = process.argv[2];
-if (arg) {
-  autofillFromEmail(arg).then((r) => console.log(JSON.stringify(r, null, 2)));
+// Example: node --strip-types autofill.ts ana@northwind.io
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const arg = process.argv[2];
+  if (arg) autofillFromEmail(arg).then((r) => console.log(JSON.stringify(r, null, 2)));
 }

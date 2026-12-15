@@ -27,8 +27,8 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 (charged on 200 even on null match) | Only if no profile URL is given. |
 | `enrich_company_profile` | 1 base (+1 per `funding_data`/`acquisitions`) | Current context, funding and acquisition dates to anchor milestones. |
-| `enrich_employee_count` | 1 base; each `at_date` snapshot costs 2 (Growth+) or 6 (other plans) | One call per milestone with `at_date`, plus one baseline call (1). |
-| `enrich_employee_list` | 3/employee + `sort_by` (`+50`/call, `+10`/employee); `country` `+3`/employee; `enrich_profiles="enrich"` `+1`/employee | Departure audit, one page per call. |
+| `enrich_employee_count` | Always `use_cache="if-present"` + `coy_name_match="exclude"`: 1 for today; each `at_date` snapshot costs 2 (Growth+) or 6 (other plans), confirmed live. Omitting `use_cache` returns HTTP 400 on accounts defaulting to `if-recent`. | One call per milestone with `at_date`, plus one baseline call (1). |
+| `enrich_employee_list` | 3/employee + `sort_by` (`+50`/call, `+10`/employee — e.g. 64 for a single enriched leaver); `country` `+3`/employee; `enrich_profiles="enrich"` `+1`/employee | Departure audit, one page per call. |
 
 Budget example: lookup (2) + profile with `funding_data` and `acquisitions` (3) + baseline count (1) + 9 `at_date` milestone counts (18 on Growth+, 54 on other plans) + 10 leavers with `sort_by="recently-left"` (`50 + 10×13` = 180) = **~204 credits (Growth+) or ~240 (other plans)**. Adding `country` adds 30; `enrich_profiles="enrich"` adds 10.
 
@@ -44,14 +44,14 @@ Guardrails:
 2. **Resolve.** If only a name/domain: `enrich_company_lookup(company_domain=..., company_name=...)`. Stop if null.
 3. **Anchor events.** `enrich_company_profile(url=..., funding_data="include", acquisitions="include")`. Collect announced funding round dates and acquisition dates from the response plus any user-supplied `event_dates`.
 4. **Build milestones.** For each event date `E`, add `E−90d`, `E−30d`, `E+30d`, `E+90d`, `E+180d` (skip future dates). If no events, use the last 8 calendar quarter-ends plus today. Deduplicate and sort ascending; format as `YYYY-MM-DD`.
-5. **Measure.** For each milestone call `enrich_employee_count(url=..., at_date="YYYY-MM-DD", employment_status="current")`. Also call once without `at_date` for today's baseline.
+5. **Measure.** For each milestone call `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", at_date="YYYY-MM-DD", employment_status="current")`. Also call `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", employment_status="current")` once without `at_date` for today's baseline. Keep the same cache policy for every point — never mix policies within one series.
 6. **Compute deltas.** For consecutive points: `delta = count_t − count_{t−1}`, `pct = delta / count_{t−1} × 100` (1 decimal). For each event: `pre = count(E−30d)`, `post = count(E+90d)`, `event_impact_pct = (post − pre)/pre × 100`.
 7. **Flag patterns.**
    - `CONTRACTION`: any quarter-over-quarter drop ≤ −5% or any 90-day drop ≤ −8%.
    - `POST_EVENT_GROWTH`: event_impact_pct ≥ +10%.
    - `POST_MA_SHRINK`: event_impact_pct ≤ −5% after an acquisition.
    - `FLAT`: all deltas within ±2%.
-8. **Departure audit.** `enrich_employee_list(url=..., employment_status="past", sort_by="recently-left", page_size="<departure_sample>", enrich_profiles="skip"|"enrich", country=...)`. Group leavers by title function (Eng, Sales, G&A, etc.) where titles are returned; note leave dates when present.
+8. **Departure audit.** `enrich_employee_list(url=..., coy_name_match="exclude", employment_status="past", sort_by="recently-left", page_size="<departure_sample>", enrich_profiles="skip"|"enrich", country=...)`. `sort_by` carries the `+50` per call `+10` per employee surcharge; offer a low-cost mode that omits it and filters `ends_at` locally. Keep only leavers whose `experiences[]` include the target's normalized `company_linkedin_profile_url` with a non-null `ends_at`; clamp a future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) to today and label it `"approx (year-only)"` (that person is likely still current — exclude them from departures). Group leavers by title function (Eng, Sales, G&A, etc.) where titles are returned; note leave dates when present.
 9. **Report.** Stamp each count with its `at_date` and the retrieval date. Never fabricate signals or fields; if a count is null, show `n/a` and exclude it from deltas.
 
 ## Output Format

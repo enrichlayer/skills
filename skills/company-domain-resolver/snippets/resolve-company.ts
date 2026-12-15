@@ -4,7 +4,8 @@
 // Never fire it on unthrottled keystrokes — each lookup costs 3 credits
 // (2 + 1 for enrich_profile="enrich"), charged even when no company matches.
 //
-// Requires Node 18+ and ENRICHLAYER_API_KEY. Swap the in-memory Map for
+// Runs directly on Node 26 `node --strip-types` (no build step); also Node 18+ via a TS
+// toolchain. Requires ENRICHLAYER_API_KEY. Swap the in-memory Map for
 // Redis or your DB in multi-instance deployments.
 
 const API_BASE = "https://enrichlayer.com/api/v2";
@@ -85,25 +86,29 @@ async function resolveUncached(
       logoIsTemporary = Boolean(logo);
     }
     // An exact website-host match on a domain query is decisive on its own (+80).
-    // Name queries need corroboration: email-domain match (+50) plus name/profile/country.
+    // Name queries: exact name match (+40) + enriched profile (+10) = 50 -> needs_confirmation;
+    // adding an email-domain match (+50) reaches 100 -> resolved.
     let score = hit.profile ? 10 : 0;
     if (q.kind === "domain") {
       if (domain && domain === q.value) score += 80;
     } else {
       if (domain && emailDomain && domain === emailDomain) score += 50;
-      if (p.name && p.name.toLowerCase() === q.value) score += 30;
+      if (p.name && p.name.toLowerCase() === q.value) score += 40;
     }
     if (country && p.hq?.country === country.toUpperCase()) score += 10;
     score = Math.min(score, 100);
     const status: ResolveStatus = score >= 80 ? "resolved" : score >= 50 ? "needs_confirmation" : "no_match";
-    return {
-      query,
-      status,
-      match: { name: p.name ?? null, domain, profileUrl: hit.url, logo, logoIsTemporary, score },
-      candidates: [],
-      cached: false,
-      asOf: hit.last_updated?.slice(0, 10) ?? today,
-    };
+    // Invariant: a no_match result never carries a match. Name queries fall through to candidates.
+    if (status !== "no_match" || q.kind !== "name") {
+      return {
+        query,
+        status,
+        match: status === "no_match" ? null : { name: p.name ?? null, domain, profileUrl: hit.url, logo, logoIsTemporary, score },
+        candidates: [],
+        cached: false,
+        asOf: hit.last_updated?.slice(0, 10) ?? today,
+      };
+    }
   }
 
   if (q.kind === "name") {

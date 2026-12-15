@@ -21,4 +21,10 @@ Send every inbound signup to the right team. Free/disposable emails are filtered
 | li@orbitpay.com | OrbitPay | 1,240 | Enterprise | maya@yourco.com | enterprise-headcount |
 | ops@tinyforge.io | TinyForge | 18 | Self-Serve | queue:self-serve | default |
 
-Snippets: `snippets/router.ts` (implementation) and `snippets/rules.json` (editable rules).
+Live behaviors handled by the router:
+
+- The disposable check is rate limited (~2 calls / 30s): known free/disposable domains are classified locally and cached per domain; on HTTP 429 the check **fails open** so corporate signups still get enriched.
+- Total funding uses `extra.total_funding_amount` first, falling back to summing non-null `funding_data[].money_raised`.
+- Runs directly on Node 26 `node --strip-types`.
+
+Snippet: `snippets/router.ts` (implementation). Supply your own `rules.json` in the format described in `SKILL.md`.

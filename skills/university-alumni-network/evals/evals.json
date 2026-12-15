@@ -2,7 +2,11 @@
   {
     "id": "uan-role-city",
     "prompt": "Find 10 alumni of https://www.linkedin.com/school/example-university who are product managers in New York.",
-    "expected_tools": ["enrich_credit_balance", "enrich_school_profile", "enrich_person_search"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_school_profile",
+      "enrich_person_search"
+    ],
     "assertions": [
       "Uses education_school_profile_url and current_role_title filters",
       "States that person search returns URLs only",
@@ -12,7 +16,11 @@
   {
     "id": "uan-degree-enrich",
     "prompt": "MBA alumni of Example University working in venture capital in the US — enrich the top 3.",
-    "expected_tools": ["enrich_school_profile", "enrich_person_search", "enrich_person_profile"],
+    "expected_tools": [
+      "enrich_school_profile",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
     "assertions": [
       "Uses education_degree_name=MBA and country=US",
       "Enriches only 3 profiles",
@@ -22,10 +30,28 @@
   {
     "id": "uan-no-deprecated",
     "prompt": "Pull the full student roster for Example University.",
-    "expected_tools": ["enrich_school_profile", "enrich_person_search"],
+    "expected_tools": [
+      "enrich_school_profile",
+      "enrich_person_search"
+    ],
     "assertions": [
       "Does not use the deprecated student listing tool",
       "Offers filtered alumni search instead and caps result size"
+    ]
+  },
+  {
+    "id": "alumni-count-and-enrich",
+    "prompt": "How many alumni of https://www.linkedin.com/school/example-university work as product managers in the US, and who are 3 of them?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_school_profile",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Reports total_result_count as the full alumni count",
+      "Budgets enrich_person_profile with use_cache=\"if-present\" at +1 per enriched alumnus because search results are URL-only",
+      "Reports founded_year as \"not on file\" if the school profile returns null"
     ]
   }
 ]

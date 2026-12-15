@@ -2,18 +2,31 @@
   {
     "id": "org-health-basic",
     "prompt": "Is example.com a healthy company? Give me a scorecard.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_count"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list",
+      "enrich_job_search"
+    ],
     "assertions": [
-      "Calls enrich_employee_count four times (18m, 12m, 6m ago, today)",
+      "Calls enrich_employee_count four times (18m, 12m, 6m ago, today) with use_cache=\"if-present\" and coy_name_match=\"exclude\"",
       "Uses funding_data=include on enrich_company_profile",
-      "Calls enrich_job_count with search_id and when=past-month",
+      "Calls enrich_job_search with search_id and when=past-month, retrying once on 503 and reporting \"10+\" when next_page_no is present",
       "Ends with a plain verdict label"
     ]
   },
   {
     "id": "org-health-no-search-id",
     "prompt": "Org health for a small company examplestudio.com that may lack a job search id.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
     "assertions": [
       "Marks hiring activity unknown when search_id is missing",
       "Does not invent job counts"
@@ -22,10 +35,30 @@
   {
     "id": "org-health-leadership",
     "prompt": "Have many executives left example.ai in the last year? Include it in an org health check.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list", "enrich_employee_count"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_list",
+      "enrich_employee_count"
+    ],
     "assertions": [
       "Runs a leadership leaver slice with boolean_role_search on exec titles",
       "Every metric shows its as-of date"
+    ]
+  },
+  {
+    "id": "org-health-name-collisions",
+    "prompt": "Run an org health check on https://www.linkedin.com/company/acme — there are several unrelated companies called Acme.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_count",
+      "enrich_employee_list",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Passes coy_name_match=\"exclude\" on enrich_employee_list and enrich_employee_count",
+      "Post-filters joiners and leavers by the normalized company_linkedin_profile_url",
+      "Clamps future year-only ends_at dates to today and labels them \"approx (year-only)\""
     ]
   }
 ]

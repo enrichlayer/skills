@@ -8,7 +8,7 @@ Finds people who recently left a customer account (or tracks named champions), s
 - "Find Example Co alumni now at funded startups and give me an outreach angle for each."
 
 ## Credit estimate
-Alumni mode ≈ 248 credits (10 leavers via `sort_by="recently-left"` + `boolean_role_search` + `enrich_profiles="enrich"` = 230, plus lookup and 8 destinations). Champions mode ≈ 26 credits for 10 URLs.
+Alumni mode ≈ 98 credits by default (10 enriched leavers with `boolean_role_search` = 80, plus lookup and 8 destinations), filtered locally by `ends_at`. Opting into `sort_by="recently-left"` adds `+50` per call `+10` per employee (≈ 248 total; 64 credits even for one leaver). Champions mode ≈ 26 credits for 10 URLs.
 
 ## Output preview
 | Person | New company | New role | Fit | Tier |

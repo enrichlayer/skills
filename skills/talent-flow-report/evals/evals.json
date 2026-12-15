@@ -2,18 +2,27 @@
   {
     "id": "talent-flow-basic",
     "prompt": "Where do example.com's new hires come from and where do leavers go?",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_count", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
     "assertions": [
-      "Calls enrich_employee_list with employment_status=current, sort_by=recently-joined",
-      "Calls enrich_employee_list with employment_status=past, sort_by=recently-left",
-      "Uses enrich_profiles=enrich with page_size=10",
+      "Calls enrich_employee_list with coy_name_match=\"exclude\" and employment_status=current, omitting sort_by by default",
+      "Calls enrich_employee_list with employment_status=past, filtering ends_at locally and clamping future year-only dates with \"approx (year-only)\"",
+      "Uses enrich_profiles=enrich with page_size=10 and passes use_cache=\"if-present\" on enrich_employee_count",
       "States sample is directional"
     ]
   },
   {
     "id": "talent-flow-department",
     "prompt": "Talent flow for examplecorp.io's sales team only.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_list"
+    ],
     "assertions": [
       "Applies boolean_role_search for sales titles",
       "Quotes the added credit cost of the department slice"
@@ -22,10 +31,28 @@
   {
     "id": "talent-flow-null",
     "prompt": "Talent flow for a domain that does not resolve: nonexistent-example.xyz",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup"
+    ],
     "assertions": [
       "Notes enrich_company_lookup charged credits on null",
       "Stops and asks for a company URL without fabricating flows"
+    ]
+  },
+  {
+    "id": "talent-flow-sort-surcharge",
+    "prompt": "Show me the 10 most recent joiners and leavers at example.com, sorted by date via the API.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "States the sort_by surcharge (+50 per call, +10 per employee; 64 credits for a single enriched employee)",
+      "Offers the ~83-credit low-cost mode that omits sort_by and compares it with ~383 for sorted lists",
+      "Asks for confirmation before using sort_by"
     ]
   }
 ]

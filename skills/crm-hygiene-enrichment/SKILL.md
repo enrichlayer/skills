@@ -27,10 +27,10 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_disposable_email` | 0 | Optional: screen any email column. |
 | `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null) | Domain → company, with `enrich_profile="enrich"`. Once per unique domain. |
-| `enrich_company_profile` | 1 base (+1 `funding_data`) | Funding details for resolved companies. |
+| `enrich_company_profile` | 1 with `use_cache="if-present"` (+1 `funding_data`) | Funding details for resolved companies. |
 | `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (no charge on null with `similarity_checks="skip"`) | Name + domain → person, with `enrich_profile="enrich"`. |
 | `enrich_person_profile` | 1 base | Rows that already have `profile_url`. |
-| `enrich_work_email` | 3 (refunded if not found) | Opt-in; may be pending/async. |
+| `enrich_work_email` | 3 deducted upfront on HTTP 202 (refunded if not found) | Opt-in; async-only — rows stay `pending (async)` until delivered. |
 | `enrich_personal_email` / `enrich_personal_contact` | 1 per item returned (`enrich_personal_email` with `email_validation="precise"` +1 per email) | Explicit opt-in only. |
 
 Budget: `unique_domains × (3 + 2)` + `person_rows_without_url × 3` + `rows_with_url × 1` (+3 per work email; `enrich_person_profile` is 2 per URL under the `use_cache="if-recent"` default). Example: 40 rows, 25 domains, 30 lookups, 10 URLs → 125 + 90 + 10 = **~225 credits** (~235 with `if-recent`).
@@ -39,16 +39,18 @@ Guardrails:
 - Run `enrich_credit_balance`, show the estimate, and get confirmation if > 20 credits or if the estimate exceeds 50% of balance.
 - Deduplicate domains before any paid call; `enrich_company_lookup` charges even on null matches.
 - Normalize domains (lowercase, strip `www.`, protocol, path). Skip free-mail domains (gmail.com etc.) flagged by `enrich_disposable_email` `is_free_email`.
-- `enrich_work_email` may return pending when uncached; supply `callback_url` if available.
+- `enrich_work_email` is async-only (HTTP 202, 3 credits upfront, refunded if not found); supply `callback_url` if available, otherwise results appear in dashboard logs.
+- **One canonical industry source per CRM sync.** Industry taxonomies differ by endpoint: `enrich_company_lookup(enrich_profile="enrich")` may return e.g. "Technology, Information and Internet" while `enrich_company_profile` returns "Software Development" for the same company. Pick ONE source (default: the enriched lookup, which every row gets) and never overwrite `industry` from the other endpoint, so repeated runs don't flip the field back and forth.
+- If headcount is ever pulled with `enrich_employee_count`, always pass `url=..., coy_name_match="exclude", use_cache="if-present"` (omitting `use_cache` returns HTTP 400 on accounts defaulting to `if-recent`).
 
 ## Workflow
 
 1. **Parse & normalize.** Load rows; normalize `domain`; split `name`; trim whitespace. Mark rows with no domain and no profile URL as `UNPROCESSABLE`.
 2. **Deduplicate.** Build a unique domain set and a unique person key `(first_name, last_name, domain)`.
 3. **Pre-flight.** `enrich_credit_balance`; compute budget; confirm.
-4. **Companies.** For each unique domain: `enrich_company_lookup(company_domain=..., enrich_profile="enrich")`. Null → `COMPANY_NOT_FOUND`. If `include_funding`, `enrich_company_profile(url=<resolved>, funding_data="include")`.
-5. **People.** Rows with `profile_url` → `enrich_person_profile(profile_url=...)`. Rows with name + domain → `enrich_person_lookup(first_name=..., last_name=..., company_domain=..., similarity_checks="skip", enrich_profile="enrich")`. Verify the current employer matches the row's company; else `MISMATCH`.
-6. **Contacts (opt-in).** `enrich_work_email(profile_url=...)` → `FOUND` / `NOT_FOUND` / `PENDING`.
+4. **Companies.** For each unique domain: `enrich_company_lookup(company_domain=..., enrich_profile="enrich")`. Null → `COMPANY_NOT_FOUND`. If `include_funding`, `enrich_company_profile(url=<resolved>, funding_data="include", use_cache="if-present")`. `total_funding` = `extra.total_funding_amount` when present (preferred — individual `funding_data[].money_raised` values are frequently `null`); otherwise the sum of non-null `money_raised`, labeled partial. Keep `industry` from the canonical source only.
+5. **People.** Rows with `profile_url` → `enrich_person_profile(profile_url=..., use_cache="if-present")`. Rows with name + domain → `enrich_person_lookup(first_name=..., last_name=..., company_domain=..., similarity_checks="skip", enrich_profile="enrich")`. Verify the current employer matches the row's company; else `MISMATCH`.
+6. **Contacts (opt-in).** `enrich_work_email(profile_url=...)` → `FOUND` / `NOT_FOUND` / `pending (async)` (3 credits deducted upfront on HTTP 202).
 7. **Merge.** Fill only empty cells; never overwrite user data. If an API value conflicts with an existing value, add it to a `conflicts` column.
 8. **Coverage.** For each output column: `coverage % = non-empty / total rows × 100` before and after. List gaps by row.
 9. **Stamp.** Add `enriched_at` (UTC date) per row. Never fabricate signals or fields — unreturned values stay blank.
@@ -73,7 +75,7 @@ Output columns: `domain, company_name, company_profile_url, industry, company_si
 
 ```csv
 domain,company_name,company_profile_url,industry,company_size,first_name,last_name,profile_url,title,work_email,work_email_status,status,conflicts,enriched_at
-example.com,Example Co,https://www.linkedin.com/company/example,Software,201-500,Jane,Doe,https://www.linkedin.com/in/janedoe,VP Sales,,PENDING,OK,,2026-12-15
+example.com,Example Co,https://www.linkedin.com/company/example,Software,201-500,Jane,Doe,https://www.linkedin.com/in/janedoe,VP Sales,,pending (async),OK,,2026-12-15
 ```
 
 ```json
@@ -90,4 +92,4 @@ example.com,Example Co,https://www.linkedin.com/company/example,Software,201-500
 | 429 | Exponential back-off, retry up to 3 times, then pause and report progress. |
 | 503 | Retry once; mark `retry_later`. |
 | Empty/null | `COMPANY_NOT_FOUND` / `PERSON_NOT_FOUND`; note company lookup credits were still spent. |
-| Pending `enrich_work_email` | `work_email_status=PENDING`; never fill a guessed address. |
+| Pending `enrich_work_email` | `work_email_status="pending (async)"` (3 credits already deducted, refunded if not found); never fill a guessed address. |

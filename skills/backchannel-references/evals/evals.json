@@ -2,18 +2,27 @@
   {
     "id": "backchannel-url",
     "prompt": "Find backchannel references for https://www.linkedin.com/in/example-candidate at their last two employers.",
-    "expected_tools": ["enrich_person_profile", "enrich_credit_balance", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_person_profile",
+      "enrich_credit_balance",
+      "enrich_employee_list"
+    ],
     "assertions": [
       "enrich_employee_list uses employment_status=all, enrich_profiles=enrich, page_size=10",
       "Computes overlap months from starts_at and ends_at",
       "Buckets each reference into Manager, Peer, Direct Report, or Cross-Functional",
-      "Labels relationships as inferred from titles"
+      "Labels relationships as inferred from titles",
+      "Passes coy_name_match=\"exclude\" to enrich_employee_list and keeps only colleagues whose experiences[] company_linkedin_profile_url matches the target company"
     ]
   },
   {
     "id": "backchannel-name-company",
     "prompt": "Backchannel refs for Sam Patel at examplecorp.com.",
-    "expected_tools": ["enrich_person_lookup", "enrich_credit_balance", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_person_lookup",
+      "enrich_credit_balance",
+      "enrich_employee_list"
+    ],
     "assertions": [
       "Uses enrich_person_lookup with first_name, last_name, company_domain",
       "Warns that a null lookup still charges credits",
@@ -23,10 +32,29 @@
   {
     "id": "backchannel-no-overlap",
     "prompt": "Find people who overlapped at least 24 months with this candidate at a small startup.",
-    "expected_tools": ["enrich_person_profile", "enrich_credit_balance", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_person_profile",
+      "enrich_credit_balance",
+      "enrich_employee_list"
+    ],
     "assertions": [
       "Respects min_overlap_months=24",
       "If none qualify, says so without inventing references and suggests a different boolean_role_search slice"
+    ]
+  },
+  {
+    "id": "backchannel-year-only-and-search-fallback",
+    "prompt": "Find backchannel references for a candidate whose current role ends_at is 31-12 of next year; also widen the pool with a person search at their last employer.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile",
+      "enrich_employee_list",
+      "enrich_person_search"
+    ],
+    "assertions": [
+      "Clamps the future year-only ends_at to today and labels the overlap \"approx (year-only)\"",
+      "Notes enrich_person_search returns URLs only and budgets enrich_person_profile with use_cache=\"if-present\" at +1 credit per URL",
+      "Applies the strict company_linkedin_profile_url post-filter to search and employee-list results"
     ]
   }
 ]
