@@ -1,0 +1,33 @@
+[
+  {
+    "id": "power-map-leadership-only",
+    "prompt": "Power map globex.com's leadership.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list"],
+    "assertions": [
+      "Calls enrich_employee_list with a boolean_role_search, enrich_profiles=\"enrich\" and page_size no higher than 10",
+      "Lists alliances only where prior-employer dates overlap by at least 3 months",
+      "Labels alliances as inferred",
+      "Ranks power centers with the documented influence score"
+    ]
+  },
+  {
+    "id": "power-map-customer-paths",
+    "prompt": "Map Initech and find ex-Initech people at our customers hooli.com and umbrella.com.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list", "enrich_person_search", "enrich_person_profile"],
+    "assertions": [
+      "Calls enrich_person_search with current_company_profile_url and past_company_profile_url and a capped page_size",
+      "Notes that enrich_person_search returns URLs only and enriches the returned URLs",
+      "Shows which target leaders each customer-side person overlapped with"
+    ]
+  },
+  {
+    "id": "power-map-feeders",
+    "prompt": "Which companies does Acme's exec team come from, and do any of them share schools?",
+    "expected_tools": ["enrich_company_lookup", "enrich_employee_list"],
+    "assertions": [
+      "Lists feeder companies with at least two leaders",
+      "Groups shared schools and marks overlapping years",
+      "Does not invent relationships when no overlaps exist"
+    ]
+  }
+]

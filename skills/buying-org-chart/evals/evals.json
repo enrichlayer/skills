@@ -1,0 +1,33 @@
+[
+  {
+    "id": "org-chart-marketing-default",
+    "prompt": "Build the marketing org chart at acme.com.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_count", "enrich_employee_list", "enrich_person_picture"],
+    "assertions": [
+      "Runs enrich_employee_count before the tiered pulls",
+      "Makes one enrich_employee_list call per tier with page_size no higher than 10 and enrich_profiles=\"enrich\"",
+      "Uses employment_status=\"current\"",
+      "Labels the chart and every edge as inferred",
+      "Renders a Mermaid graph"
+    ]
+  },
+  {
+    "id": "org-chart-lean-tiers",
+    "prompt": "Just VP and Director security people at globex.com, 5 each.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_count", "enrich_employee_list"],
+    "assertions": [
+      "Only runs two tier queries with page_size 5",
+      "Quotes an estimate of about 33 credits and confirms",
+      "Dedupes people appearing in both tiers"
+    ]
+  },
+  {
+    "id": "org-chart-empty-tier",
+    "prompt": "Finance org chart at a 30-person startup, tinyco.io.",
+    "expected_tools": ["enrich_company_lookup", "enrich_employee_count", "enrich_employee_list"],
+    "assertions": [
+      "Suggests fewer tiers after a small headcount",
+      "Shows empty tiers as no matches rather than inventing people"
+    ]
+  }
+]
