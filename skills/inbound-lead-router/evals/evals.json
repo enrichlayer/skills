@@ -23,7 +23,7 @@
     ],
     "assertions": [
       "Recognizes headcount alone does not decide Enterprise and funding is needed",
-      "Calls enrich_company_profile with funding_data=\"include\" and states the 2-credit cost with use_cache=\"if-present\" (3 under the if-recent default)",
+      "Calls enrich_company_profile with funding_data=\"include\" and extra=\"include\" and states the 3-credit cost with use_cache=\"if-present\" (4 under the if-recent default)",
       "Uses extra.total_funding_amount when present, falling back to summing non-null funding_data money_raised, and stamps the result with a date"
     ]
   },

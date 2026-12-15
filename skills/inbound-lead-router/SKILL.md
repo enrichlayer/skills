@@ -25,7 +25,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Balance pre-flight | `enrich_credit_balance` | 0 |
 | Email triage | `enrich_disposable_email` | 0 |
 | Firmographics | `enrich_company_lookup` with `company_domain`, `enrich_profile="enrich"` | 3 per unique domain (2 + 1 for `enrich_profile="enrich"`; charged on 200 even with no match) |
-| Funding (optional) | `enrich_company_profile` with `url`, `funding_data="include"` | 2 with `use_cache="if-present"` (1 base + 1 for `funding_data`); 3 when the `use_cache="if-recent"` default applies (new accounts) |
+| Funding (optional) | `enrich_company_profile` with `url`, `funding_data="include"`, `extra="include"` | 3 with `use_cache="if-present"` (1 base + 1 for `funding_data` + 1 for `extra`; 6 total per corporate domain needing funding); 4 when the `use_cache="if-recent"` default applies (new accounts) |
 
 - `funding_data` is only returned by `enrich_company_profile` when `funding_data="include"` is set; the lookup's embedded profile does not reliably carry it. Fetch it only when `fetch_funding` requires it.
 - **Estimate:** `unique_corporate_domains × 3` + `funding_fetches × 2` (`× 3` under the `if-recent` default). Free/disposable emails cost 0.
@@ -41,7 +41,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 4. **Budget:** `enrich_credit_balance`, compute estimate, confirm if > 20 credits.
 5. **Firmographics:** `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")` once per corporate domain. Read `profile.name`, `profile.company_size` (`[min, max]`), `profile.company_size_on_linkedin`, `profile.industry`, `profile.hq.country`, and `url`.
    - Headcount used for rules = `company_size_on_linkedin` if present, else `company_size[0]`.
-6. **Funding (conditional):** if a rule references funding and `fetch_funding` allows it, call `enrich_company_profile(url=<url>, funding_data="include", use_cache="if-present")`. Compute `total_funding_usd` = `extra.total_funding_amount` when present (preferred — individual `funding_data[].money_raised` values are frequently `null`), falling back to the sum of non-null `funding_data[].money_raised` only when the aggregate is absent; `last_round_date` = latest `announced_date` (`YYYY-MM-DD`); `days_since_last_round` = today − `last_round_date`.
+6. **Funding (conditional):** if a rule references funding and `fetch_funding` allows it, call `enrich_company_profile(url=<url>, funding_data="include", extra="include", use_cache="if-present")`. Compute `total_funding_usd` = `extra.total_funding_amount` when present (preferred — individual `funding_data[].money_raised` values are frequently `null`), falling back to the sum of non-null `funding_data[].money_raised` only when the aggregate is absent; `last_round_date` = latest `announced_date` (`YYYY-MM-DD`); `days_since_last_round` = today − `last_round_date`.
 7. **Evaluate rules** top-down. A condition whose input is null evaluates to *unknown*; a segment matches only when all its conditions are true (unknown ≠ true). Record which rule matched.
 8. **Assign owner:** `round_robin` cycles through the segment's owner list in input order; `by_country` maps `hq.country` to an owner with `*` as fallback.
 9. **Emit** results. Never fabricate signals or fields; stamp every claim with its API date (`last_updated`, else call date).

@@ -121,8 +121,8 @@ async function firmographics(domain: string, withFunding: boolean): Promise<Firm
     asOf: hit.last_updated?.slice(0, 10) ?? null,
   };
   if (withFunding) {
-    // 2 credits with use_cache=if-present (1 base + 1 for funding_data).
-    const full = await callApi<any>("/company", { url: hit.url, funding_data: "include", use_cache: "if-present" });
+    // 3 credits with use_cache=if-present (1 base + 1 funding_data + 1 extra; 4 with if-recent).
+    const full = await callApi<any>("/company", { url: hit.url, funding_data: "include", extra: "include", use_cache: "if-present" });
     const rounds: any[] = full?.funding_data ?? [];
     // Prefer the aggregate: individual funding_data[].money_raised values are frequently null.
     const fundedRounds = rounds.filter((r) => typeof r.money_raised === "number");

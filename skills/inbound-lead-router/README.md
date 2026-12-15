@@ -11,8 +11,8 @@ Send every inbound signup to the right team. Free/disposable emails are filtered
 ## Credit estimate
 
 - 3 credits per unique corporate domain (enriched company lookup)
-- +2 per company when funding is needed to decide a segment (`use_cache="if-present"`), or +3 under the `if-recent` default
-- 30 signups, 22 unique corporate domains, 4 funding checks → ~74–78 credits
+- +3 per company when funding is needed to decide a segment (`funding_data="include"` + `extra="include"`, `use_cache="if-present"` → 6 total per such domain), or +4 under the `if-recent` default
+- 30 signups, 22 unique corporate domains, 4 funding checks → ~78–82 credits
 
 ## Output preview
 
@@ -27,4 +27,4 @@ Live behaviors handled by the router:
 - Total funding uses `extra.total_funding_amount` first, falling back to summing non-null `funding_data[].money_raised`.
 - Runs directly on Node 26 `node --strip-types`.
 
-Snippet: `snippets/router.ts` (implementation). Supply your own `rules.json` in the format described in `SKILL.md`.
+Snippets: `snippets/router.ts` (implementation) and `snippets/rules.json` (editable rules).
