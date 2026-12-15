@@ -28,7 +28,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Funding (optional) | `enrich_company_profile` with `url`, `funding_data="include"`, `extra="include"` | 3 with `use_cache="if-present"` (1 base + 1 for `funding_data` + 1 for `extra`; 6 total per corporate domain needing funding); 4 when the `use_cache="if-recent"` default applies (new accounts) |
 
 - `funding_data` is only returned by `enrich_company_profile` when `funding_data="include"` is set; the lookup's embedded profile does not reliably carry it. Fetch it only when `fetch_funding` requires it.
-- **Estimate:** `unique_corporate_domains × 3` + `funding_fetches × 2` (`× 3` under the `if-recent` default). Free/disposable emails cost 0.
+- **Estimate:** `unique_corporate_domains × 3` + `funding_fetches × 3` (`× 4` under the `if-recent` default). Free/disposable emails cost 0.
 - **Pre-flight:** call `enrich_credit_balance` before every batch; ask for confirmation when the estimate exceeds 20 credits.
 - **Charge-on-null guard:** dedupe domains before calling `enrich_company_lookup`; never look up free-mail domains (gmail.com, outlook.com, etc.).
 - No person tools are used, so no work-email or search limitations apply. If the user asks to also find the lead's work email, explain that `enrich_work_email` may be pending (webhook via `callback_url`) and is opt-in.

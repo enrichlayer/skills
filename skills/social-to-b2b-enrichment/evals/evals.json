@@ -1,7 +1,7 @@
 [
   {
     "id": "social-x-handles-basic",
-    "prompt": "Enrich @patrickc and https://twitter.com/Example_Founder?s=20 into B2B profiles with their employers' funding.",
+    "prompt": "Enrich @example_cofounder and https://twitter.com/Example_Founder?s=20 into B2B profiles with their employers' funding.",
     "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
     "assertions": [
       "Normalizes both handles to lowercase https://x.com/<handle> URLs without query strings",

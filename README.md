@@ -131,7 +131,15 @@ codex plugin add enrichlayer@enrichlayer-skills
 pi install git:github.com/enrichlayer/skills
 ```
 
-`package.json` exposes `"pi": { "skills": ["./skills"] }`, so all 47 skills register as `/skill:<name>` automatically. Connect the MCP server with `.mcp.json` (`https://mcp.enrichlayer.com/mcp`).
+`package.json` exposes `"pi": { "skills": ["./skills"] }`, so all 47 skills register as `/skill:<name>` automatically. Pi reads MCP server configuration from `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` (project) — not `.mcp.json`. Add:
+
+```json
+{
+  "mcpServers": {
+    "enrichlayer": { "url": "https://mcp.enrichlayer.com/mcp" }
+  }
+}
+```
 
 ### Cursor, Muse Code & Grok Build
 

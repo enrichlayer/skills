@@ -9,6 +9,7 @@
       "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" now and at_date values about 6 and 12 months ago",
       "Reads extra.total_funding_amount first and renders empty acquisitions as not on file rather than 0",
       "Uses enrich_job_search with when=past-month and the company search_id, reporting 10+ when next_page_no is present",
+      "Calls enrich_employee_list with url and coy_name_match=\"exclude\", then keeps only profiles whose experiences[] match the normalized target company_linkedin_profile_url with ends_at == null",
       "Outputs a matrix with the user's company first plus a JSON block with as_of"
     ]
   },

@@ -32,7 +32,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Optional pre-try (opt-in only) | `enrich_role_lookup` (`company_name`, `role`, `enrich_profile="enrich"`) | 3 even when it returns `null` (4 on a match) |
 | Opt-in email | `enrich_work_email` (`profile_url`) | 3 deducted upfront on HTTP 202 (async), refunded if not found |
 
-- **Estimate:** `companies × 45` worst case for the primary list (`+2` per name needing resolution, `+15` per company reaching the search fallback), plus `3` per email if opted in. 5 companies by URL ≈ **≤ 225 credits**; fewer matching employees cost less (`10 + 7` per employee returned).
+- **Estimate:** `companies × 45` worst case for the primary list (`+2` per name needing resolution, `+12` per company reaching the search fallback — `enrich_person_search` ≤ 9 + 3 for `enrich_person_profile`), plus `3` per email if opted in. 5 companies by URL ≈ **≤ 225 credits**; fewer matching employees cost less (`10 + 7` per employee returned).
 - **Pre-flight:** `enrich_credit_balance` for 2+ companies; confirm with the user above 20 credits, showing best and worst case.
 - **Why not `enrich_role_lookup` first:** live tests returned `null` twice for Stripe's CEO while still charging 3 credits each. It is offered only as an explicit opt-in quick pre-try; never retry it with near-identical phrasing.
 - **Name collisions:** `coy_name_match="exclude"` plus a strict post-filter — keep only people whose `experiences[]` entry has a normalized `company_linkedin_profile_url` (lowercase, no trailing slash or query) equal to the target URL **and** `ends_at == null`. A future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) counts as current: clamp it to today and label `"approx (year-only)"`.

@@ -14,13 +14,13 @@
   },
   {
     "id": "cr-reverse-phone",
-    "prompt": "Who owns the number (415) 201-2345? It's a US number that called our support line; the caller said they were Sam from Northwind.",
+    "prompt": "Who owns the number (202) 000-0123? It's a US number that called our support line; the caller said they were Sam from Northwind.",
     "expected_tools": [
       "enrich_reverse_phone",
       "enrich_person_profile"
     ],
     "assertions": [
-      "Normalizes the number to E.164 +14152012345",
+      "Normalizes the number to E.164 +12020000123",
       "Notes 0 credits are charged when no profile is found",
       "Follows any hit with enrich_person_profile using use_cache=\"if-present\" (+1 credit)",
       "Labels HIGH confidence only if name/company/location corroborate the caller context, otherwise UNVERIFIED / LOW CONFIDENCE — confirm identity before referencing"

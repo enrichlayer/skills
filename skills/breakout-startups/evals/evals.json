@@ -9,6 +9,7 @@
       "Applies an employee_count_min floor of 11 by default",
       "Uses enrich_job_search with when=\"past-month\" and reports 10+ when next_page_no is present",
       "Audits only the top N with enrich_employee_list sort_by=recently-joined",
+      "Calls enrich_employee_list with url and coy_name_match=\"exclude\", then keeps only profiles whose experiences[] match the normalized target company_linkedin_profile_url with ends_at == null",
       "Ranked table includes flags and an as_of date"
     ]
   },

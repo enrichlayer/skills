@@ -4,7 +4,7 @@ One skill for both directions: identify who is behind an email or phone number, 
 
 ## Example prompts
 - "Who owns the email ops.lead@example.com?"
-- "Identify the person behind +14152012345 who called us this morning."
+- "Identify the person behind +12020000123 who called us this morning."
 - "Find the work email for Jane Doe at example.com — personal email too if available."
 
 ## Credit estimate

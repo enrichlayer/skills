@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zero-dependency validator for the Enrich Layer skills repository (Node >= 20).
+// Zero-dependency validator for the Enrich Layer skills repository (Node >= 22.18).
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, dirname, extname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -86,16 +86,17 @@ function callParams(text, start) {
     if (c === ">") { if (angle > 0) angle--; token = ""; continue; }
     if ("([{".includes(c)) { depth++; token = ""; continue; }
     if (")]}".includes(c)) {
-      if (depth === 0) return params;
+      if (depth === 0) { params.end = i; return params; }
       depth--; token = ""; continue;
     }
     if (c === "\n") angle = 0; // placeholders never span lines; a stray `<` cannot swallow the call
     if (angle > 0) { token = ""; continue; }
-    if (c === "\n" && depth === 0 && text[i + 1] === "\n") return params;
+    if (c === "\n" && depth === 0 && text[i + 1] === "\n") { params.end = i; return params; }
     if (depth === 0 && /[A-Za-z0-9_]/.test(c)) { token += c; continue; }
     if (depth === 0 && c === "=" && token && text[i + 1] !== "=") params.push(token);
     token = "";
   }
+  params.end = text.length;
   return params;
 }
 
@@ -149,8 +150,17 @@ for (const file of scanFiles) {
       if (!schema.includes(p)) fail(`${rel(file)}: ${m[1]}() uses unknown parameter "${p}"`);
     }
     // Without use_cache or estimated_employee_count the endpoint returns HTTP 400 on if-recent accounts.
-    if (m[1] === "enrich_employee_count" && !params.includes("use_cache") && !params.includes("estimated_employee_count")) {
-      fail(`${rel(file)}: enrich_employee_count() must set use_cache or estimated_employee_count to avoid HTTP 400`);
+    // Only use_cache="if-present" or estimated_employee_count="include" avoids it; use_cache="if-recent" alone does not.
+    const raw = text.slice(m.index, params.end);
+    if (m[1] === "enrich_employee_count" && !(
+      (params.includes("use_cache") && /use_cache\s*=\s*["'`]?if-present/.test(raw)) ||
+      (params.includes("estimated_employee_count") && /estimated_employee_count\s*=\s*["'`]?include/.test(raw))
+    )) {
+      fail(`${rel(file)}: enrich_employee_count() must set use_cache="if-present" or estimated_employee_count="include" to avoid HTTP 400`);
+    }
+    // Name-matched employee lists pull in unrelated same-name companies.
+    if (m[1] === "enrich_employee_list" && params.includes("url") && !params.includes("coy_name_match")) {
+      fail(`${rel(file)}: enrich_employee_list(url=...) must set coy_name_match`);
     }
   }
 }
@@ -226,6 +236,8 @@ for (const file of allFiles) {
   if (r === SELF || BINARY_EXT.has(extname(file))) continue;
   const text = readFileSync(file, "utf8").toLowerCase();
   for (const word of BANNED) if (text.includes(word)) fail(`${r}: contains banned term "${word}"`);
+  const ticket = text.match(/\b(?:gro|dev)-\d{3,}\b/i);
+  if (ticket) fail(`${r}: contains internal ticket id "${ticket[0]}"`);
 }
 
 // 7. Bytecode and bundled tests.

@@ -13,7 +13,7 @@ Bidirectional contact resolution: identify the person behind an email/phone, or 
 |---|---|---|---|
 | `mode` | No | auto | `reverse` (email/phone → person) or `forward` (person → contacts). Auto-detected from input. |
 | `email` | Reverse | — | Any email address. |
-| `phone_number` | Reverse | — | Must be E.164, e.g. `+14152012345`. Fictional/test NANP `555` numbers are rejected before any call. |
+| `phone_number` | Reverse | — | Must be E.164, e.g. `+12020000123`. Fictional/test NANP `555` numbers are rejected before any call. |
 | `profile_url` | Forward | — | Person profile URL; skips lookup. |
 | `first_name`, `last_name`, `company_domain` | Forward | — | Used when no `profile_url`. `first_name` and `company_domain` required. |
 | `title`, `location` | No | — | Help disambiguate person lookup. |

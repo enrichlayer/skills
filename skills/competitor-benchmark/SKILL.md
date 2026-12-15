@@ -28,7 +28,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_company_profile` | `url`, `funding_data="include"`, `acquisitions="include"`, `exit_data="include"`, `extra="include"` | 1 + 4 = 5 |
 | `enrich_employee_count` ×3 | `url`, `use_cache="if-present"`, `coy_name_match="exclude"` (current, 1) + `at_date` (6m and 12m ago; 2 each on Growth+, 6 each on other plans) | 5 (Growth+) or 13 |
 | `enrich_job_search` | `search_id`, `when="past-month"` (up to 10 jobs per call) | 2 |
-| `enrich_employee_list` | `url`, `sort_by="recently-joined"`, `boolean_role_search`, `employment_status="current"`, `page_size` | 3/employee + `sort_by` (`+50`/call, `+10`/employee) + `boolean_role_search` (`+10`/call, `+3`/employee) → ≤ `10 + 50 + 10×16` = 220 at `page_size=10` |
+| `enrich_employee_list` | `url`, `coy_name_match="exclude"`, `sort_by="recently-joined"`, `boolean_role_search`, `employment_status="current"`, `page_size` | 3/employee + `sort_by` (`+50`/call, `+10`/employee) + `boolean_role_search` (`+10`/call, `+3`/employee) → ≤ `10 + 50 + 10×16` = 220 at `page_size=10` |
 
 **Estimate:** up to 234 credits per company on Growth+ (242 on other plans) → **~936–1,404 credits** (Growth+) or **~968–1,452** (other plans) for 4–6 companies. The `sort_by` senior-hire pull is ~220 of that; reduce `page_size` (e.g. 5 → 140) to cut it.
 
@@ -46,7 +46,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 6. Headcount: `enrich_employee_count(url=..., employment_status="current", use_cache="if-present", coy_name_match="exclude")`, plus the same call with `at_date=d6` and `at_date=d12` (identical cache policy on all three snapshots — never mix `if-present` and `if-recent`). Growth% = (now − then)/then × 100, one decimal; null if then is 0/missing.
 7. Hiring velocity: `enrich_job_search(search_id=..., when="past-month")`; retry once on HTTP 503. Open roles = `len(job)` if `< 10` and no `next_page_no`, else `"10+"` (scored as 10). Skip (null) if no `search_id`.
    **M&A rendering:** `acquisitions.acquired` is often `[]` even for prolific acquirers — show "not on file", never `0`. `acquisitions.acquired_by` is a single object or `null` (never iterate it). Surface `affiliated_companies[]` and dated `updates[]` as the corporate-activity evidence.
-8. Senior hires: `enrich_employee_list(url=..., sort_by="recently-joined", boolean_role_search=<focus>, employment_status="current", page_size="10")`. Count hires whose start date falls after `d6`. Boolean rules: uppercase operators, parentheses, quoted multi-word titles.
+8. Senior hires: `enrich_employee_list(url=..., coy_name_match="exclude", sort_by="recently-joined", boolean_role_search=<focus>, employment_status="current", page_size="10")`. Strict post-filter: keep only profiles whose `experiences[]` contains an entry matching the normalized target `company_linkedin_profile_url` with `ends_at == null` (drop unrelated same-name companies and subsidiaries). Count hires whose start date falls after `d6`. Boolean rules: uppercase operators, parentheses, quoted multi-word titles.
 9. Score each company 0–100: growth 6m (30), growth 12m (20), open roles per 100 employees (20), senior hires in 6m (15), funding recency ≤ 18 months (15). Normalize each component min–max across the set; missing data scores 0 and is flagged.
 10. Write 3–6 findings, each citing a specific cell and its date (e.g. "Globex grew +14.1% in 6m (count as of 2026-12-15) vs our +3.0%").
 

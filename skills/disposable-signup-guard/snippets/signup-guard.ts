@@ -53,6 +53,9 @@ export const DISPOSABLE_DOMAINS = new Set([
 const DOMAIN_CACHE_TTL_MS = 24 * 3600 * 1000;
 const domainCache = new Map<string, { verdict: { is_disposable_email: boolean; is_free_email: boolean }; expires: number }>();
 
+// Missing credentials are a deployment bug: always thrown, never downgraded to fail-open.
+export class ConfigurationError extends Error {}
+
 class RateLimitedError extends Error {
   readonly path: string;
   constructor(path: string) {
@@ -62,7 +65,7 @@ class RateLimitedError extends Error {
 }
 
 async function callApi<T>(path: string, params: Record<string, string>): Promise<T | null> {
-  if (!API_KEY) throw new Error("Set ENRICHLAYER_API_KEY");
+  if (!API_KEY) throw new ConfigurationError("Set ENRICHLAYER_API_KEY");
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await fetch(`${API_BASE}${path}?${new URLSearchParams(params)}`, {
       headers: { Authorization: `Bearer ${API_KEY}` },
@@ -115,6 +118,7 @@ export async function guardSignup(rawEmail: string, opts: GuardOptions = {}): Pr
     try {
       triage = await callApi("/disposable-email", { email }); // 0 credits, ~2 calls / 30s
     } catch (err) {
+      if (err instanceof ConfigurationError) throw err;
       signals.push("unchecked");
       reason = err instanceof RateLimitedError ? "rate_limited_fail_open" : "check_failed";
       if (err instanceof RateLimitedError && opts.failOpen === false) reason = "rate_limited_fail_closed";
@@ -137,7 +141,8 @@ export async function guardSignup(rawEmail: string, opts: GuardOptions = {}): Pr
       if (hit?.url) {
         return finish("corporate", { name: hit.profile?.name ?? null, url: hit.url, size: hit.profile?.company_size ?? null });
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof ConfigurationError) throw err;
       signals.push("enrichment_failed");
     }
   }
