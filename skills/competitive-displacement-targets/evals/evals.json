@@ -1,0 +1,42 @@
+[
+  {
+    "id": "displacement-new-leader",
+    "prompt": "Which of acme.com and globex.com hired a new head of security in the last 90 days? We compete with Sentinel Corp.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list"],
+    "assertions": [
+      "Calls enrich_employee_list with sort_by=\"recently-joined\", a boolean_role_search, and enrich_profiles=\"enrich\"",
+      "Keeps page_size at 10 or below",
+      "Computes days in role from starts_at and the run date"
+    ]
+  },
+  {
+    "id": "displacement-competitor-alumni",
+    "prompt": "Find ex-Sentinel Corp employees who joined any of my 5 target accounts in the last quarter.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_search", "enrich_person_profile"],
+    "assertions": [
+      "Calls enrich_person_search with past_company_name and current_role_after in YYYY-MM-DD",
+      "Verifies current employer through enrich_person_profile before counting a match",
+      "Quotes the estimate and asks for confirmation above 20 credits"
+    ]
+  },
+  {
+    "id": "displacement-migration-posts",
+    "prompt": "Do any of my accounts have job posts about migrating off their current SIEM?",
+    "expected_tools": ["enrich_company_lookup", "enrich_job_search", "enrich_job_profile"],
+    "assertions": [
+      "Uses search_id with a migration keyword on enrich_job_search",
+      "Confirms wording via enrich_job_profile and quotes it with the posting date",
+      "Distinguishes confirmed description matches from title-only matches"
+    ]
+  },
+  {
+    "id": "displacement-full-ranking",
+    "prompt": "Rank acme.com, globex.com and initech.com for a competitive takeout against Sentinel Corp.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list", "enrich_person_search", "enrich_person_profile", "enrich_job_search"],
+    "assertions": [
+      "Applies the documented 0-100 score and Open now / Opening / Monitor windows",
+      "Every signal cites a date",
+      "Marks unavailable signals separately from absent signals"
+    ]
+  }
+]

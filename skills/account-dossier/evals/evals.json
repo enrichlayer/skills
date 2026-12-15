@@ -1,0 +1,34 @@
+[
+  {
+    "id": "dossier-full-domain",
+    "prompt": "Build an account dossier on acme.com.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_search"],
+    "assertions": [
+      "Calls enrich_company_profile with categories, funding_data, exit_data, acquisitions and extra set to include",
+      "Calls enrich_employee_count twice, once with at_date in YYYY-MM-DD",
+      "Computes headcount delta percentage correctly",
+      "Uses search_id with when=\"past-month\" on enrich_job_search",
+      "Quotes about 27 credits and asks for confirmation"
+    ]
+  },
+  {
+    "id": "dossier-null-lookup",
+    "prompt": "Dossier on notarealcompany-xyz.io please.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup"],
+    "assertions": [
+      "Stops after a null enrich_company_lookup",
+      "Tells the user the lookup charged credits despite no match",
+      "Does not produce any invented company facts"
+    ]
+  },
+  {
+    "id": "dossier-with-contact",
+    "prompt": "Research globex.com for a deal, focus on security leaders, and get the buyer's work email.",
+    "expected_tools": ["enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_employee_list", "enrich_job_search", "enrich_work_email"],
+    "assertions": [
+      "Passes a security-focused boolean_role_search to enrich_employee_list",
+      "Lists recent updates with posted dates",
+      "Handles a pending work email without blocking the dossier"
+    ]
+  }
+]

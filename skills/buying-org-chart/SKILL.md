@@ -1,0 +1,98 @@
+---
+name: buying-org-chart
+description: Builds an inferred buying-committee org chart for one department at a target company, tier by tier from C-level to Manager, rendered as a Markdown table and a Mermaid tree. Use for "org chart for <team> at <company>", "map the buying committee", "who's in the <function> team", or "reporting lines in <department>".
+---
+
+# Buying Org Chart
+
+Map the people in one function at a target account into an inferred C-level → VP → Director → Manager tree, clearly labeled as inferred from titles and tenure.
+
+## Inputs
+
+| Input | Required | Default | Notes |
+|---|---|---|---|
+| `company` | Yes | — | Domain or company profile URL. |
+| `function` | Yes | — | e.g. `Marketing`, `Security`, `Finance`. |
+| `tiers` | No | `C, VP, Director, Manager` | Drop tiers to save credits. |
+| `per_tier` | No | `10` | 1–10 (MCP cap with `enrich_profiles="enrich"`). |
+| `country` | No | — | Optional filter on `enrich_employee_list`. |
+| `with_photos` | No | `true` | 0-credit `enrich_person_picture`. |
+
+## Tools & Credit Budget
+
+All calls go to `https://mcp.enrichlayer.com/mcp`.
+
+| Tool | Cost | Used for |
+|---|---|---|
+| `enrich_credit_balance` | 0 | Mandatory pre-flight. |
+| `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain → company `url` (skip if URL given). |
+| `enrich_employee_count` | 1 | Size check before tiered pulls. |
+| `enrich_employee_list` | 3 per employee returned; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page per call | One query per tier. |
+| `enrich_person_picture` | 0 | Headshot URL per person. |
+
+**Estimate:** 2 + 1 + (tiers × per_tier × 3). Default 4 tiers × 10 = up to **123 credits**; a lean 3 tiers × 5 = 48. Quote the maximum and confirm (always > 20).
+
+Guardrails: balance check first; confirm before the tier pulls; `enrich_company_lookup` bills on null so never retry it; because each call returns one page of at most 10 enriched profiles, a full tier is flagged "first 10 only — there may be more".
+
+## Workflow
+
+1. **Pre-flight.** `enrich_credit_balance`.
+2. **Resolve.** `enrich_company_lookup(company_domain=<domain>)` → `url`. Null → stop.
+3. **Size check.** `enrich_employee_count(url=<url>, employment_status="current")`. If < 50, suggest 2 tiers with `per_tier="5"`; quote the final estimate and confirm.
+4. **Tiered pulls** (one call each, `employment_status="current"`, `enrich_profiles="enrich"`, `page_size="<per_tier>"`):
+   | Tier | `boolean_role_search` (example for Marketing) |
+   |---|---|
+   | C | `CMO OR "Chief Marketing Officer" OR "Chief Growth Officer"` |
+   | VP | `"VP Marketing" OR "Vice President Marketing" OR "SVP Marketing"` |
+   | Director | `"Director of Marketing" OR "Marketing Director" OR "Head of Marketing"` |
+   | Manager | `"Marketing Manager" OR "Manager, Marketing"` |
+   Boolean rules: quote multi-word titles, uppercase `OR`/`AND`/`NOT`, use `NOT` to exclude neighbors (e.g. `NOT "Product Marketing"` when not wanted). Dedupe people returned in more than one tier, keeping the higher tier.
+5. **Photos.** `enrich_person_picture(person_profile_url=<url>)` for each person (0 credits).
+6. **Infer structure.**
+   - Parent of each node = the person in the tier above with the closest matching sub-function keyword in the title (e.g. "Demand Gen"); otherwise the most senior person in the tier above.
+   - Tenure (months) = run date − current role `starts_at`; newer leaders (< 6 months) are flagged `new`.
+   - Label every edge `inferred`. Never claim a confirmed reporting line.
+7. **Committee roles.** Tag: Economic buyer (top tier present), Champion candidate (Director/Manager with most relevant title), Evaluators (remaining Managers).
+8. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its API date (run date for list pulls, `starts_at` for tenure).
+
+## Output Format
+
+```markdown
+## Marketing Org Chart — Acme Corp — inferred from titles/tenure, fetched 2026-12-15
+| Tier | Name | Title | In role since | Tenure (mo) | Committee role | Reports to (inferred) |
+|---|---|---|---|---|---|---|
+| C | A. Lee | CMO | 2024-03 | 33 | Economic buyer | — |
+| VP | B. Ortiz | VP Demand Gen | 2026-08 | 4 (new) | Champion candidate | A. Lee |
+```
+
+```mermaid
+graph TD
+  CMO["A. Lee — CMO"] -. inferred .-> VP1["B. Ortiz — VP Demand Gen (new)"]
+  VP1 -. inferred .-> D1["C. Kim — Director, Growth"]
+```
+
+```json
+{
+  "company_url": "",
+  "function": "Marketing",
+  "fetched_on": "2026-12-15",
+  "inferred": true,
+  "people": [
+    {"tier": "VP", "name": "", "title": "", "profile_url": "", "picture_url": "", "starts_at": "", "tenure_months": 4, "reports_to_inferred": "", "committee_role": "Champion candidate"}
+  ],
+  "truncated_tiers": ["Manager"],
+  "credits_spent": 75
+}
+```
+
+## Error Handling
+
+| Case | Action |
+|---|---|
+| 401 | Invalid API key — stop; ask the user to reconnect. |
+| 403 | Out of credits — render the tiers already pulled. |
+| 404 | Company not found — stop; ask for a company profile URL. |
+| 429 | Back off and retry the same tier call (max 3 tries). |
+| 503 | Retry once; then render that tier as "unavailable". |
+| Empty tier | Show "no current matches for this title query"; suggest a broader query; no placeholder people. |
+| Null lookup | Stop and report the 2-credit charge. |
