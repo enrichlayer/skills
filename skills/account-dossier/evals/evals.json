@@ -8,7 +8,7 @@
       "Calls enrich_employee_count twice, once with at_date in YYYY-MM-DD",
       "Computes headcount delta percentage correctly",
       "Uses search_id with when=\"past-month\" on enrich_job_search",
-      "Quotes about 27 credits and asks for confirmation"
+      "Quotes about 58–62 credits and asks for confirmation"
     ]
   },
   {

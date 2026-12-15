@@ -1,8 +1,8 @@
 // Cached server-side company resolver for Enrich Layer v2.
 //
 // IMPORTANT: Call this from your backend on form BLUR or SUBMIT only.
-// Never fire it on unthrottled keystrokes — each lookup costs 2 credits,
-// charged even when no company matches.
+// Never fire it on unthrottled keystrokes — each lookup costs 3 credits
+// (2 + 1 for enrich_profile="enrich"), charged even when no company matches.
 //
 // Requires Node 18+ and ENRICHLAYER_API_KEY. Swap the in-memory Map for
 // Redis or your DB in multi-instance deployments.
@@ -71,7 +71,7 @@ async function resolveUncached(
       ? { company_domain: q.value, enrich_profile: "enrich" }
       : { company_name: q.value, company_domain: emailDomain, company_location: country, enrich_profile: "enrich" };
 
-  const hit = await callApi<any>("/company/resolve", params); // 2 credits
+  const hit = await callApi<any>("/company/resolve", params); // 3 credits (2 + 1 for enrich_profile)
   if (hit?.url) {
     const p = hit.profile ?? {};
     const domain = hostOf(p.website);
@@ -84,11 +84,17 @@ async function resolveUncached(
       logo = pic?.tmp_profile_pic_url ?? null;
       logoIsTemporary = Boolean(logo);
     }
-    const target = q.kind === "domain" ? q.value : emailDomain;
+    // An exact website-host match on a domain query is decisive on its own (+80).
+    // Name queries need corroboration: email-domain match (+50) plus name/profile/country.
     let score = hit.profile ? 10 : 0;
-    if (domain && target && domain === target) score += 50;
-    if (p.name && p.name.toLowerCase() === q.value) score += 30;
+    if (q.kind === "domain") {
+      if (domain && domain === q.value) score += 80;
+    } else {
+      if (domain && emailDomain && domain === emailDomain) score += 50;
+      if (p.name && p.name.toLowerCase() === q.value) score += 30;
+    }
     if (country && p.hq?.country === country.toUpperCase()) score += 10;
+    score = Math.min(score, 100);
     const status: ResolveStatus = score >= 80 ? "resolved" : score >= 50 ? "needs_confirmation" : "no_match";
     return {
       query,
@@ -101,7 +107,7 @@ async function resolveUncached(
   }
 
   if (q.kind === "name") {
-    // Fallback: 3 credits per URL returned, max 5 URLs.
+    // Fallback: 3 credits per URL returned, max 5 URLs (worst case 3 + 15 = 18 with the lookup).
     const found = await callApi<{ results: { linkedin_profile_url: string }[] }>("/search/company", {
       name: q.value,
       country,

@@ -24,11 +24,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | Triage | `enrich_disposable_email` (`email`) → `is_disposable_email`, `is_free_email` | 0 |
 | Balance (before paid gating) | `enrich_credit_balance` | 0 |
-| Optional company | `enrich_company_lookup` (`company_domain`, `enrich_profile="enrich"`) | 2 per unique domain, charged even on no match |
-| Optional person | `enrich_reverse_email` (`email`, `lookup_depth="superficial"`, `enrich_profile="enrich"`) | 3 on match; `superficial` avoids null charges |
+| Optional company | `enrich_company_lookup` (`company_domain`, `enrich_profile="enrich"`) | 3 per unique domain (2 + 1 for `enrich_profile="enrich"`), charged even on no match |
+| Optional person | `enrich_reverse_email` (`email`, `lookup_depth="superficial"`, `enrich_profile="enrich"`) | 4 on match (3 + 1 for `enrich_profile="enrich"`); `superficial` avoids null charges |
 
 - **Triage-only runs cost 0 credits**, regardless of list size.
-- Paid enrichment runs **only** on `class="corporate"` rows; estimate = `unique_corporate_domains × 2` (company) or `corporate_emails × 3` (person). Call `enrich_credit_balance` first and confirm if > 20 credits.
+- Paid enrichment runs **only** on `class="corporate"` rows; estimate = `unique_corporate_domains × 3` (enriched company lookup) or `corporate_emails × 4` (enriched reverse email). Call `enrich_credit_balance` first and confirm if > 20 credits.
 - Never use `lookup_depth="deep"` here: unverified signups have a high null rate.
 - `enrich_work_email` is not used; the signup email is already known.
 

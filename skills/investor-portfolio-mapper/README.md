@@ -10,7 +10,7 @@ Diligence a VC or PE firm with Enrich Layer: investment, lead-investment and exi
 
 ## Credit estimate
 
-≤ 39 credits per firm (lookup 2, profile with exit data + extra 3, up to 10 enriched partners 30, 4 deeper profiles 4). Confirmed before running.
+≤ 89 credits per firm (lookup 2, profile with exit data + extra 3, up to 10 enriched partners via `boolean_role_search` 80, 4 deeper profiles 4). Confirmed before running.
 
 ## Output preview
 

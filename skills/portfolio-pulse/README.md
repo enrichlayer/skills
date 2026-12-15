@@ -10,7 +10,7 @@ A repeatable portfolio health check: headcount trend, leadership arrivals and de
 
 ## Credit estimate
 
-≤ 36 credits per company per run (profile + funding 2, two headcounts 2, two 5-person leadership samples ≤ 30, job count 2); first run adds 2 per domain lookup. Confirmed before running.
+≤ 287 credits per company per run on Growth+ or ≤ 291 on other plans (profile + funding 2, current headcount 1 + `at_date` snapshot 2 / 6, two 5-person `sort_by` + `boolean_role_search` leadership samples ≤ 280, job count 2); first run adds 2 per domain lookup. Confirmed before running.
 
 ## Output preview
 

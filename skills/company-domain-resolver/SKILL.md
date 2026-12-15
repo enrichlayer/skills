@@ -23,13 +23,13 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|
-| Primary resolve | `enrich_company_lookup` (`company_domain` or `company_name`, `company_location`, `enrich_profile="enrich"`) | 2 (charged on 200 even with no match) |
+| Primary resolve | `enrich_company_lookup` (`company_domain` or `company_name`, `company_location`, `enrich_profile="enrich"`) | 3 (2 + 1 for `enrich_profile="enrich"`; charged on 200 even with no match) |
 | Logo | `enrich_company_picture` (`company_profile_url`) | 0 |
 | Candidate fallback | `enrich_company_search` (`name`, `country`, `page_size="5"`) | 3 per URL returned → up to 15 |
 | Balance (batch) | `enrich_credit_balance` | 0 |
 
-- **Typical cost:** 2 credits per resolve; worst case 17 (lookup miss + 5 search candidates).
-- **Never call on unthrottled keystrokes.** A per-keystroke typeahead would burn 2+ credits per character. Trigger only on `blur` or `submit`, require ≥ 3 characters, and serve repeats from a server-side cache.
+- **Typical cost:** 3 credits per resolve; worst case 18 (`3 + 3×5`: enriched lookup miss + 5 search candidates).
+- **Never call on unthrottled keystrokes.** A per-keystroke typeahead would burn 3+ credits per character. Trigger only on `blur` or `submit`, require ≥ 3 characters, and serve repeats from a server-side cache.
 - **Pre-flight:** for batch cleanup of a list (e.g. CRM import), call `enrich_credit_balance` and confirm when the estimate exceeds 20 credits.
 - **Charge-on-null guard:** the lookup charges even on null, so normalize and cache by query key; never resolve the same key twice within the cache TTL.
 - `enrich_company_search` has no domain filter in MCP; use `enrich_company_lookup(company_domain=...)` for anything that looks like a domain.
@@ -44,7 +44,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
    - Name → `enrich_company_lookup(company_name=<name>, company_domain=<email_domain if corporate>, company_location=<country>, enrich_profile="enrich")`.
 5. **Logo:** take `profile.profile_pic_url`; if null, call `enrich_company_picture(company_profile_url=<url>)` and flag `logo_is_temporary=true`.
 6. **Fallback (name only, no match, `allow_search_fallback=true`):** `enrich_company_search(name=<name>, country=<country>, page_size="5")`. Return the URLs as candidates for the user to pick; do not auto-select. Optionally fetch logos with `enrich_company_picture` (0 credits).
-7. **Match score** (0–100): +50 website domain equals the queried/email domain, +30 exact case-insensitive name match, +10 HQ country matches `country`, +10 profile returned. ≥ 80 → `resolved`; 50–79 → `needs_confirmation`; < 50 → `no_match`.
+7. **Match score** (0–100, capped): **domain queries** — +80 when the resolved website host exactly equals the queried domain, so an exact domain match alone resolves; **name queries** — +50 website domain equals the corporate email domain, +30 exact case-insensitive name match (a name-only lookup therefore needs domain corroboration to reach 80); both — +10 HQ country matches `country`, +10 profile returned. ≥ 80 → `resolved`; 50–79 → `needs_confirmation`; < 50 → `no_match`.
 8. **Cache and emit.** Never fabricate signals or fields; stamp every claim with its API date (`last_updated`, else call date).
 
 ## Output Format
@@ -62,7 +62,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
   "candidates": [],
   "cached": false,
   "as_of": "2026-12-02",
-  "credits_spent": 2
+  "credits_spent": 3
 }
 ```
 

@@ -2,7 +2,7 @@
 
 Turn a free-text company field into a verified company with domain, profile URL, and logo — resolved on blur or submit through a cached server proxy.
 
-> ⚠️ Never wire this to raw keystrokes. Every lookup costs credits (2 per call, charged even with no match). Resolve on blur/submit and cache results.
+> ⚠️ Never wire this to raw keystrokes. Every lookup costs credits (3 per call with the enriched profile, charged even with no match). Resolve on blur/submit and cache results.
 
 ## Example prompts
 
@@ -12,7 +12,7 @@ Turn a free-text company field into a verified company with domain, profile URL,
 
 ## Credit estimate
 
-- Typical: 2 credits per unique query (logo is free)
+- Typical: 3 credits per unique query (logo is free)
 - Fallback: +3 per candidate, up to 15 with `page_size="5"`
 - Cached repeats: 0
 

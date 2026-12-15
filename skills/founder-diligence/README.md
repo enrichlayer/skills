@@ -10,7 +10,7 @@ Evidence-only diligence on a startup's founders: funding history, founder educat
 
 ## Credit estimate
 
-~51 credits for 4 founders with 2 prior-employer checks each (lookup 2, target profile 5, founder list 12, founder profiles 8, prior employers 24). Confirmed before running.
+~77 credits for 4 founders with 2 prior-employer checks each (lookup 2, target profile 5, founder list via `boolean_role_search` + enriched profiles 38, founder profiles 8, prior employers 24). Confirmed before running.
 
 ## Output preview
 

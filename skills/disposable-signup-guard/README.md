@@ -11,8 +11,8 @@ Stop trial abuse and wasted enrichment spend. Every email is classified as dispo
 ## Credit estimate
 
 - Triage: **0 credits** for any number of emails
-- Optional company enrichment: 2 per unique corporate domain
-- Optional person enrichment: 3 per corporate email matched
+- Optional company enrichment: 3 per unique corporate domain (enriched lookup)
+- Optional person enrichment: 4 per corporate email matched (enriched reverse email)
 
 ## Output preview
 

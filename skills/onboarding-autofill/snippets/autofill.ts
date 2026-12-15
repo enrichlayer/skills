@@ -68,8 +68,8 @@ export async function autofillFromEmail(rawEmail: string): Promise<AutofillResul
 
     const domain = email.split("@")[1];
 
-    // 2. Person (3 credits on match; superficial avoids null-match charges) and
-    // 3. Company (2 credits, charged even on null) in parallel.
+    // 2. Person (4 credits on match: 3 + 1 for enrich_profile="enrich"; superficial avoids null-match charges) and
+    // 3. Company (3 credits: 2 + 1 for enrich_profile="enrich", charged even on null) in parallel.
     const [person, company] = await Promise.all([
       callApi<any>("/profile/resolve/email", { email, lookup_depth: "superficial", enrich_profile: "enrich" }),
       callApi<any>("/company/resolve", { company_domain: domain, enrich_profile: "enrich" }),

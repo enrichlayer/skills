@@ -33,7 +33,7 @@
     "privacyPolicyURL": "https://enrichlayer.com/privacy-policy",
     "termsOfServiceURL": "https://enrichlayer.com/terms-of-use",
     "brandColor": "#19F9D8",
-    "composerIcon": "./assets/icon.svg",
+    "composerIcon": "./assets/logo.png",
     "logo": "./assets/logo.png",
     "defaultPrompt": [
       "Build an account dossier and buying org chart for stripe.com",

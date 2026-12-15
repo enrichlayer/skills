@@ -26,15 +26,15 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain/name → company `url`. |
 | `enrich_company_profile` | 1 base + 1 each for `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra` (= 6); `use_cache="if-recent"` adds 1 | Full profile incl. `updates[]` and `search_id`. |
-| `enrich_employee_count` | 1 each (× 2) | Headcount now vs. `at_date`. |
+| `enrich_employee_count` | 1 now + `at_date` snapshot 2 (Growth+) or 6 (other plans) = 3 or 7 | Headcount now vs. `at_date`. |
 | `enrich_employee_list` | 3 per employee returned (single page; `page_size` ≤ 10 when enriched) | Leadership slice. |
 | `enrich_job_search` | 2 per request (single page) | Open roles in the past month. |
 | `enrich_company_picture` | 0 | Optional logo for the header. |
 | `enrich_work_email` | 3, refunded if not found | Opt-in only; may be pending when uncached (webhook-oriented via `callback_url`). |
 
-**Estimate:** 2 + 6 + 2 + 15 (5 leaders) + 2 = **27 credits**, +3 with contact. Always above 20, so confirmation is required.
+**Estimate:** 2 + 6 + 3 (Growth+; 7 on other plans) + 45 (5 leaders via `boolean_role_search` + `enrich_profiles="enrich"`: `10 + 5×(3 + 3 + 1)`) + 2 = **58 credits (Growth+) or 62 (other plans)**, +3 with contact. Always above 20, so confirmation is required.
 
-Guardrails: `enrich_credit_balance` first; quote 27–30 credits and confirm; if `enrich_company_lookup` returns null, stop rather than spend more (the 2 credits are already charged); flag "first page only" for single-page list results.
+Guardrails: `enrich_credit_balance` first; quote 58–65 credits and confirm; if `enrich_company_lookup` returns null, stop rather than spend more (the 2 credits are already charged); flag "first page only" for single-page list results.
 
 ## Workflow
 
@@ -86,7 +86,7 @@ Jane Doe, VP Engineering — 9 of 14 open roles are in engineering. Email: pendi
   "updates": [{"posted_on": "", "summary": ""}],
   "open_roles": [{"title": "", "posted_on": "", "url": ""}],
   "recommended_buyer": {"profile_url": "", "reason": "", "work_email_status": "not_requested"},
-  "credits_spent": 27
+  "credits_spent": 58
 }
 ```
 

@@ -26,12 +26,12 @@ Server: `https://mcp.enrichlayer.com/mcp`
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_person_profile` | 1 base (+1 `use_cache="if-recent"`) | Rows with `profile_url`. |
-| `enrich_person_lookup` | 2 (no charge on null with `similarity_checks="skip"`) | Rows without URL; uses `company_domain` on record. |
+| `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (no charge on null with `similarity_checks="skip"`) | Rows without URL; uses `company_domain` on record. |
 | `enrich_person_search` | 3 per URL returned | Mover fallback; **URLs only** — cap `page_size` at 3. |
 | `enrich_company_profile` | 1 base (+1 `funding_data`) | New employer context. |
 | `enrich_work_email` | 3 (refunded if not found) | Opt-in for movers; may be pending/async. |
 
-Budget example: 40 contacts with URLs (40–80) + 8 movers' companies (8) = **~48–88**; add 2 per lookup row, up to 9 + 1 per fallback search, 3 per work email.
+Budget example: 40 contacts with URLs (40–80) + 8 movers' companies (8) = **~48–88**; add 3 per enriched lookup row, up to 9 + 1 per fallback search, 3 per work email.
 
 Guardrails:
 - `enrich_credit_balance` first; confirm with the user if the estimate exceeds 20 credits.

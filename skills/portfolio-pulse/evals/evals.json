@@ -25,7 +25,7 @@
     "prompt": "Pulse all 25 portfolio companies now.",
     "expected_tools": ["enrich_credit_balance"],
     "assertions": [
-      "Estimates roughly 900 credits and compares to the balance",
+      "Estimates roughly 7,200 credits (about 287–291 per company) and compares to the balance",
       "Offers a smaller page_size or subset when balance is insufficient instead of running"
     ]
   }

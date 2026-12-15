@@ -32,7 +32,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `enrich_person_search` | 3 per URL returned | Candidate discovery — **returns URLs only in MCP** |
 | `enrich_person_profile` | 1 base, `extra="include"` +1, `skills="include"` +0, `use_cache="if-recent"` +1 | Proof-of-work enrichment |
 | `enrich_work_email` | 3 (refunded if not found) | Opt-in only; may be **pending/async** when uncached (webhook via `callback_url`) |
-| `enrich_personal_email` | 1 per email returned | Opt-in only (`work+personal`) |
+| `enrich_personal_email` | 1 per email returned (`email_validation="precise"` +1 per email) | Opt-in only (`work+personal`) |
 | `enrich_disposable_email` | 0 | Filter disposable/free addresses before outreach |
 
 Estimate (defaults): search 20 × 3 = 60, enrich 10 × 2 = 20 (+10 if `if-recent`) → **~80–90 credits**. Work email opt-in adds up to 10 × 3 = 30.
@@ -57,7 +57,7 @@ Rules:
    - Credentials (0–10): relevant `certifications` (5 each, max 10).
    - Tenure fit (0–10): months in current role = (today − `starts_at`) in months; 18–48 months → 10, 12–17 or 49–72 → 5, else 0.
 7. **Rank** descending; ties broken by proof-of-work subscore.
-8. **Opt-in contact** (only if requested, top N confirmed by user): `enrich_work_email(profile_url=...)`; if pending, mark `email_status="pending"` and do not retry in a tight batch. If `work+personal`, `enrich_personal_email(profile_url=..., email_validation="include", page_size="1")`. Run `enrich_disposable_email` on every address and drop disposable ones.
+8. **Opt-in contact** (only if requested, top N confirmed by user): `enrich_work_email(profile_url=...)`; if pending, mark `email_status="pending"` and do not retry in a tight batch. If `work+personal`, `enrich_personal_email(profile_url=..., email_validation="precise", page_size="1")` (2 credits per email returned). Run `enrich_disposable_email` on every address and drop disposable ones.
 9. **Opt-in drafts**: 3–4 sentence messages citing one concrete, returned proof item (e.g. a patent title). No invented achievements.
 
 Never fabricate signals or fields; if a field is absent, record `null`. Stamp every claim with its `api_date`.

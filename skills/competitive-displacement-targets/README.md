@@ -10,7 +10,7 @@ Find the accounts most likely to switch away from an incumbent vendor. The skill
 
 ## Credit estimate
 
-~21 credits per account plus ~40–50 per competitor for the alumni search. Five accounts against one competitor ≈ 150–160 credits. Balance is checked first; anything above 20 credits needs your OK.
+~152 credits per account (the `sort_by="recently-joined"` leader pull alone is up to 145) plus ~40–50 per competitor for the alumni search. Five accounts against one competitor ≈ 800–810 credits. Balance is checked first; anything above 20 credits needs your OK.
 
 ## Output preview
 

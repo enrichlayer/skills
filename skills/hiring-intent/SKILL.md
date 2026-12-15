@@ -27,15 +27,15 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight before any batch. |
 | `enrich_company_search` | 3 per URL returned, +1 per result with `enrich_profiles="enrich"` | ICP mode: find accounts and their `search_id`. |
-| `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain mode: resolve domain → profile with `enrich_profile="enrich"`. |
+| `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null match) | Domain mode: resolve domain → profile with `enrich_profile="enrich"`. |
 | `enrich_job_count` | 2 per request | Count matching openings per keyword set. |
 | `enrich_job_search` | 2 per request (single page in MCP) | Pull the matching postings. |
 | `enrich_job_profile` | 2 | Optional: read one posting's full description. |
-| `enrich_employee_list` | 3 per employee returned | Find the hiring manager (`page_size` ≤ 10 with `enrich_profiles="enrich"`; single page). |
-| `enrich_role_lookup` | 3 (charged on 200 even on null match) | Fallback when no manager is found in the list. |
+| `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee) = `10 + 7N` | Find the hiring manager (`page_size` ≤ 10 with `enrich_profiles="enrich"`; single page). |
+| `enrich_role_lookup` | 3 + 1 with `enrich_profile="enrich"` = 4 (charged on 200 even on null match) | Fallback when no manager is found in the list. |
 | `enrich_work_email` | 3, refunded if not found | Opt-in only. May be pending when uncached (webhook-oriented via `callback_url`). |
 
-**Typical budget per account:** lookup 2 + job count 2 + job search 2 + manager list ≤ 15 (5 profiles) ≈ **21 credits**; 10 accounts ≈ 210 credits. ICP mode with 10 enriched results adds 40.
+**Typical budget per account:** lookup 3 + job count 2 + job search 2 + manager list ≤ 45 (5 profiles: `10 + 5×7`) ≈ **52 credits**; 10 accounts ≈ 520 credits. Fallback `enrich_role_lookup(enrich_profile="enrich")` costs 4. ICP mode with 10 enriched results adds 40.
 
 Guardrails:
 - Call `enrich_credit_balance` first; stop if the balance is below the estimate.
@@ -53,7 +53,7 @@ Guardrails:
    - Drop accounts with no `search_id` and list them as "not scannable".
 4. **Count openings.** For each account, one `enrich_job_count(search_id=<id>, keyword=<top keyword>, when=<window>)`. Skip accounts with count 0 (no further spend).
 5. **Pull postings.** For accounts with count > 0: `enrich_job_search(search_id=<id>, keyword=<keyword>, when=<window>)`. Keep title, location, posted date, and job URL. Optionally call `enrich_job_profile(url=<job url>)` on the single best posting to confirm team and seniority from the description.
-6. **Identify the hiring manager.** `enrich_employee_list(url=<company url>, boolean_role_search=<manager titles>, employment_status="current", enrich_profiles="enrich", page_size="5", sort_by="recently-joined")`. Pick the most senior title within the team. If empty, one `enrich_role_lookup(company_name=<name>, role=<single manager title>, enrich_profile="enrich")`.
+6. **Identify the hiring manager.** `enrich_employee_list(url=<company url>, boolean_role_search=<manager titles>, employment_status="current", enrich_profiles="enrich", page_size="5")`. Do not pass `sort_by` (it adds `+50`/call and `+10`/employee and is not needed to find the manager). Pick the most senior title within the team. If empty, one `enrich_role_lookup(company_name=<name>, role=<single manager title>, enrich_profile="enrich")`.
 7. **Opt-in contact.** Only if `include_work_email=true`: `enrich_work_email(profile_url=<manager url>)`. If it does not resolve immediately, mark `email_status: "pending"` and continue.
 8. **Score each account (0–100):**
    - Openings matching keywords: 1 → 20, 2–3 → 35, 4+ → 50.
@@ -86,7 +86,7 @@ Per-account JSON:
   "work_email": {"status": "found|pending|not_found|not_requested", "value": null},
   "score": 80,
   "tier": "Hot",
-  "credits_spent": 21
+  "credits_spent": 52
 }
 ```
 

@@ -27,10 +27,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain → company `url` (skip if URL given). |
 | `enrich_employee_count` | 1 | Size check before tiered pulls. |
-| `enrich_employee_list` | 3 per employee returned; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page per call | One query per tier. |
+| `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee) = `10 + 7N` per tier; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page per call | One query per tier. |
 | `enrich_person_picture` | 0 | Headshot URL per person. |
 
-**Estimate:** 2 + 1 + (tiers × per_tier × 3). Default 4 tiers × 10 = up to **123 credits**; a lean 3 tiers × 5 = 48. Quote the maximum and confirm (always > 20).
+**Estimate:** 2 + 1 + tiers × (10 + per_tier × 7). Default 4 tiers × 10 = up to **323 credits**; a lean 3 tiers × 5 = 138. No `sort_by` is used (it would add `+50`/call and `+10`/employee). Quote the maximum and confirm (always > 20).
 
 Guardrails: balance check first; confirm before the tier pulls; `enrich_company_lookup` bills on null so never retry it; because each call returns one page of at most 10 enriched profiles, a full tier is flagged "first 10 only — there may be more".
 
@@ -81,7 +81,7 @@ graph TD
     {"tier": "VP", "name": "", "title": "", "profile_url": "", "picture_url": "", "starts_at": "", "tenure_months": 4, "reports_to_inferred": "", "committee_role": "Champion candidate"}
   ],
   "truncated_tiers": ["Manager"],
-  "credits_spent": 75
+  "credits_spent": 211
 }
 ```
 

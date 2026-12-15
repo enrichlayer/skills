@@ -26,11 +26,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | — | 0 (once) |
 | `enrich_company_lookup` | `company_domain` | 2 (charged on null) — only on first run; cache resolved URLs in the snapshot |
 | `enrich_company_profile` | `url`, `funding_data="include"` | 2 |
-| `enrich_employee_count` ×2 | `url`; `url` + `at_date=<today − window>` | 2 |
-| `enrich_employee_list` ×2 | `sort_by="recently-joined"` and `sort_by="recently-left"` with `employment_status` `current` / `past` | 3 per employee returned (≤ 30 at default) |
+| `enrich_employee_count` ×2 | `url`; `url` + `at_date=<today − window>` | 1 + `at_date` snapshot 2 (Growth+) or 6 (other plans) = 3 or 7 |
+| `enrich_employee_list` ×2 | `sort_by="recently-joined"` and `sort_by="recently-left"` with `employment_status` `current` / `past` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `sort_by` (`+50`/call, `+10`/employee) → ≤ `10 + 50 + 5×16` = 140 per call, 280 for both |
 | `enrich_job_count` | `search_id`, `when="past-month"` | 2 |
 
-**Estimate:** ≤ 36 credits per company on repeat runs (≤ 38 first run). 10 companies ≈ 360 credits. Always check `enrich_credit_balance`, quote, and confirm (> 20 credits). Each `enrich_employee_list` call is one page only — leadership moves are a recent sample.
+**Estimate:** ≤ 287 credits per company on repeat runs on Growth+ (≤ 291 on other plans; +2 first run for the domain lookup). 10 companies ≈ 2,870–2,910 credits. `sort_by` is essential (recent arrivals/departures) and is most of the cost. Always check `enrich_credit_balance`, quote, and confirm (> 20 credits). Each `enrich_employee_list` call is one page only — leadership moves are a recent sample.
 
 ## Workflow
 

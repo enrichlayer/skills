@@ -25,13 +25,13 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Tool | Cost | Used for |
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight before any batch. |
-| `enrich_company_lookup` | 2 (charged on 200 even on null match) | Resolve domain → profile and `search_id` (`enrich_profile="enrich"`). |
+| `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null match) | Resolve domain → profile and `search_id` (`enrich_profile="enrich"`). |
 | `enrich_job_search` | 2 per request (single page in MCP) | Postings mentioning the tool via `keyword`. |
 | `enrich_job_profile` | 2 | Read a posting's description to confirm the tool is named. |
 | `enrich_person_search` | 3 per URL returned | People listing the tool in `skills` or `current_job_description`. **Returns URLs only in MCP.** |
 | `enrich_person_profile` | 1 base (+1 with `use_cache="if-recent"`) | Confirm the person's current employer and skill list. |
 
-**Account mode:** lookup 2 + job search 2 + up to 2 job profiles 4 ≈ **8 credits per account per tool**.
+**Account mode:** lookup 3 (enriched) + job search 2 + up to 2 job profiles 4 ≈ **9 credits per account per tool**.
 **Discovery mode:** `page_size="10"` person search 30 + 10 profiles 10–20 ≈ **40–50 credits per tool**.
 
 Guardrails:
@@ -87,7 +87,7 @@ Guardrails:
     }
   ],
   "caveat": "Proxy evidence from postings and self-reported skills; not a verified install base.",
-  "credits_spent": 8
+  "credits_spent": 9
 }
 ```
 

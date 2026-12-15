@@ -26,7 +26,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_reverse_phone", "enrich_person_profile", "enrich_company_profile"],
     "assertions": [
       "Calls enrich_credit_balance first",
-      "Quotes an upper-bound estimate of 150 credits and notes unmatched numbers are free",
+      "Quotes an upper-bound estimate of 150 credits with use_cache=\"if-present\" (210 under the if-recent default) and notes unmatched numbers are free",
       "Asks for confirmation before running because estimate exceeds 20 credits",
       "Rejects invalid numbers without spending credits"
     ]

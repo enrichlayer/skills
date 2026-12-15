@@ -10,7 +10,7 @@ Find companies that are actively staffing the team that would buy your product, 
 
 ## Credit estimate
 
-About 21 credits per account (lookup, job count, job search, a 5-profile manager list). Accounts with zero matching openings stop after ~4 credits. Work emails add 3 each and are refunded when not found. The skill checks your balance and asks before spending more than 20 credits.
+About 52 credits per account (enriched lookup 3, job count 2, job search 2, a 5-profile `boolean_role_search` manager list 45). Accounts with zero matching openings stop after ~5 credits. Work emails add 3 each and are refunded when not found. The skill checks your balance and asks before spending more than 20 credits.
 
 ## Output preview
 

@@ -27,16 +27,16 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | `enrich_credit_balance` | 0 | 1 call |
 | `enrich_company_search(enrich_profiles="enrich")` | 3 per URL + 1 per enriched result | 4 × N |
-| `enrich_employee_count` | 1 per call | 2 × N (today + 6 months ago) |
+| `enrich_employee_count` | 1 today + `at_date` snapshot 2 (Growth+) or 6 (other plans) | 3 × N or 7 × N |
 | `enrich_job_count` | 2 per request | 2 × N |
 
-- Estimate = **8 × N credits** (N=10 → 80). Pre-flight `enrich_credit_balance` is mandatory; batches over 20 credits require explicit user confirmation with the estimate.
+- Estimate = **9 × N credits on Growth+, 13 × N on other plans** (N=10 → 90 / 130). Pre-flight `enrich_credit_balance` is mandatory; batches over 20 credits require explicit user confirmation with the estimate.
 - No charge-on-null tools are used. `enrich_company_search` returns one page per call; only request another page with `next_token` after re-confirming credits.
 
 ## Workflow
 
 1. Load defaults from `.enrichlayer/gtm-context.md` if present; user inputs override.
-2. Call `enrich_credit_balance`; show estimate `8 × max_accounts`; get confirmation if > 20.
+2. Call `enrich_credit_balance`; show estimate `9 × max_accounts` (Growth+) or `13 × max_accounts` (other plans); get confirmation if > 20.
 3. Call `enrich_company_search(country, industry, employee_count_min, employee_count_max, description, founded_after_year, page_size=max_accounts, enrich_profiles="enrich")`. Keep `name`, `linkedin_profile_url`, `website`, `industry`, `company_size`, `hq`, `search_id`.
 4. Date math: `today` = current date; `t_minus_6m` = same day 6 months earlier (clamp to month end, e.g. 2026-08-31 → 2026-02-28). Format `YYYY-MM-DD`.
 5. For each account call `enrich_employee_count(url=<linkedin_url>, employment_status="current")` and `enrich_employee_count(url=<linkedin_url>, at_date=t_minus_6m)`. Growth % = `(now − then) / then × 100`; if `then` is 0 or null, mark `n/a`.

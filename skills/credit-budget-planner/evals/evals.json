@@ -32,6 +32,17 @@
     ]
   },
   {
+    "id": "planner-employee-list-surcharges",
+    "prompt": "What does it cost to pull 3 recently-joined engineering leaders in the US at one company with enriched profiles, and how do headcount snapshots from last year add up?",
+    "expected_tools": ["enrich_credit_balance"],
+    "assertions": [
+      "Prices enrich_employee_list with boolean_role_search + sort_by + country for 3 employees as 10 + 50 + 3*(3 + 3 + 10 + 3) = 117 credits",
+      "Adds 3 credits for enrich_profiles=\"enrich\" for a total of 120",
+      "Recommends dropping sort_by when recency ordering is not essential and quantifies the saving",
+      "Prices each enrich_employee_count at_date snapshot at 2 credits on Growth+ plans and 6 on other plans"
+    ]
+  },
+  {
     "id": "planner-deprecated-tool",
     "prompt": "Estimate the cost of pulling all students from a university.",
     "expected_tools": ["enrich_credit_balance"],

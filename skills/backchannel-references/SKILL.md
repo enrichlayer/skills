@@ -24,11 +24,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | Tool | Cost | Use |
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight |
-| `enrich_person_lookup` | 2 — charges on null unless `similarity_checks="skip"` | Resolve `Name @ Company` |
+| `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 — charges on null unless `similarity_checks="skip"` | Resolve `Name @ Company` |
 | `enrich_person_profile` | 1 base (+1 `use_cache="if-recent"`) | Candidate history |
-| `enrich_employee_list` | 3 per employee returned | Colleagues per employer; **single page per MCP call**, `page_size` max 10 with `enrich_profiles="enrich"` |
+| `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee) = `10 + 7N` | Colleagues per employer; **single page per MCP call**, `page_size` max 10 with `enrich_profiles="enrich"` |
 
-Estimate: lookup 2 + profile 1–2 + employers × 10 employees × 3 = 30 each → **~62 credits for 2 employers, ~92 for 3**. Confirm (> 20 credits).
+Estimate: lookup 3 (`enrich_profile="enrich"`) + profile 1–2 + employers × (10 + 10 employees × 7) = 80 each → **~165 credits for 2 employers, ~245 for 3**. Confirm (> 20 credits).
 
 Only one page is retrievable per call; run a second call with a different `boolean_role_search` slice rather than paginating.
 

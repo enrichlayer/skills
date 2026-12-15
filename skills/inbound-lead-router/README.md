@@ -10,9 +10,9 @@ Send every inbound signup to the right team. Free/disposable emails are filtered
 
 ## Credit estimate
 
-- 2 credits per unique corporate domain
-- +2 per company when funding is needed to decide a segment
-- 30 signups, 22 unique corporate domains, 4 funding checks → ~52 credits
+- 3 credits per unique corporate domain (enriched company lookup)
+- +2 per company when funding is needed to decide a segment (`use_cache="if-present"`), or +3 under the `if-recent` default
+- 30 signups, 22 unique corporate domains, 4 funding checks → ~74–78 credits
 
 ## Output preview
 

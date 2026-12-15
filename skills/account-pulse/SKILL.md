@@ -25,12 +25,13 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | 0 | once |
 | `enrich_company_lookup` | 2 (charges on null) | 2 — only when given a domain |
 | `enrich_company_profile(funding_data="include")` | 2 | 2 |
-| `enrich_employee_list(sort_by="recently-joined")` | 3 per employee | `page_size=5` → ≤ 15 |
-| `enrich_employee_list(employment_status="past", sort_by="recently-left")` | 3 per employee | `page_size=5` → ≤ 15 |
+| `enrich_employee_list(sort_by="recently-joined", boolean_role_search=...)` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `sort_by` (`+50`/call, `+10`/employee) | `page_size=5` → ≤ `10 + 50 + 5×16` = 140 |
+| `enrich_employee_list(employment_status="past", sort_by="recently-left", boolean_role_search=...)` | same as above | `page_size=5` → ≤ 140 |
+| `enrich_employee_list(boolean_role_search=...)` (buyer fallback, no `sort_by`) | 3/employee + `+10`/call + `+3`/employee | `page_size=3` → ≤ 28, only if step 5 finds no buyer |
 | `enrich_job_search(when="past-month")` | 2 | 2 |
 | `enrich_person_profile` | 1 (+1 `if-recent`) | ≤ 2 for the chosen buyer |
 
-- Estimate ≤ **38 credits per account** (25 accounts ≤ 950). `enrich_credit_balance` is mandatory first; always confirm (every run exceeds 20 credits). Offer a "light" mode that skips departures to save 15 per account.
+- Estimate ≤ **288 credits per account** (`2 + 2 + 140 + 140 + 2 + 2`), ≤ 316 if the buyer fallback runs (25 accounts ≤ 7,900). `sort_by` is essential here (recent joiners/leavers) and is the dominant cost. `enrich_credit_balance` is mandatory first; always confirm. Offer a "light" mode that skips departures to save 140 per account (≤ 148 per account).
 - Single-page limits: `enrich_employee_list` and `enrich_job_search` return one page per MCP call — no further pagination is possible, so keep `page_size` small and say results are a sample.
 - Charge-on-null: pass LinkedIn URLs when available to skip `enrich_company_lookup`.
 

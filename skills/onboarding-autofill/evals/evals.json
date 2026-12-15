@@ -27,7 +27,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_disposable_email", "enrich_reverse_email", "enrich_company_lookup"],
     "assertions": [
       "Triages all 12 emails at 0 credits first",
-      "Calls enrich_credit_balance and estimates about 45 credits for 9 corporate emails",
+      "Calls enrich_credit_balance and estimates about 63 credits for 9 corporate emails",
       "Asks for confirmation because the estimate exceeds 20 credits",
       "Dedupes company domains before calling enrich_company_lookup"
     ]

@@ -25,31 +25,33 @@ Pricing table applied (24 active tools):
 | Tool | Cost |
 |---|---|
 | `enrich_company_profile` | 1 base; +1 each `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra`; +1 with `use_cache="if-recent"` |
-| `enrich_company_lookup` | 2 — charged on 200 even with no match |
+| `enrich_company_lookup` | 2 — charged on 200 even with no match; +1 with `enrich_profile="enrich"` |
 | `enrich_company_id_lookup` | 0 |
 | `enrich_company_picture` | 0 |
-| `enrich_employee_list` | 3 per employee returned (single page per MCP call; `page_size` ≤ 10 with `enrich_profiles="enrich"`) |
-| `enrich_employee_count` | 1 |
-| `enrich_employee_search` | 10 per request |
+| `enrich_employee_list` | 3 per employee returned; `boolean_role_search` +10/call +3/employee; `sort_by` (anything but `none`) +50/call +10/employee; `country` +3/employee; `enrich_profiles="enrich"` +1/employee; `use_cache="if-recent"` +1 (Growth+) or +2 (other plans)/employee; `resolve_numeric_id="true"` +2/call (single page per MCP call; `page_size` ≤ 10 with `enrich_profiles="enrich"`) |
+| `enrich_employee_count` | 1 base; `at_date` +1 (Growth+) or +5 (other plans) → 2 or 6 per historical snapshot; `use_cache="if-recent"` +1; `estimated_employee_count="include"` +1 |
+| `enrich_employee_search` | 10 per request; `country` +3/employee; `enrich_profiles="enrich"` +1/employee; `resolve_numeric_id="true"` +2/call |
 | `enrich_person_profile` | 1 base; +1 `use_cache="if-recent"` (new accounts default to `if-recent`); +1 `extra`; +1 per `personal_contact_number`; +1 per `personal_email`; `skills` free |
-| `enrich_person_lookup` | 2 — charged on null unless `similarity_checks="skip"` |
+| `enrich_person_lookup` | 2 — charged on null unless `similarity_checks="skip"`; +1 with `enrich_profile="enrich"` |
 | `enrich_person_picture` | 0 |
-| `enrich_role_lookup` | 3 — charged on 200 even with no match |
-| `enrich_reverse_email` | 3 — charged on null with `lookup_depth="deep"`; use `superficial` to avoid |
+| `enrich_role_lookup` | 3 — charged on 200 even with no match; +1 with `enrich_profile="enrich"` |
+| `enrich_reverse_email` | 3 — charged on null with `lookup_depth="deep"`; use `superficial` to avoid; +1 with `enrich_profile="enrich"` |
 | `enrich_reverse_phone` | 3; 0 when no profile found |
 | `enrich_work_email` | 3; refunded if not found; may be pending (async via `callback_url`) |
 | `enrich_personal_contact` | 1 per number returned |
-| `enrich_personal_email` | 1 per email returned |
+| `enrich_personal_email` | 1 per email returned; `email_validation="precise"` +1/email (`fast` 0 extra) |
 | `enrich_disposable_email` | 0 |
 | `enrich_company_search` | 3 per URL returned; +1/result with `enrich_profiles="enrich"`; +1 or +2 with `use_cache="if-recent"` |
 | `enrich_person_search` | 3 per URL returned (URLs only in MCP) |
 | `enrich_job_profile` | 2 |
 | `enrich_job_search` | 2 per request (single page per MCP call) |
 | `enrich_job_count` | 2 per request |
-| `enrich_school_profile` | 1 |
+| `enrich_school_profile` | 1 base; `use_cache="if-recent"` +1; `live_fetch="force"` +9 |
 | `enrich_credit_balance` | 0 |
 
 The deprecated student-list tool is never priced or recommended.
+
+**Worked employee-list example (stacked surcharges):** 3 employees returned with `boolean_role_search` + `sort_by="recently-joined"` + `country` = `10 + 50 + 3 × (3 + 3 + 10 + 3)` = **117 credits**; adding `enrich_profiles="enrich"` adds `+1 × 3` → **120 credits**. The same pull without `sort_by` is `10 + 3 × (3 + 3 + 3)` = 37 — drop `sort_by` unless recency ordering is essential.
 
 ## Workflow
 
@@ -60,13 +62,14 @@ The deprecated student-list tool is never priced or recommended.
    - Per-result tools (search, employee list, personal contact/email): best = 0, expected = `calls × results × m × cost`, worst = `calls × page_size × cost`.
    - Charge-on-null tools: same cost in all scenarios (charged regardless).
    - Refund/zero-on-null tools (`enrich_work_email`, `enrich_reverse_phone`): best 0, expected `× m`, worst full.
-4. **Apply modifiers:** `freshness="if-recent"` surcharges; flags like `funding_data="include"` (+1 each).
+4. **Apply modifiers:** `freshness="if-recent"` surcharges; flags like `funding_data="include"` (+1 each); `enrich_profile(s)="enrich"`; employee-list per-call bases (`boolean_role_search` +10, `sort_by` +50, `resolve_numeric_id` +2) plus per-employee surcharges; `at_date` snapshots at 2 (Growth+) or 6 (other plans). Ask the user's plan when `at_date` or employee-list `if-recent` is involved, or quote both.
 5. **Live balance:** call `enrich_credit_balance`; read `credit_balance`. Compute `remaining = balance − worst`. If worst > balance, propose the max affordable volume.
 6. **Optimize** — list each saving with its credit delta:
    - `enrich_disposable_email` (0) before email tools to drop free/disposable addresses.
    - `similarity_checks="skip"` on `enrich_person_lookup`; `lookup_depth="superficial"` on `enrich_reverse_email`.
    - `use_cache="if-present"` unless freshness is required.
    - Dedupe domains/URLs before charge-on-null tools.
+   - Drop `sort_by` on `enrich_employee_list` unless recency ordering is essential (saves 50 + 10 per employee).
    - Use `enrich_employee_count` (1) before `enrich_employee_list` to size pulls; prefer `enrich_role_lookup` (3) over list pulls for single roles.
    - Use free `enrich_company_picture` / `enrich_person_picture` / `enrich_company_id_lookup` instead of full profiles when only assets or IDs are needed.
 7. **Gate:** state clearly that any execution > 20 credits requires the user's explicit confirmation.

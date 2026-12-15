@@ -8,7 +8,7 @@ Checks CRM contacts against current Enrich Layer person data and labels each as 
 - "Find movers in this list and get work emails for them at their new companies."
 
 ## Credit estimate
-1–2 per contact with URL, 2 per name lookup (0 on miss), 1–2 per new employer, +3 per opt-in work email. 40 contacts ≈ **50–90 credits**.
+1–2 per contact with URL, 3 per enriched name lookup (0 on miss), 1–2 per new employer, +3 per opt-in work email. 40 contacts ≈ **50–90 credits**.
 
 ## Output preview
 | Contact | Status | Now | Since |

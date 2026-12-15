@@ -8,7 +8,7 @@ Find companies that just raised in your sector and region, confirm the round and
 - "Show German Series B healthtech raises from the past 60 days with investors."
 
 ## Credit estimate
-≈ 9 credits per company (10 companies ≈ 90); +3 per buyer email.
+≈ 10 credits per company (10 companies ≈ 100), including the enriched role lookup at 4; +22 when the `boolean_role_search` employee-list fallback runs; +3 per buyer email.
 
 ## Output preview
 

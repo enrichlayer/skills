@@ -10,7 +10,7 @@ See who holds influence at a target account: leaders who worked together before 
 
 ## Credit estimate
 
-Target only ≈ 32 credits. Each customer adds ~22–27. Target + 3 customers ≈ 100–113. You confirm before it runs.
+Target only ≈ 82 credits (the 10-leader `boolean_role_search` pull is 80). Each customer adds ~22–27. Target + 3 customers ≈ 148–163. You confirm before it runs.
 
 ## Output preview
 

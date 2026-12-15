@@ -8,7 +8,7 @@ A monthly check-in on up to 25 accounts: what verifiably changed in the last 30 
 - "Light pulse (no departures) on my top 25 accounts for RevOps."
 
 ## Credit estimate
-Up to 38 credits per account (≈ 23 in light mode). Confirmation always required.
+Up to 288 credits per account (≤ 316 with the buyer fallback; ≈ 148 in light mode). The two `sort_by` + `boolean_role_search` employee pulls cost up to 140 each (`10 + 50 + 5×(3 + 3 + 10)`). Confirmation always required.
 
 ## Output preview
 

@@ -25,11 +25,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 each (charged on 200 even on null match) | Target and customer domains → URLs. |
-| `enrich_employee_list` | 3 per employee returned; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page | Leadership pull. |
+| `enrich_employee_list` | 3/employee; `boolean_role_search` `+10`/call `+3`/employee; `enrich_profiles="enrich"` `+1`/employee; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page | Leadership pull. |
 | `enrich_person_search` | 3 per URL returned (**URLs only in MCP**) | Ex-target people now at a customer. |
 | `enrich_person_profile` | 1 base (+1 with `use_cache="if-recent"`) | Verify dates/titles for customer-side matches. |
 
-**Estimate:** target 2 + leaders 30 = **32**; each customer adds 2 + up to 15 (5 URLs) + 5–10 (profiles) ≈ 22–27. Target + 3 customers ≈ 100–113. Always confirm (> 20).
+**Estimate:** target 2 + leaders 80 (10 via `boolean_role_search` + `enrich_profiles="enrich"`: `10 + 10×7`) = **82**; each customer adds 2 + up to 15 (5 URLs) + 5–10 (profiles) ≈ 22–27. Target + 3 customers ≈ 148–163. Always confirm (> 20).
 
 Guardrails: balance first; dedupe domains (lookups bill on null); single-page leader pull flagged "first 10 only"; `enrich_person_search` is capped with `page_size` and only the returned URLs are enriched.
 
@@ -78,7 +78,7 @@ graph LR
   "feeders": [{"company": "", "leaders": 2}],
   "schools": [{"school": "", "leaders": [], "overlapping_years": true}],
   "customer_paths": [{"customer": "", "profile_url": "", "target_dates": "", "overlapped_with": []}],
-  "credits_spent": 100
+  "credits_spent": 148
 }
 ```
 

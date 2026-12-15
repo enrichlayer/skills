@@ -8,7 +8,7 @@ See which companies feed talent into a target company and where its departing pe
 - "Where do people go after leaving example.ai?"
 
 ## Credit estimate
-~63 credits (10 joiners + 10 leavers); +60 per department slice. Confirmed before running.
+~383 credits (10 joiners + 10 leavers, each `sort_by` list costs `50 + 14` per employee); +460 per department slice; `country` adds 3 per employee. Confirmed before running.
 
 ## Output preview
 

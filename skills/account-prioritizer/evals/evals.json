@@ -15,7 +15,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_job_count"],
     "assertions": [
       "Splits into batches of 25",
-      "Quotes an estimate around 480 credits and asks for confirmation"
+      "Quotes an estimate around 600 credits (Growth+) or 840 (other plans) and asks for confirmation"
     ]
   },
   {

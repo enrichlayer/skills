@@ -24,11 +24,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | Balance pre-flight | `enrich_credit_balance` | 0 |
 | Email triage | `enrich_disposable_email` | 0 |
-| Firmographics | `enrich_company_lookup` with `company_domain`, `enrich_profile="enrich"` | 2 per unique domain (charged on 200 even with no match) |
-| Funding (optional) | `enrich_company_profile` with `url`, `funding_data="include"` | 2 (1 base + 1 for `funding_data`) |
+| Firmographics | `enrich_company_lookup` with `company_domain`, `enrich_profile="enrich"` | 3 per unique domain (2 + 1 for `enrich_profile="enrich"`; charged on 200 even with no match) |
+| Funding (optional) | `enrich_company_profile` with `url`, `funding_data="include"` | 2 with `use_cache="if-present"` (1 base + 1 for `funding_data`); 3 when the `use_cache="if-recent"` default applies (new accounts) |
 
 - `funding_data` is only returned by `enrich_company_profile` when `funding_data="include"` is set; the lookup's embedded profile does not reliably carry it. Fetch it only when `fetch_funding` requires it.
-- **Estimate:** `unique_corporate_domains × 2` + `funding_fetches × 2`. Free/disposable emails cost 0.
+- **Estimate:** `unique_corporate_domains × 3` + `funding_fetches × 2` (`× 3` under the `if-recent` default). Free/disposable emails cost 0.
 - **Pre-flight:** call `enrich_credit_balance` before every batch; ask for confirmation when the estimate exceeds 20 credits.
 - **Charge-on-null guard:** dedupe domains before calling `enrich_company_lookup`; never look up free-mail domains (gmail.com, outlook.com, etc.).
 - No person tools are used, so no work-email or search limitations apply. If the user asks to also find the lead's work email, explain that `enrich_work_email` may be pending (webhook via `callback_url`) and is opt-in.
@@ -85,7 +85,7 @@ JSON per lead:
 | 401 | Invalid key — stop, ask the user to verify the Enrich Layer API key. |
 | 403 | Insufficient credits — stop, report balance, route remaining leads to `default_segment` with `reason="not_enriched"`. |
 | 404 | No company found — `segment=default_segment`, `reason="no_match"`. |
-| 429 | Exponential back-off (1s/2s/4s), max 3 retries per call. |
+| 429 | Exponential back-off (1s/2s/4s), max 3 retries per call; if still failing, mark the lead `status="enrichment_error"` (default segment) — never report it as `no_match`. |
 | 503 | Retry once after 5s; else `reason="upstream_unavailable"`, default segment. |
 | Empty/null match | Never guess size or industry; the lead goes to `default_segment` and is flagged for manual review. |
 | Pending `enrich_work_email` | Only if the user opted in: report `work_email_status="pending"` and keep routing on firmographics. |

@@ -11,8 +11,9 @@ Know who's on the line. Normalize any phone number to E.164, reverse-resolve it 
 ## Credit estimate
 
 - No match: 0 credits
-- Match only: 3 · with person profile: 4 · with company profile: 5
-- 25 numbers at `full` depth: up to 125 credits (likely less — unmatched numbers are free)
+- Match only: 3 · with person profile: 4 · with company profile: 5 (with `use_cache="if-present"` passed explicitly)
+- Under the `if-recent` default that new accounts use: person 5 · company 7
+- 25 numbers at `full` depth: up to 125 credits (175 under `if-recent`) (likely less — unmatched numbers are free)
 
 ## Output preview
 

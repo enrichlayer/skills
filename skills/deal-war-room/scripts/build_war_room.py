@@ -22,6 +22,7 @@ Input shape (all keys optional except accounts[].name):
 }
 """
 import html
+import math
 import json
 import sys
 
@@ -91,12 +92,29 @@ def table(headers, rows, empty_msg):
     return "<table><thead><tr>%s</tr></thead><tbody>%s</tbody></table>" % (head, body)
 
 
+def to_number(value):
+    """Parse ints, floats, and strings like "1,200", "$1.5e6", or "12.5%"; None if not numeric."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        num = float(value)
+    else:
+        text = str(value).strip().replace(",", "").replace("$", "").replace("%", "")
+        try:
+            num = float(text)
+        except ValueError:
+            return None
+    return num if math.isfinite(num) else None
+
+
 def fmt_pct(value):
-    return "&mdash;" if value is None else "%+.1f%%" % float(value)
+    num = to_number(value)
+    return "&mdash;" if num is None else "%+.1f%%" % num
 
 
 def fmt_usd(value):
-    return "&mdash;" if value is None else "$%s" % format(int(value), ",")
+    num = to_number(value)
+    return "&mdash;" if num is None else "$%s" % format(int(round(num)), ",")
 
 
 def render_overview(acct):
@@ -138,7 +156,10 @@ def render_signals(acct):
 def render_plays(acct):
     rows = []
     for p in acct.get("plays") or []:
-        steps = "".join("<li>%s</li>" % esc(step) for step in p.get("steps") or [])
+        raw_steps = p.get("steps") or []
+        if isinstance(raw_steps, str):
+            raw_steps = [raw_steps]
+        steps = "".join("<li>%s</li>" % esc(step) for step in raw_steps)
         rows.append([esc(p.get("priority")), esc(p.get("title")), esc(p.get("owner")), "<ol>%s</ol>" % steps if steps else "&mdash;"])
     return table(["Priority", "Play", "Owner", "Steps"], rows, "No plays drafted yet.")
 

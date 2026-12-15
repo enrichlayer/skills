@@ -15,7 +15,7 @@
     "prompt": "Run M&A signals on these five companies for the last 12 months: a.example, b.example, c.example, d.example, e.example.",
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_job_search"],
     "assertions": [
-      "Quotes roughly 190 credits and asks for confirmation",
+      "Quotes roughly 1,140 credits and asks for confirmation",
       "Outputs class plus acquirer/target/spin-off scores per company",
       "States that results are signals, not predictions"
     ]

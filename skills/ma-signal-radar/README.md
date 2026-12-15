@@ -10,7 +10,7 @@ For CorpDev, bankers, and investors: reads acquisition history, acquirer links, 
 
 ## Credit estimate
 
-≤ 38 credits per company (lookup 2, profile with 3 add-ons 4, up to 10 CorpDev hires 30, job search 2). Confirmed before running.
+≤ 228 credits per company (lookup 2, profile with 3 add-ons 4, up to 10 CorpDev hires via `sort_by` + `boolean_role_search` 220, job search 2). Confirmed before running.
 
 ## Output preview
 

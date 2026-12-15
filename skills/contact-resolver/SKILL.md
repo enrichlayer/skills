@@ -28,15 +28,15 @@ Server: `https://mcp.enrichlayer.com/mcp`
 |---|---|---|
 | `enrich_credit_balance` | 0 | Pre-flight for any multi-row batch. |
 | `enrich_disposable_email` | 0 | Returns `is_disposable_email`, `is_free_email`; screen before paid calls. |
-| `enrich_reverse_email` | 3 | With `lookup_depth="superficial"` there is no charge on a null match. |
+| `enrich_reverse_email` | 3 + 1 with `enrich_profile="enrich"` = 4 | With `lookup_depth="superficial"` there is no charge on a null match. |
 | `enrich_reverse_phone` | 3 (0 when no profiles found) | E.164 input only. |
-| `enrich_person_lookup` | 2 | With `similarity_checks="skip"` there is no charge on a null match. `enrich_profile="enrich"` returns the profile. |
+| `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 | With `similarity_checks="skip"` there is no charge on a null match. `enrich_profile="enrich"` returns the profile. |
 | `enrich_person_profile` | 1 base | Only if profile data is needed and not already returned. |
 | `enrich_work_email` | 3 (refunded if not found) | May be **pending** when uncached; webhook via `callback_url`. |
-| `enrich_personal_email` | 1 per email returned | Opt-in only. Supports `email_validation`. |
+| `enrich_personal_email` | 1 per email returned; `email_validation="precise"` +1 per email (`fast` 0 extra) | Opt-in only. Supports `email_validation`. |
 | `enrich_personal_contact` | 1 per number returned | Opt-in only. |
 
-Per-row worst case: reverse = 3; forward = 2 (lookup) + 3 (work email) + `page_size` × 2 (personal, opt-in).
+Per-row worst case: reverse email = 4 (enriched), reverse phone = 3; forward = 3 (enriched lookup) + 3 (work email) + `page_size` × 3 (personal, opt-in: 2 per precise-validated email + 1 per number).
 
 Guardrails:
 - For batches, call `enrich_credit_balance` and quote the estimate; confirm if > 20 credits.
@@ -56,7 +56,7 @@ Guardrails:
 1. If no `profile_url`: `enrich_person_lookup(first_name=..., last_name=..., company_domain=..., title=..., location=..., similarity_checks="skip", enrich_profile="enrich")`. Null → `NO_MATCH`, stop.
 2. Confirm identity: current company in the profile matches `company_domain` (or the user confirms). Otherwise flag `LOW_CONFIDENCE` and ask before paying for emails.
 3. `enrich_work_email(profile_url=..., callback_url=<optional>)`. Classify `FOUND`, `NOT_FOUND` (refunded), or `PENDING`.
-4. If `include_personal=true`: `enrich_personal_email(profile_url=..., email_validation="include", page_size=...)` and/or `enrich_personal_contact(profile_url=..., page_size=...)`.
+4. If `include_personal=true`: `enrich_personal_email(profile_url=..., email_validation="precise", page_size=...)` (2 credits per email returned; use `email_validation="fast"` for 1) and/or `enrich_personal_contact(profile_url=..., page_size=...)`.
 5. Run any returned personal email through `enrich_disposable_email` (0 credits) and label it.
 
 Never fabricate signals or fields; stamp every result with the API retrieval date.

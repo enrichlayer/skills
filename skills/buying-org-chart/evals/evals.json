@@ -17,7 +17,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_count", "enrich_employee_list"],
     "assertions": [
       "Only runs two tier queries with page_size 5",
-      "Quotes an estimate of about 33 credits and confirms",
+      "Quotes an estimate of about 93 credits and confirms",
       "Dedupes people appearing in both tiers"
     ]
   },

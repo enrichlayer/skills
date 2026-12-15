@@ -56,8 +56,39 @@ class ParseConnectionsTest(unittest.TestCase):
         records = parse_connections.parse_connections_text(LINKEDIN_EXPORT)
         matches = parse_connections.match_stakeholders(
             records, [{"full_name": "Someone Else", "company": "Globex LLC", "title": "Head of Procurement"}])
-        self.assertEqual(matches[0]["match_type"], "company_role")
+        self.assertEqual(matches[0]["match_type"], "company_colleague")
         self.assertEqual(matches[0]["connection"]["last_name"], "Lindqvist")
+
+    def test_same_name_at_different_company_is_not_a_confirmed_connection(self):
+        csv_text = "First Name,Last Name,Company,Position\nJohn,Smith,Globex,CFO\n"
+        records = parse_connections.parse_connections_text(csv_text)
+        matches = parse_connections.match_stakeholders(records, [{"full_name": "John Smith", "company": "Initech"}])
+        self.assertNotIn("name", [m["match_type"] for m in matches])
+        self.assertEqual([m["match_type"] for m in matches], ["name_only_unverified"])
+
+    def test_preamble_mentioning_header_words_is_not_a_header(self):
+        csv_text = (
+            "Notes:\n"
+            "\"Each row lists first name, last name, company and position of a connection.\"\n"
+            "\n"
+            "First Name,Last Name,URL,Company,Position\n"
+            "Ana,Silva,https://www.linkedin.com/in/ana-silva,Initech,CFO\n"
+        )
+        records = parse_connections.parse_connections_text(csv_text)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["full_name"], "Ana Silva")
+        self.assertEqual(records[0]["company"], "Initech")
+
+    def test_quoted_cell_with_line_separator_stays_intact(self):
+        csv_text = (
+            "First Name,Last Name,Company,Position\n"
+            "Ana,Silva,Initech,\"CFO\u2028Board Advisor\"\n"
+            "Ben,Ode,Globex,CTO\n"
+        )
+        records = parse_connections.parse_connections_text(csv_text)
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["position"], "CFO\u2028Board Advisor")
+        self.assertEqual(records[1]["full_name"], "Ben Ode")
 
     def test_no_match(self):
         records = parse_connections.parse_connections_text(LINKEDIN_EXPORT)
@@ -113,6 +144,21 @@ class BuildWarRoomTest(unittest.TestCase):
         out = build_war_room.build_html({"accounts": [{"name": "Solo"}]})
         self.assertIn("No stakeholders captured yet.", out)
         self.assertIn("No dated signals found.", out)
+
+    def test_non_numeric_and_scientific_values_render_safely(self):
+        self.assertEqual(build_war_room.fmt_pct("n/a"), "&mdash;")
+        self.assertEqual(build_war_room.fmt_usd("n/a"), "&mdash;")
+        self.assertEqual(build_war_room.fmt_usd("1.5e6"), "$1,500,000")
+        self.assertEqual(build_war_room.fmt_usd("$2,000"), "$2,000")
+        self.assertEqual(build_war_room.fmt_pct("12.5%"), "+12.5%")
+
+    def test_string_steps_render_as_single_step(self):
+        payload = {"accounts": [{"name": "Solo", "overview": {"growth_6m_pct": "n/a", "funding_total_usd": "1.5e6"},
+                                 "plays": [{"title": "Intro", "steps": "Call the champion"}]}]}
+        out = build_war_room.build_html(payload)
+        self.assertIn("<li>Call the champion</li>", out)
+        self.assertNotIn("<li>C</li>", out)
+        self.assertIn("$1,500,000", out)
 
     def test_requires_accounts(self):
         with self.assertRaises(ValueError):

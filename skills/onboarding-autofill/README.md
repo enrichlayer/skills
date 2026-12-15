@@ -10,9 +10,9 @@ Shrink your signup form: collect only an email, then pre-fill name, title, compa
 
 ## Credit estimate
 
-- Corporate email: up to 5 credits (3 reverse email + 2 company lookup)
+- Corporate email: up to 7 credits (4 enriched reverse email + 3 enriched company lookup)
 - Free or disposable email: 0 credits
-- 15 signups with 10 corporate → ~50 credits (confirmation required above 20)
+- 15 signups with 10 corporate → ~70 credits (confirmation required above 20)
 
 ## Output preview
 

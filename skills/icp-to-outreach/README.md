@@ -8,7 +8,7 @@ A four-stage outbound funnel — companies → growth/funding filter → buyers 
 - "Do stages 1 and 2 only for my GTM context ICP; I'll decide on buyers later."
 
 ## Credit estimate
-10 companies → 5 buyers with emails ≈ 140 credits total, approved stage by stage.
+10 companies → 5 buyers with emails ≈ 260 credits total on Growth+ plans or ≈ 300 on other plans (each `at_date` headcount snapshot costs 2 / 6; each buyer pull with `boolean_role_search` costs up to 31), approved stage by stage.
 
 ## Output preview
 

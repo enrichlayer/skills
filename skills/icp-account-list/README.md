@@ -8,7 +8,7 @@ Finds companies matching your ICP and ranks them by 6-month headcount growth and
 - "Use my GTM context to pull 15 ICP accounts and rank them."
 
 ## Credit estimate
-About 8 credits per account (10 accounts ≈ 80 credits). You confirm before the batch runs.
+About 9 credits per account on Growth+ plans or 13 on other plans, since the six-month `at_date` headcount snapshot costs 2 / 6 (10 accounts ≈ 90 / 130 credits). You confirm before the batch runs.
 
 ## Output preview
 

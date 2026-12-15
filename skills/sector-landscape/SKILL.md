@@ -26,10 +26,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | `enrich_credit_balance` | — | 0 |
 | `enrich_company_search` | `description`, `industry`, `specialities`, `country`, `enrich_profiles="enrich"`, `page_size` | 4 per result (3 + 1 enrich) |
-| `enrich_company_profile` | `url`, `funding_data="include"` | 2 each (expansion candidates and funding refresh) |
+| `enrich_company_profile` | `url`, `funding_data="include"` | 2 each with `use_cache="if-present"`; 3 when the `if-recent` default applies (expansion candidates and funding refresh) |
 | `enrich_company_picture` | `company_profile_url` | 0 |
 
-**Estimate (5 sub-categories × 6 results, 3 expansions each):** search 120 + expansion profiles 30 = **~150 credits**. Pre-flight `enrich_credit_balance`, quote, confirm. Search results are not cursor-paged automatically; only use `next_token` if the user asks for more.
+**Estimate (5 sub-categories × 6 results, 3 expansions each):** search 120 + expansion profiles 30 = **~150 credits** (~165 when the `use_cache="if-recent"` default adds 1 per profile; pass `use_cache="if-present"` to avoid it). Pre-flight `enrich_credit_balance`, quote, confirm. Search results are not cursor-paged automatically; only use `next_token` if the user asks for more.
 
 ## Workflow
 

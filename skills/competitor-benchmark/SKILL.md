@@ -26,11 +26,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | — | 0 (once) |
 | `enrich_company_lookup` | `company_domain` | 2 (charged on 200 even when null) — skip if a URL is given |
 | `enrich_company_profile` | `url`, `funding_data="include"`, `acquisitions="include"`, `exit_data="include"`, `extra="include"` | 1 + 4 = 5 |
-| `enrich_employee_count` ×2 | `url`, `at_date` (6m and 12m ago) | 2 |
+| `enrich_employee_count` ×3 | `url` (current, 1) + `at_date` (6m and 12m ago; 2 each on Growth+, 6 each on other plans) | 5 (Growth+) or 13 |
 | `enrich_job_count` | `search_id`, `when="past-month"` | 2 |
-| `enrich_employee_list` | `url`, `sort_by="recently-joined"`, `boolean_role_search`, `employment_status="current"`, `page_size` | 3 per employee returned (≤ 30 at default) |
+| `enrich_employee_list` | `url`, `sort_by="recently-joined"`, `boolean_role_search`, `employment_status="current"`, `page_size` | 3/employee + `sort_by` (`+50`/call, `+10`/employee) + `boolean_role_search` (`+10`/call, `+3`/employee) → ≤ `10 + 50 + 10×16` = 220 at `page_size=10` |
 
-**Estimate:** up to 41 credits per company → **~164–246 credits** for 4–6 companies. Optionally add a third `enrich_employee_count` without `at_date` for the current figure (+1 each).
+**Estimate:** up to 234 credits per company on Growth+ (242 on other plans) → **~936–1,404 credits** (Growth+) or **~968–1,452** (other plans) for 4–6 companies. The `sort_by` senior-hire pull is ~220 of that; reduce `page_size` (e.g. 5 → 140) to cut it.
 
 - Run `enrich_credit_balance` first; quote the estimate and require confirmation (always > 20 credits).
 - `enrich_employee_list` returns one page per MCP call — treat recent hires as a sample, not a census.

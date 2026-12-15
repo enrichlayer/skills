@@ -13,7 +13,7 @@ export interface GuardOptions {
   policy?: Policy;
   extraBlocklist?: string[];
   failOpen?: boolean; // what to do when the check itself fails (default: allow)
-  enrichCompany?: boolean; // paid: 2 credits per call, charged even when no match
+  enrichCompany?: boolean; // paid: 3 credits per call (2 + 1 for enrich_profile="enrich"), charged even when no match
 }
 
 export interface GuardResult {

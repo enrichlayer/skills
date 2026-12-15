@@ -26,10 +26,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | — | 0 (once) |
 | `enrich_company_lookup` | `company_domain` | 2 (charged on null) — skip if URL given |
 | `enrich_company_profile` | `exit_data="include"`, `extra="include"` | 3 |
-| `enrich_employee_list` | `boolean_role_search`, `enrich_profiles="enrich"`, `employment_status="current"`, `page_size` ≤ 10 | 3 per employee returned (≤ 30) |
+| `enrich_employee_list` | `boolean_role_search`, `enrich_profiles="enrich"`, `employment_status="current"`, `page_size` ≤ 10 | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles` (`+1`/employee) → ≤ `10 + 10×7` = 80 |
 | `enrich_person_profile` | `profile_url` | 1 each (+1 with `use_cache="if-recent"`) |
 
-**Estimate:** ≤ 39 credits per firm (2 + 3 + 30 + 4). Check `enrich_credit_balance`, quote, confirm (> 20 credits). The roster is a single page in MCP — say so if the firm is large.
+**Estimate:** ≤ 89 credits per firm (2 + 3 + 80 + 4). Check `enrich_credit_balance`, quote, confirm (> 20 credits). The roster is a single page in MCP — say so if the firm is large.
 
 ## Workflow
 

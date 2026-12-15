@@ -27,10 +27,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_disposable_email` | 0 | Triage: flag disposable or free email before spending. |
 | `enrich_reverse_email` | 3 (charged on null with `lookup_depth="deep"`) | Email → profile when no URL; use `lookup_depth="superficial"` to avoid null charges. |
 | `enrich_person_profile` | 1 base, `extra="include"` +1, `skills="include"` 0, `use_cache="if-recent"` +1 | Attendee career, `activities`, `articles`. |
-| `enrich_company_profile` | 1 base, `funding_data="include"` +1 | Funding and `updates[]`, plus `search_id`. |
+| `enrich_company_profile` | 1 base, `funding_data="include"` +1, `use_cache="if-recent"` +1 | Funding and `updates[]`, plus `search_id`. |
 | `enrich_job_search` | 2 per request (single page) | Hiring in the past month. |
 
-**Estimates:** triage 0–5 credits · pre-call ≈ 2 + 2 + 2 = **6** per attendee company (+2 per extra attendee) · discovery ≈ 6–12. Confirm with the user above 20 credits (e.g. 4 attendees at 4 companies).
+**Estimates:** triage 0–5 credits · pre-call ≈ 2 + 2 + 2 = **6** per attendee company with `use_cache="if-present"` (+2 per extra attendee), or **8** (+3 per extra attendee) when the account default `use_cache="if-recent"` applies (new accounts default to it, adding 1 to each person and company profile) · discovery ≈ 6–14. Confirm with the user above 20 credits (e.g. 4 attendees at 4 companies).
 
 Charge-on-null: always try `lookup_depth="superficial"` first on `enrich_reverse_email`; only use `"deep"` with user consent.
 

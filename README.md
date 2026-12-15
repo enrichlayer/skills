@@ -1,4 +1,4 @@
-<img src="./assets/icon.svg" alt="Enrich Layer" width="48" />
+<img src="./assets/logo.png" alt="Enrich Layer" width="48" />
 
 # Enrich Layer Skills
 
@@ -133,20 +133,6 @@ With an explicit API key:
       "type": "http",
       "url": "https://mcp.enrichlayer.com/mcp",
       "headers": { "Authorization": "Bearer YOUR_ENRICH_LAYER_API_KEY" }
-    }
-  }
-}
-```
-
-Local stdio fallback:
-
-```json
-{
-  "mcpServers": {
-    "enrichlayer": {
-      "command": "npx",
-      "args": ["-y", "@enrichlayer/mcp-server"],
-      "env": { "ENRICH_LAYER_API_KEY": "YOUR_ENRICH_LAYER_API_KEY" }
     }
   }
 }

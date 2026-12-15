@@ -25,9 +25,9 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `enrich_credit_balance` | 0 | Mandatory pre-flight |
 | `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Domain → company URL |
 | `enrich_employee_count` | 1 | Current headcount context |
-| `enrich_employee_list` | 3 per employee returned | Joiners and leavers; **one page per MCP call**, `page_size` ≤ 10 with `enrich_profiles="enrich"` |
+| `enrich_employee_list` | 3/employee + `sort_by` (`+50`/call, `+10`/employee) + `enrich_profiles="enrich"` (`+1`/employee); `boolean_role_search` `+10`/call `+3`/employee; `country` `+3`/employee | Joiners and leavers; **one page per MCP call**, `page_size` ≤ 10 with `enrich_profiles="enrich"` |
 
-Estimate: 2 + 1 + 10×3 (joiners) + 10×3 (leavers) = **63 credits**; department slice adds 60. Confirm (> 20 credits).
+Estimate: 2 + 1 + 190 joiners (`50 + 10×14`) + 190 leavers = **383 credits**; a department slice (two `boolean_role_search` lists, `10 + 50 + 10×17` each) adds 460; `country` adds 30 per list. `sort_by` is essential here and dominates cost. Confirm (> 20 credits).
 
 ## Workflow
 

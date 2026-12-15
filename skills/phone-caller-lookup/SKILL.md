@@ -14,7 +14,7 @@ Resolve an E.164 phone number to a professional profile and employer, with costs
 | `phone_numbers` | Yes | — | One or more numbers in any format. |
 | `default_country` | No | — | ISO 3166-1 alpha-2 (e.g. `US`, `GB`) used to normalize national-format numbers. Required if numbers lack a `+` prefix. |
 | `depth` | No | `person` | `match_only` (URLs), `person` (+ `enrich_person_profile`), or `full` (+ `enrich_company_profile`). |
-| `use_cache` | No | `if-present` | Passed to profile tools; `if-recent` adds 1 credit per profile. |
+| `use_cache` | No | `if-present` | Always passed explicitly to profile tools; new accounts otherwise default to `if-recent`, which adds 1 credit per profile. |
 
 ## Tools & Credit Budget
 
@@ -28,7 +28,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Company details | `enrich_company_profile` (`url`, `use_cache`) | 1 (+1 with `if-recent`) |
 | Logo/avatar | `enrich_company_picture` / `enrich_person_picture` | 0 |
 
-- **Worst case per number:** `match_only` 3, `person` 4, `full` 5 (default cache).
+- **Worst case per number:** `match_only` 3, `person` 4, `full` 5 when `use_cache="if-present"` is passed explicitly. If `use_cache` is omitted or set to `if-recent` (new accounts default to `if-recent`, `+1` on both `enrich_person_profile` and `enrich_company_profile`), worst case is `person` 5 (`3 + 2`) and `full` 7 (`3 + 2 + 2`).
 - **Pre-flight:** call `enrich_credit_balance` before any batch; estimate `numbers × per-number max`; confirm if > 20.
 - Unmatched numbers are free, so estimates are upper bounds — say so.
 - Contact tools (`enrich_personal_contact`, `enrich_personal_email`, `enrich_work_email`) are **not** run by default. If the user opts in to a work email, warn that `enrich_work_email` costs 3 (refunded if not found) and may be pending/asynchronous via `callback_url`.

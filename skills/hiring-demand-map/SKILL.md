@@ -17,7 +17,7 @@ Quantify and list open roles for a keyword across a region (`geo_id`) or a compa
 | `cohort_size` | No | `10` | Max companies to resolve (caps search credits). |
 | `when` | No | `past-month` | Posting recency window: `yesterday`, `past-week`, `past-month`, `anytime`. |
 | `experience_level` | No | any | `internship`, `entry_level`, `associate`, `mid_senior_level`, `director`. |
-| `job_type` | No | `anything` | `full_time`, `part_time`, `contract`, `internship`, `temporary`, `volunteer`, `anything`. |
+| `job_type` | No | `anything` | `full-time`, `part-time`, `contract`, `internship`, `temporary`, `volunteer`, `anything`. |
 | `flexibility` | No | any | `remote`, `on-site`, `hybrid`, `anything`. |
 | `scan_compensation` | No | `false` | If true, fetch up to N job descriptions to scan for pay text. |
 

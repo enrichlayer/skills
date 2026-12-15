@@ -30,7 +30,23 @@ type Firmo = {
   lastRoundDate: string | null;
   asOf: string | null;
 };
-export type Routed = { email: string; segment: string; owner: string; matchedRule: string; company: Firmo | null };
+export type Routed = {
+  email: string;
+  segment: string;
+  owner: string;
+  matchedRule: string;
+  company: Firmo | null;
+  status: "routed" | "enrichment_error";
+};
+
+// Raised when 429/503 retries are exhausted, so callers can report an enrichment
+// error instead of silently routing the lead as "no_match".
+export class EnrichmentRetryError extends Error {
+  constructor(readonly path: string, readonly status: number) {
+    super(`${path} -> HTTP ${status} after retries`);
+    this.name = "EnrichmentRetryError";
+  }
+}
 
 async function callApi<T>(path: string, params: Record<string, string>): Promise<T | null> {
   if (!API_KEY) throw new Error("Set ENRICHLAYER_API_KEY");
@@ -38,21 +54,22 @@ async function callApi<T>(path: string, params: Record<string, string>): Promise
   for (let attempt = 0; attempt < 4; attempt++) {
     const res = await fetch(url, { headers: { Authorization: `Bearer ${API_KEY}` } });
     if (res.status === 404) return null;
-    if ((res.status === 429 || res.status === 503) && attempt < 3) {
+    if (res.status === 429 || res.status === 503) {
+      if (attempt >= 3) throw new EnrichmentRetryError(path, res.status);
       await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
       continue;
     }
     if (!res.ok) throw new Error(`${path} -> HTTP ${res.status}`);
     return (await res.json()) as T;
   }
-  return null;
+  throw new EnrichmentRetryError(path, 0);
 }
 
 const needsFunding = (rules: Rules) =>
   rules.segments.some((s) => s.when.total_funding_min_usd != null || s.when.last_round_within_days != null);
 
 async function firmographics(domain: string, withFunding: boolean): Promise<Firmo | null> {
-  // 2 credits, charged even when no match — callers must dedupe domains first.
+  // 3 credits (2 + 1 for enrich_profile="enrich"), charged even when no match — callers must dedupe domains first.
   const hit = await callApi<any>("/company/resolve", { company_domain: domain, enrich_profile: "enrich" });
   const p = hit?.profile;
   if (!hit?.url || !p) return null;
@@ -67,7 +84,8 @@ async function firmographics(domain: string, withFunding: boolean): Promise<Firm
     asOf: hit.last_updated?.slice(0, 10) ?? null,
   };
   if (withFunding) {
-    // 2 credits: 1 base + 1 for funding_data.
+    // 2 credits with use_cache=if-present (1 base + 1 for funding_data); 3 under the
+    // if-recent default that new accounts use.
     const full = await callApi<any>("/company", { url: hit.url, funding_data: "include" });
     const rounds: any[] = full?.funding_data ?? [];
     if (rounds.length) {
@@ -104,6 +122,7 @@ function pickOwner(rules: Rules, segment: string, country: string | null): strin
   const o = rules.owners[segment];
   if (!o) return "unassigned";
   if (o.mode === "by_country") return o.map[country ?? ""] ?? o.map["*"] ?? "unassigned";
+  if (o.list.length === 0) return "unassigned";
   const i = rrCursor[segment] ?? 0;
   rrCursor[segment] = i + 1;
   return o.list[i % o.list.length];
@@ -117,19 +136,44 @@ export async function routeLeads(emails: string[], rules: Rules): Promise<Routed
   for (const raw of emails) {
     const email = raw.trim().toLowerCase();
     const domain = email.split("@")[1] ?? "";
-    const triage = await callApi<{ is_disposable_email: boolean; is_free_email: boolean }>("/disposable-email", { email });
+    const enrichmentError = (): Routed => ({
+      email,
+      segment: rules.default_segment,
+      owner: pickOwner(rules, rules.default_segment, null),
+      matchedRule: "enrichment_error",
+      company: null,
+      status: "enrichment_error",
+    });
+
+    let triage: { is_disposable_email: boolean; is_free_email: boolean } | null;
+    try {
+      triage = await callApi<{ is_disposable_email: boolean; is_free_email: boolean }>("/disposable-email", { email });
+    } catch (err) {
+      if (!(err instanceof EnrichmentRetryError)) throw err;
+      out.push(enrichmentError());
+      continue;
+    }
 
     if (triage?.is_disposable_email) {
-      out.push({ email, segment: "Rejected", owner: pickOwner(rules, "Rejected", null), matchedRule: "disposable_email", company: null });
+      out.push({ email, segment: "Rejected", owner: pickOwner(rules, "Rejected", null), matchedRule: "disposable_email", company: null, status: "routed" });
       continue;
     }
     if (triage?.is_free_email) {
       const seg = rules.default_segment;
-      out.push({ email, segment: seg, owner: pickOwner(rules, seg, null), matchedRule: "free_email", company: null });
+      out.push({ email, segment: seg, owner: pickOwner(rules, seg, null), matchedRule: "free_email", company: null, status: "routed" });
       continue;
     }
 
-    if (!cache.has(domain)) cache.set(domain, await firmographics(domain, withFunding));
+    if (!cache.has(domain)) {
+      try {
+        cache.set(domain, await firmographics(domain, withFunding));
+      } catch (err) {
+        // Not cached: a later lead on the same domain may retry once the rate limit clears.
+        if (!(err instanceof EnrichmentRetryError)) throw err;
+        out.push(enrichmentError());
+        continue;
+      }
+    }
     const firmo = cache.get(domain) ?? null;
     const hit = firmo ? rules.segments.find((s) => check(s.when, firmo)) : undefined;
     const segment = hit?.segment ?? rules.default_segment;
@@ -139,6 +183,7 @@ export async function routeLeads(emails: string[], rules: Rules): Promise<Routed
       owner: pickOwner(rules, segment, firmo?.country ?? null),
       matchedRule: hit?.id ?? (firmo ? "default" : "no_match"),
       company: firmo,
+      status: "routed",
     });
   }
   return out;

@@ -10,7 +10,7 @@ Sourcing for investors and scouts: search young companies in a sector or city, m
 
 ## Credit estimate
 
-~175 credits for a 15-company cohort with a 5-company audit (search 60, headcounts 30, audit samples 75, job counts 10). Confirmed before running.
+~715 credits (Growth+) or ~775 (other plans) for a 15-company cohort with a 5-company audit: search 60, headcounts 45 / 105 (each `at_date` snapshot costs 2 on Growth+ or 6 on other plans), audit samples 600 (`sort_by` adds `+50`/call and `+10`/employee), job counts 10. Confirmed before running.
 
 ## Output preview
 

@@ -16,7 +16,7 @@
     "expected_tools": ["enrich_company_lookup", "enrich_company_profile"],
     "assertions": [
       "Recognizes headcount alone does not decide Enterprise and funding is needed",
-      "Calls enrich_company_profile with funding_data=\"include\" and states the 2-credit cost",
+      "Calls enrich_company_profile with funding_data=\"include\" and states the 2-credit cost with use_cache=\"if-present\" (3 under the if-recent default)",
       "Sums funding_data money_raised and stamps the result with a date"
     ]
   },
@@ -26,7 +26,7 @@
     "expected_tools": ["enrich_credit_balance", "enrich_disposable_email", "enrich_company_lookup"],
     "assertions": [
       "Calls enrich_credit_balance before paid calls",
-      "Estimates about 80 credits and asks for confirmation because it exceeds 20",
+      "Estimates about 120 credits and asks for confirmation because it exceeds 20",
       "Warns that enrich_company_lookup charges even when no match is found"
     ]
   }

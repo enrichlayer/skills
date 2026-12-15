@@ -26,11 +26,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 each (charged on 200 even on null match) | Domains → company URLs. |
-| `enrich_employee_list` | 3 per employee returned; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page | Team (domain mode) and target leaders. |
+| `enrich_employee_list` | 3/employee; `boolean_role_search` `+10`/call `+3`/employee; `enrich_profiles="enrich"` `+1`/employee; `page_size` ≤ 10 with `enrich_profiles="enrich"`; single page | Team (domain mode) and target leaders. |
 | `enrich_person_profile` | 1 base (+1 with `use_cache="if-recent"`) | Team (URL mode) histories. |
 | `enrich_work_email` | 3, refunded if not found | Opt-in; may be pending when uncached (webhook-oriented via `callback_url`). |
 
-**Estimate:** domain mode 2 + 2 + 30 + 30 = **64 credits**; URL mode with 5 teammates ≈ 2 + 30 + 5–10 = **37–42**. Always confirm (> 20).
+**Estimate:** domain mode 2 + 2 + 40 (10 enriched teammates: `10×4`) + 80 (10 leaders via `boolean_role_search`: `10 + 10×7`) = **124 credits**; URL mode with 5 teammates ≈ 2 + 80 + 5–10 = **87–92**. Always confirm (> 20).
 
 Guardrails: balance check first; dedupe domains (lookups bill on null); single-page lists are flagged "first 10 only".
 
@@ -80,7 +80,7 @@ graph LR
   "routes": [
     {"rank": 1, "teammate_url": "", "leader_url": "", "type": "employer", "shared": "Initech", "overlap_start": "2019-04", "overlap_end": "2021-08", "overlap_months": 28, "verified_dates": true, "score": 95, "ask_to_teammate": "", "forwardable_note": "", "work_email_status": "not_requested"}
   ],
-  "credits_spent": 64
+  "credits_spent": 124
 }
 ```
 

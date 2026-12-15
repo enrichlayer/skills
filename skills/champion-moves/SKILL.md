@@ -26,11 +26,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 (charged on 200 even on null) | Resolve the customer if no URL. |
-| `enrich_employee_list` | 3 per employee returned | Alumni mode; one page per call. |
+| `enrich_employee_list` | 3/employee; `sort_by` `+50`/call `+10`/employee; `boolean_role_search` `+10`/call `+3`/employee; `enrich_profiles="enrich"` `+1`/employee | Alumni mode; one page per call. |
 | `enrich_person_profile` | 1 base | Champions mode. |
 | `enrich_company_profile` | 1 base (+1 `funding_data`) | Destination company fit. |
 
-Budget example (alumni): lookup 2 + 10 leavers 30 + 8 destinations × 2 = 16 → **~48 credits**. Champions mode (10 URLs): 10 + 16 = **~26 credits**.
+Budget example (alumni): lookup 2 + 10 leavers with `sort_by` + `boolean_role_search` + `enrich_profiles` (`10 + 50 + 10×(3 + 3 + 10 + 1)` = 230) + 8 destinations × 2 = 16 → **~248 credits** (~208 without `boolean_role_search`). Champions mode (10 URLs): 10 + 16 = **~26 credits**.
 
 Guardrails:
 - `enrich_credit_balance` first; confirm if the estimate exceeds 20 credits.
@@ -73,7 +73,7 @@ Guardrails:
   "moves": [{"profile_url": "...", "former_title": "Director RevOps", "new_company_url": "...", "new_title": "VP Operations",
     "start": "2026-08", "fit_score": 85, "tier": "A", "fit_breakdown": {"industry": 30, "size": 25, "country": 15, "funding": 20, "seniority": 10},
     "angle": "..."}],
-  "credits_used_estimate": 48
+  "credits_used_estimate": 248
 }
 ```
 

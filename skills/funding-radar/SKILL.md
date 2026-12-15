@@ -28,11 +28,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | 0 | 1 |
 | `enrich_company_search(enrich_profiles="enrich")` | 3 per URL + 1 per enriched result | 4 × C |
 | `enrich_company_profile(funding_data="include")` | 2 | 2 × C |
-| `enrich_role_lookup` | 3 (charges on 200 even on null match) | ≤ 3 × C |
-| `enrich_employee_list` | 3 per employee (single page per MCP call) | fallback, `page_size=2` → ≤ 6 |
+| `enrich_role_lookup(enrich_profile="enrich")` | 3 + 1 enrich = 4 (charges on 200 even on null match) | ≤ 4 × C |
+| `enrich_employee_list(boolean_role_search=...)` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) (single page per MCP call) | fallback, `page_size=2` → ≤ `10 + 2×6` = 22 |
 | `enrich_work_email` | 3 (refunded if not found; may be pending/async via `callback_url`) | opt-in, ≤ 6 × C |
 
-- Estimate (C=10, 1 buyer, no email) ≈ 90 credits; with email ≈ 120. Mandatory `enrich_credit_balance` pre-flight and user confirmation (> 20 credits).
+- Estimate (C=10, 1 buyer, no email) ≈ 100 credits (+22 per company that needs the employee-list fallback); with email ≈ 130. Mandatory `enrich_credit_balance` pre-flight and user confirmation (> 20 credits).
 
 ## Workflow
 

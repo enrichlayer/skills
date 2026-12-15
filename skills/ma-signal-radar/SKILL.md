@@ -26,10 +26,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | — | 0 (once) |
 | `enrich_company_lookup` | `company_domain` | 2 (charged on null) — skip if URL given |
 | `enrich_company_profile` | `acquisitions="include"`, `exit_data="include"`, `extra="include"` | 4 |
-| `enrich_employee_list` | `boolean_role_search`, `sort_by="recently-joined"`, `employment_status="current"`, `page_size` | 3 per employee returned (≤ 30) |
+| `enrich_employee_list` | `boolean_role_search`, `sort_by="recently-joined"`, `employment_status="current"`, `page_size` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `sort_by` (`+50`/call, `+10`/employee) → ≤ `10 + 50 + 10×16` = 220 |
 | `enrich_job_search` | `search_id`, `keyword`, `when="past-month"` | 2 |
 
-**Estimate:** ≤ 38 credits per company; 5 companies ≈ 190. Check `enrich_credit_balance`, quote, and confirm (> 20 credits). `enrich_employee_list` and `enrich_job_search` each return one page per MCP call — counts are lower bounds.
+**Estimate:** ≤ 228 credits per company (lookup 2 + profile 4 + CorpDev hires 220 + job search 2); 5 companies ≈ 1,140. `sort_by` is essential (the signal is *recent* CorpDev hires) and is most of the cost; `page_size="5"` cuts the list to 140. Check `enrich_credit_balance`, quote, and confirm (> 20 credits). `enrich_employee_list` and `enrich_job_search` each return one page per MCP call — counts are lower bounds.
 
 ## Workflow
 

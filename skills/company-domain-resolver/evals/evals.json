@@ -6,7 +6,8 @@
     "assertions": [
       "Normalizes the input to halcyonbio.com",
       "Calls enrich_company_lookup with company_domain=\"halcyonbio.com\" and enrich_profile=\"enrich\"",
-      "Returns name, domain, profile URL, logo, score, and as-of date"
+      "Returns name, domain, profile URL, logo, score, and as-of date",
+      "When the resolved website host exactly equals halcyonbio.com, scores at least 80 and returns status \"resolved\""
     ]
   },
   {
@@ -14,10 +15,10 @@
     "prompt": "Resolve the company name 'Zentrix' (country FR); the lookup finds nothing.",
     "expected_tools": ["enrich_company_lookup", "enrich_company_search"],
     "assertions": [
-      "Notes the failed lookup still costs 2 credits",
+      "Notes the failed lookup still costs 3 credits",
       "Calls enrich_company_search with name=\"Zentrix\", country=\"FR\", page_size=\"5\"",
       "Returns candidates for the user to choose rather than auto-selecting",
-      "States worst-case cost of up to 17 credits"
+      "States worst-case cost of up to 18 credits"
     ]
   },
   {

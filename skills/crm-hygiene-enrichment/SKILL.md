@@ -26,14 +26,14 @@ Server: `https://mcp.enrichlayer.com/mcp`
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_disposable_email` | 0 | Optional: screen any email column. |
-| `enrich_company_lookup` | 2 (charged on 200 even on null) | Domain → company, with `enrich_profile="enrich"`. Once per unique domain. |
+| `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null) | Domain → company, with `enrich_profile="enrich"`. Once per unique domain. |
 | `enrich_company_profile` | 1 base (+1 `funding_data`) | Funding details for resolved companies. |
-| `enrich_person_lookup` | 2 (no charge on null with `similarity_checks="skip"`) | Name + domain → person, with `enrich_profile="enrich"`. |
+| `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (no charge on null with `similarity_checks="skip"`) | Name + domain → person, with `enrich_profile="enrich"`. |
 | `enrich_person_profile` | 1 base | Rows that already have `profile_url`. |
 | `enrich_work_email` | 3 (refunded if not found) | Opt-in; may be pending/async. |
-| `enrich_personal_email` / `enrich_personal_contact` | 1 per item returned | Explicit opt-in only. |
+| `enrich_personal_email` / `enrich_personal_contact` | 1 per item returned (`enrich_personal_email` with `email_validation="precise"` +1 per email) | Explicit opt-in only. |
 
-Budget: `unique_domains × (2 + 2)` + `person_rows_without_url × 2` + `rows_with_url × 1` (+3 per work email). Example: 40 rows, 25 domains, 30 lookups, 10 URLs → 100 + 60 + 10 = **~170 credits**.
+Budget: `unique_domains × (3 + 2)` + `person_rows_without_url × 3` + `rows_with_url × 1` (+3 per work email; `enrich_person_profile` is 2 per URL under the `use_cache="if-recent"` default). Example: 40 rows, 25 domains, 30 lookups, 10 URLs → 125 + 90 + 10 = **~225 credits** (~235 with `if-recent`).
 
 Guardrails:
 - Run `enrich_credit_balance`, show the estimate, and get confirmation if > 20 credits or if the estimate exceeds 50% of balance.

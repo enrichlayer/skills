@@ -24,10 +24,10 @@ Server: `https://mcp.enrichlayer.com/mcp`
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight |
 | `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Only if no URL given |
-| `enrich_employee_count` | 1 per call (2 calls) | Growth/slowdown check |
-| `enrich_employee_list` | 3 per employee returned | Function team; **one page per MCP call**, `page_size` ≤ 10 with `enrich_profiles="enrich"` |
+| `enrich_employee_count` | 1 today + `at_date` snapshot 2 (Growth+) or 6 (other plans) | Growth/slowdown check |
+| `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee); `country` `+3`/employee | Function team; **one page per MCP call**, `page_size` ≤ 10 with `enrich_profiles="enrich"` |
 
-Estimate: 2 (counts) + 30 (10 enriched) [+2 lookup] → **~32–34 credits**. Confirm (> 20).
+Estimate: counts 3 (today 1 + `at_date` snapshot 2 on Growth+; 7 on other plans) + 80 (10 enriched via `boolean_role_search`: `10 + 10×7`; +30 with `country`) [+2 lookup] → **~83–85 credits on Growth+, ~87–89 on other plans**. Confirm (> 20).
 
 ## Workflow
 

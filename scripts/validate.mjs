@@ -66,9 +66,13 @@ function readJson(path) {
 }
 
 // Returns top-level `name=` parameter names inside the call parentheses starting at `start`.
+// The call ends only at the `)` that balances the opening parenthesis; quotes are respected and
+// `<...>` placeholders (including nested ones) are skipped without ending the call, so a stray or
+// nested `>` cannot hide later parameters.
 function callParams(text, start) {
   const params = [];
   let depth = 0;
+  let angle = 0;
   let quote = null;
   let token = "";
   for (let i = start; i < text.length; i++) {
@@ -78,11 +82,15 @@ function callParams(text, start) {
       continue;
     }
     if (c === '"' || c === "'" || c === "`") { quote = c; token = ""; continue; }
-    if ("([{<".includes(c)) { depth++; token = ""; continue; }
-    if (")]}>".includes(c)) {
+    if (c === "<") { angle++; token = ""; continue; }
+    if (c === ">") { if (angle > 0) angle--; token = ""; continue; }
+    if ("([{".includes(c)) { depth++; token = ""; continue; }
+    if (")]}".includes(c)) {
       if (depth === 0) return params;
       depth--; token = ""; continue;
     }
+    if (c === "\n") angle = 0; // placeholders never span lines; a stray `<` cannot swallow the call
+    if (angle > 0) { token = ""; continue; }
     if (c === "\n" && depth === 0 && text[i + 1] === "\n") return params;
     if (depth === 0 && /[A-Za-z0-9_]/.test(c)) { token += c; continue; }
     if (depth === 0 && c === "=" && token && text[i + 1] !== "=") params.push(token);
@@ -131,6 +139,8 @@ for (const file of scanFiles) {
     if (!ALLOWED_TOKENS.has(m[0])) fail(`${rel(file)}: unknown or deprecated tool token "${m[0]}"`);
   }
   if (!file.endsWith("SKILL.md")) continue;
+  // Valid job_type values are hyphenated (`full-time`, `part-time`).
+  for (const bad of ["full_time", "part_time"]) if (text.includes(bad)) fail(`${rel(file)}: invalid job_type value "${bad}" (use "${bad.replace("_", "-")}")`);
   for (const m of text.matchAll(/(enrich_[a-z0-9_]+)\(/g)) {
     const schema = TOOL_PARAMS[m[1]];
     if (!schema) continue;
@@ -172,7 +182,7 @@ for (const s of muse?.capabilities?.skills ?? []) {
 }
 
 // 4. Brand assets.
-for (const a of ["assets/logo.png", "assets/icon.svg"]) {
+for (const a of ["assets/logo.png"]) {
   const p = join(ROOT, a);
   if (!existsSync(p) || statSync(p).size === 0) fail(`missing or empty ${a}`);
 }

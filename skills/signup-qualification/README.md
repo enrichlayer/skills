@@ -8,7 +8,7 @@ Triage product signups for sales: drop disposable addresses and set aside consum
 - "Filter out disposable and Gmail signups, then rank the rest by buyer seniority."
 
 ## Credit estimate
-Triage is free. ~3 per business email + ~4 per unique company domain. 100 signups with 40 business emails ≈ **up to 240 credits**.
+Triage is free. ~4 per business email (enriched reverse email) + ~5 per unique company domain (enriched lookup 3 + funding profile 2; 6 under the `if-recent` default). 100 signups with 40 business emails across 30 domains ≈ **up to 310–340 credits**.
 
 ## Output preview
 | Email | Person / Title | Company | Score | Tier |

@@ -30,10 +30,10 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `enrich_person_profile` | 1 base (+1 `extra`, +1 `use_cache="if-recent"`) | Career history |
 | `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Resolve past employer when no company URL on the experience |
 | `enrich_company_profile` | 1 base, `funding_data="include"` +1 | Funding stage context |
-| `enrich_employee_count` | 1 per call | Headcount at start vs end (`at_date`) |
+| `enrich_employee_count` | each `at_date` snapshot costs 2 (Growth+) or 6 (other plans) | Headcount at start vs end (`at_date`) |
 | `enrich_company_id_lookup` | 0 | Resolve numeric company IDs if present |
 
-Estimate (defaults, 2 roles each): search 45 + enrich 8 + per verified role (profile 2 + 2 counts = 4) × 16 = 64 → **~117 credits** (+2 per lookup when needed). Confirm with the user before running (> 20 credits).
+Estimate (defaults, 2 roles each): search 45 + enrich 8 + per verified role (profile 2 + 2 `at_date` counts = 4 on Growth+ / 12 on other plans → 6 / 14) × 16 = 96 / 224 → **~149 credits on Growth+, ~277 on other plans** (+2 per lookup when needed). Confirm with the user before running (> 20 credits).
 
 Guards: prefer `experiences[].company_linkedin_profile_url` over `enrich_company_lookup` to avoid charge-on-null; dedupe companies across candidates so each is profiled and counted once per date.
 

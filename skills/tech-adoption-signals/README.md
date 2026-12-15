@@ -10,7 +10,7 @@ Evidence-based "who uses what" prospecting from job postings and employee skills
 
 ## Credit estimate
 
-- Account mode: ~8 credits per account per tool.
+- Account mode: ~9 credits per account per tool.
 - Discovery mode: ~40–50 credits per tool for 10 people.
 
 Balance is checked first, and batches above 20 credits need your confirmation.

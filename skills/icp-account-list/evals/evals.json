@@ -4,7 +4,7 @@
     "prompt": "Find 10 US fintech companies with 50-500 employees and rank them by growth and hiring.",
     "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_employee_count", "enrich_job_count"],
     "assertions": [
-      "Quotes an estimate near 80 credits and asks for confirmation before running",
+      "Quotes an estimate near 90 credits (Growth+) or 130 (other plans) and asks for confirmation before running",
       "Calls enrich_company_search with enrich_profiles set to enrich and page_size 10",
       "Calls enrich_employee_count twice per account, one with at_date six months back",
       "Output table includes growth_pct, jobs_past_month, score, and as_of"

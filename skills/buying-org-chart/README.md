@@ -10,7 +10,7 @@ Map a department at a target company from C-level down to Manager, with photos, 
 
 ## Credit estimate
 
-3 credits per person returned plus 3 for setup. Default (4 tiers × 10) is up to 123 credits; 3 tiers × 5 is about 48. Photos are free. You confirm the estimate before the pulls run.
+7 credits per person returned (3 base + 3 `boolean_role_search` + 1 enriched profile) plus 10 per tier query and 3 for setup. Default (4 tiers × 10) is up to 323 credits; 3 tiers × 5 is about 138. Photos are free. You confirm the estimate before the pulls run.
 
 ## Output preview
 

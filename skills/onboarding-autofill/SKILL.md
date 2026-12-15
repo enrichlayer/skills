@@ -23,12 +23,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Step | Tool | Credits |
 |---|---|---|
 | Email triage | `enrich_disposable_email` | 0 |
-| Person resolve | `enrich_reverse_email` with `lookup_depth="superficial"`, `enrich_profile="enrich"` | 3 on match; `superficial` avoids the null-match charge |
-| Company resolve | `enrich_company_lookup` with `company_domain`, `enrich_profile="enrich"` | 2 (charged on 200 even when no match) |
+| Person resolve | `enrich_reverse_email` with `lookup_depth="superficial"`, `enrich_profile="enrich"` | 3 + 1 enrich = 4 on match; `superficial` avoids the null-match charge |
+| Company resolve | `enrich_company_lookup` with `company_domain`, `enrich_profile="enrich"` | 2 + 1 enrich = 3 (charged on 200 even when no match) |
 | Logo fallback | `enrich_company_picture` | 0 |
 | Balance check | `enrich_credit_balance` | 0 |
 
-- **Per corporate email:** up to 5 credits (3 + 2). **Free/disposable email:** 0 credits (or 3 if `allow_free_email=true`).
+- **Per corporate email:** up to 7 credits (4 + 3). **Free/disposable email:** 0 credits (or 4 if `allow_free_email=true`).
 - **Pre-flight:** for any batch of 2+ emails, call `enrich_credit_balance` first and compare against `corporate_count × 5`.
 - **Confirmation:** if the estimate exceeds 20 credits, show the estimate and wait for explicit user approval.
 - **Charge-on-null guard:** never use `lookup_depth="deep"` in this skill. `enrich_company_lookup` charges on null, so only call it after triage confirms a corporate domain, and dedupe domains across the batch.
@@ -75,7 +75,7 @@ JSON payload per email:
   },
   "confidence": "high",
   "sources": { "person_last_updated": "2026-12-01", "company_last_updated": "2026-11-20" },
-  "credits_spent": 5
+  "credits_spent": 7
 }
 ```
 

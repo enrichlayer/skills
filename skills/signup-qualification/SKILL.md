@@ -25,11 +25,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_disposable_email` | 0 | `is_disposable_email` / `is_free_email` triage on every email. |
-| `enrich_reverse_email` | 3 (no charge on null with `lookup_depth="superficial"`) | Person behind a business email. |
-| `enrich_company_lookup` | 2 (charged on 200 even on null) | Domain → company, `enrich_profile="enrich"`. Once per unique domain. |
-| `enrich_company_profile` | 1 base (+1 `funding_data`) | Funding for resolved companies. |
+| `enrich_reverse_email` | 3 + 1 with `enrich_profile="enrich"` = 4 (no charge on null with `lookup_depth="superficial"`) | Person behind a business email. |
+| `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null) | Domain → company, `enrich_profile="enrich"`. Once per unique domain. |
+| `enrich_company_profile` | 1 base (+1 `funding_data`; +1 under the `use_cache="if-recent"` default) | Funding for resolved companies. |
 
-Budget: `business_emails × 3 + unique_domains × 4`. Example: 100 signups → 40 business, 30 domains → 120 + 120 = **~240 credits** (max).
+Budget: `business_emails × 4 + unique_domains × 5` (`× 6` under the `if-recent` default). Example: 100 signups → 40 business, 30 domains → 160 + 150 = **~310 credits** (~340 with `if-recent`).
 
 Guardrails:
 - Screen every email with `enrich_disposable_email` before any paid call.
@@ -84,5 +84,5 @@ Disposable: 7 · Consumer: 53 · Business: 40 · HOT: 6 · WARM: 14
 | 404 | Company/profile not found → score that component 0. |
 | 429 | Back off and retry up to 3 times. |
 | 503 | Retry once; mark `retry_later`. |
-| Empty/null | Reverse email null → person component 0 (no charge). Company lookup null → `COMPANY_NOT_FOUND` (2 credits spent). |
+| Empty/null | Reverse email null → person component 0 (no charge). Company lookup null → `COMPANY_NOT_FOUND` (lookup credits spent). |
 | Pending `enrich_work_email` | Not used; signup email is already known. |

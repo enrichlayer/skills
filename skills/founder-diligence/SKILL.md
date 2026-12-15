@@ -25,11 +25,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | — | 0 |
 | `enrich_company_lookup` | `company_domain` | 2 (charged on null match) |
 | `enrich_company_profile` (target) | `funding_data`, `exit_data`, `acquisitions`, `extra` = `"include"` | 5 |
-| `enrich_employee_list` | `boolean_role_search="(Founder OR Co-Founder OR CEO)"`, `enrich_profiles="enrich"`, `employment_status="current"`, `page_size` ≤ 10 | 3 per employee returned |
+| `enrich_employee_list` | `boolean_role_search="(Founder OR Co-Founder OR CEO)"`, `enrich_profiles="enrich"`, `employment_status="current"`, `page_size` ≤ 10 | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles` (`+1`/employee) = `10 + 7N` |
 | `enrich_person_profile` | `profile_url`, `extra="include"` | 2 each (+1 with `use_cache="if-recent"`) |
 | `enrich_company_profile` (prior employers) | `acquisitions="include"`, `exit_data="include"` | 3 each |
 
-**Estimate (4 founders, 2 prior employers each):** 2 + 5 + 12 + 8 + 24 = **~51 credits**. Check `enrich_credit_balance` first and confirm before running (> 20 credits). `enrich_employee_list` is a single page in MCP — if a known founder is missing, ask the user for their profile URL rather than paginating.
+**Estimate (4 founders, 2 prior employers each):** 2 + 5 + 38 (founder list: `10 + 4×7`) + 8 + 24 = **~77 credits**. Check `enrich_credit_balance` first and confirm before running (> 20 credits). `enrich_employee_list` is a single page in MCP — if a known founder is missing, ask the user for their profile URL rather than paginating.
 
 ## Workflow
 

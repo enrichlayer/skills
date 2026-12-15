@@ -23,7 +23,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Tool | Credits | Per run (S seeds, N results) |
 |---|---|---|
 | `enrich_credit_balance` | 0 | 1 |
-| `enrich_company_lookup(enrich_profile="enrich")` | 2 (charges on 200 even on null match) | 2 × S (+ enrich cost per profile) |
+| `enrich_company_lookup(enrich_profile="enrich")` | 2 + 1 enrich = 3 (charges on 200 even on null match) | 3 × S |
 | `enrich_company_profile(categories="include", funding_data="include")` | 3 | 3 × S |
 | `enrich_company_search(enrich_profiles="enrich")` | 3 per URL + 1 per enriched result | 4 × N |
 

@@ -24,11 +24,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `enrich_credit_balance` | 0 | Mandatory pre-flight |
 | `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Domain → URL |
 | `enrich_company_profile` | 1 base, `funding_data="include"` +1 | Funding + `search_id` |
-| `enrich_employee_count` | 1 × 4 calls | 18m / 12m / 6m / today curve = 4 credits |
-| `enrich_employee_list` | 3 per employee returned; **one page per MCP call** | Joiners, leavers, leadership leavers |
+| `enrich_employee_count` | 1 today + 3 `at_date` snapshots (2 each on Growth+, 6 each on other plans) | 18m / 12m / 6m / today curve = 7 credits (Growth+) or 19 (other plans) |
+| `enrich_employee_list` | 3/employee + `sort_by` (`+50`/call, `+10`/employee) + `enrich_profiles="enrich"` (`+1`/employee); `boolean_role_search` adds `+10`/call `+3`/employee; **one page per MCP call** | Joiners, leavers, leadership leavers |
 | `enrich_job_count` | 2 per request | Open roles posted in the past month |
 
-Estimate: 2 + 2 + 4 + 10×3 (joiners) + 10×3 (leavers) + 10×3 (leadership, optional) + 2 → **~70 credits (~100 with leadership)**. Lists use `enrich_profiles="enrich"` so join/leave dates are available, which caps `page_size` at `"10"`. Confirm (> 20).
+Estimate: 2 + 2 + 7 (Growth+; 19 on other plans) + 190 joiners (`50 + 10×14`) + 190 leavers + 230 leadership (optional, `10 + 50 + 10×17`) + 2 → **~393 credits on Growth+ / ~405 on other plans (~623 / ~635 with leadership)**. `sort_by` is essential here (recent joiners/leavers) and dominates cost; smaller `page_size` cuts it. Lists use `enrich_profiles="enrich"` so join/leave dates are available, which caps `page_size` at `"10"`. Confirm (> 20).
 
 ## Workflow
 

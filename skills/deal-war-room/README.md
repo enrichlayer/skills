@@ -10,7 +10,7 @@ One offline HTML workspace per deal: account overview, buying committee, warm pa
 
 ## Credit estimate
 
-~33 credits per account (lookup 2, profile with funding + extra 3, two headcount counts 2, 8 enriched employees 24, job search 2). Optional work emails add up to 3 each (refunded when not found). The skill checks your balance and asks before spending more than 20 credits.
+~76 credits per account on Growth+ plans or ~80 on other plans (lookup 2, profile with funding + extra 3, current headcount 1 + six-month `at_date` snapshot 2 on Growth+ / 6 on other plans, 8 enriched committee members via `boolean_role_search` 66, job search 2). The opt-in executive-moves pull uses `sort_by` and adds ~140 (≈ 216 / 220 per account). Optional work emails add up to 3 each (refunded when not found). The skill checks your balance and asks before spending more than 20 credits.
 
 ## Scripts
 

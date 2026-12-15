@@ -27,7 +27,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | Tool | Cost | Use |
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
-| `enrich_school_profile` | 1 | School overview and canonical URL. |
+| `enrich_school_profile` | 1 base (`use_cache="if-recent"` +1; `live_fetch="force"` +9 — not used here) | School overview and canonical URL. |
 | `enrich_person_search` | 3 per URL returned | Alumni search. **Returns profile URLs only in MCP.** |
 | `enrich_person_profile` | 1 base (+1 if `use_cache="if-recent"`) | Selective enrichment of chosen alumni. |
 

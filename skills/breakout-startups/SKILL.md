@@ -26,11 +26,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | `enrich_credit_balance` | — | 0 |
 | `enrich_company_search` | filters above, `enrich_profiles="enrich"`, `page_size` | 3 per URL returned + 1 per result enriched = 4 each |
-| `enrich_employee_count` ×2 per company | `url`; `url` + `at_date=<today − 182d>` | 2 per company |
-| `enrich_employee_list` (audit) | `sort_by="recently-joined"`, `enrich_profiles="enrich"`, `page_size` ≤ 10 | 3 per employee returned |
+| `enrich_employee_count` ×2 per company | `url`; `url` + `at_date=<today − 182d>` | 1 + `at_date` snapshot (2 Growth+ / 6 other plans) = 3 (Growth+) or 7 per company |
+| `enrich_employee_list` (audit) | `sort_by="recently-joined"`, `enrich_profiles="enrich"`, `page_size` ≤ 10 | 3/employee + `sort_by` (`+50`/call, `+10`/employee) + `enrich_profiles` (`+1`/employee) = `50 + 14N` (120 for 5 hires) |
 | `enrich_job_count` (audit) | `search_id`, `when="past-month"` | 2 |
 
-**Estimate (cohort 15, audit 5 × 5 hires):** search 60 + counts 30 + audit lists 75 + job counts 10 = **~175 credits**. Check `enrich_credit_balance`, quote, and confirm before any call. `enrich_employee_list` is single-page in MCP — audit samples are partial by design.
+**Estimate (cohort 15, audit 5 × 5 hires):** search 60 + counts 45 (Growth+) or 105 (other plans) + audit lists 5 × 120 = 600 + job counts 10 = **~715 credits (Growth+) or ~775 (other plans)**. `sort_by` is the dominant cost; shrink the audit (fewer companies or smaller `page_size`) to cut it. Check `enrich_credit_balance`, quote, and confirm before any call. `enrich_employee_list` is single-page in MCP — audit samples are partial by design.
 
 ## Workflow
 

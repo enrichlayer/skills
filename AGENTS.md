@@ -31,9 +31,9 @@ Guidance for AI agents and contributors authoring skills in this repository.
 | `enrich_company_lookup` | `GET /api/v2/company/resolve` | 2 (charges on 200 even on null match) | `company_name`, `company_domain`, `company_location`, `enrich_profile` |
 | `enrich_company_id_lookup` | `GET /api/v2/company/resolve-id` | 0 | `id` |
 | `enrich_company_picture` | `GET /api/v2/company/profile-picture` | 0 | `company_profile_url` |
-| `enrich_employee_list` | `GET /api/v2/company/employees/` | 3 per employee returned | `url`, `boolean_role_search`, `coy_name_match`, `country`, `employment_status` (`current`/`past`/`all`), `enrich_profiles` (`skip`/`enrich`), `page_size` (1–9999, or 1–10 if `enrich_profiles="enrich"`), `resolve_numeric_id`, `sort_by` (`recently-joined`/`recently-left`/`oldest`/`none`), `use_cache` |
-| `enrich_employee_count` | `GET /api/v2/company/employees/count` | 1 | `url`, `at_date` (`YYYY-MM-DD`), `coy_name_match`, `employment_status`, `estimated_employee_count`, `use_cache` |
-| `enrich_employee_search` | `GET /api/v2/company/employee/search/` | 10 per request | `company_profile_url`, `keyword_boolean`, `country`, `enrich_profiles`, `page_size`, `resolve_numeric_id` |
+| `enrich_employee_list` | `GET /api/v2/company/employees/` | 3 per employee returned (`boolean_role_search`: `+10`/call `+3`/employee; `sort_by` other than `none`: `+50`/call `+10`/employee; `country`: `+3`/employee; `enrich_profiles="enrich"`: `+1`/employee; `use_cache="if-recent"`: `+1` (Growth+) or `+2` (other plans)/employee; `resolve_numeric_id="true"`: `+2`/call) | `url`, `boolean_role_search`, `coy_name_match`, `country`, `employment_status` (`current`/`past`/`all`), `enrich_profiles` (`skip`/`enrich`), `page_size` (1–9999, or 1–10 if `enrich_profiles="enrich"`), `resolve_numeric_id`, `sort_by` (`recently-joined`/`recently-left`/`oldest`/`none`), `use_cache` |
+| `enrich_employee_count` | `GET /api/v2/company/employees/count` | 1 base (`at_date`: `+1` Growth+ or `+5` other plans, i.e. `2` or `6` per historical snapshot; `use_cache="if-recent"` `+1`; `estimated_employee_count="include"` `+1`) | `url`, `at_date` (`YYYY-MM-DD`), `coy_name_match`, `employment_status`, `estimated_employee_count`, `use_cache` |
+| `enrich_employee_search` | `GET /api/v2/company/employee/search/` | 10 per request (`country`: `+3`/employee; `enrich_profiles="enrich"`: `+1`/employee; `resolve_numeric_id="true"`: `+2`/call) | `company_profile_url`, `keyword_boolean`, `country`, `enrich_profiles`, `page_size`, `resolve_numeric_id` |
 
 ### Person (4)
 
@@ -52,7 +52,7 @@ Guidance for AI agents and contributors authoring skills in this repository.
 | `enrich_reverse_phone` | `GET /api/v2/resolve/phone` | 3 (0 when no profiles found) | `phone_number` (E.164) |
 | `enrich_work_email` | `GET /api/v2/profile/email` | 3 (refunded if not found; may run asynchronously via `callback_url` when uncached) | `profile_url`, `callback_url` |
 | `enrich_personal_contact` | `GET /api/v2/contact-api/personal-contact` | 1 per number returned | `profile_url`, `twitter_profile_url`, `facebook_profile_url`, `page_size` |
-| `enrich_personal_email` | `GET /api/v2/contact-api/personal-email` | 1 per email returned | `profile_url`, `twitter_profile_url`, `facebook_profile_url`, `email_validation`, `page_size` |
+| `enrich_personal_email` | `GET /api/v2/contact-api/personal-email` | 1 per email returned (`email_validation="precise"` `+1`/email; `fast` `0` extra) | `profile_url`, `twitter_profile_url`, `facebook_profile_url`, `email_validation`, `page_size` |
 | `enrich_disposable_email` | `GET /api/v2/disposable-email` | 0 (returns `is_disposable_email`, `is_free_email`) | `email` |
 
 ### Search (2)
@@ -74,7 +74,7 @@ Guidance for AI agents and contributors authoring skills in this repository.
 
 | Tool | Endpoint | Credits | MCP params |
 |---|---|---|---|
-| `enrich_school_profile` | `GET /api/v2/school` | 1 | `url`, `use_cache`, `live_fetch` |
+| `enrich_school_profile` | `GET /api/v2/school` | 1 base (`use_cache="if-recent"` `+1`; `live_fetch="force"` `+9`) | `url`, `use_cache`, `live_fetch` |
 | `enrich_student_list` | `GET /api/v2/school/students/` | 3 per student | **DEPRECATED — do not build new skills on this tool** |
 
 ### Meta (1)
@@ -89,6 +89,8 @@ Guidance for AI agents and contributors authoring skills in this repository.
 - **Deprecated:** `enrich_student_list` (and deprecated customer/follower endpoints) must **not** be used in new skills.
 - **`enrich_person_search` returns URLs only in MCP.** It **does** expose `current_company_profile_url`, `current_company_name`, `past_company_profile_url`, and `past_company_name`; what it omits in MCP are `enrich_profiles` and company-attribute filters (`current_company_industry`, `current_company_country`, `current_company_employee_count_*`, `current_company_funding_*`, `current_company_domain_name`, etc.). Cap results and selectively call `enrich_person_profile`, or use `enrich_employee_list` with `enrich_profiles="enrich"` inside a known company.
 - **Enrichment surcharges:** `enrich_profile="enrich"` adds `+1` credit on `enrich_company_lookup`, `enrich_person_lookup`, `enrich_role_lookup`, and `enrich_reverse_email`. `enrich_profiles="enrich"` adds `+1` credit per employee returned on `enrich_employee_list` and `enrich_employee_search`.
+- **Employee-list surcharges stack:** on `enrich_employee_list`, `boolean_role_search` adds `+10`/call `+3`/employee, `sort_by` (anything but `none`) adds `+50`/call `+10`/employee, `country` adds `+3`/employee, `enrich_profiles="enrich"` adds `+1`/employee, `use_cache="if-recent"` adds `+1` (Growth+) or `+2` (other plans)/employee, and `resolve_numeric_id="true"` adds `+2`/call. Example: 3 employees with `boolean_role_search` + `sort_by` + `country` = `10 + 50 + 3*(3 + 3 + 10 + 3) = 117` credits (`120` with `enrich_profiles="enrich"`). Only use `sort_by` when recency ordering is essential.
+- **Historical headcount:** `enrich_employee_count(at_date=...)` costs `2` credits (Growth+) or `6` credits (other plans) per snapshot.
 - **Single page per call:** `enrich_employee_list` and `enrich_job_search` return one page per call in MCP (the `after` and `pagination` cursors are not exposed). `enrich_employee_list` caps `page_size` at 10 when `enrich_profiles="enrich"`.
 - **No domain filter in company search:** `enrich_company_search` does not expose `domain_name` in MCP — use `enrich_company_lookup` to resolve a known domain.
 - **Work email may be pending:** `enrich_work_email` may not return immediately when uncached (it is webhook-oriented via `callback_url`). Handle pending/missing results cleanly, and offer `enrich_personal_email` / `enrich_personal_contact` only when the user opts in.

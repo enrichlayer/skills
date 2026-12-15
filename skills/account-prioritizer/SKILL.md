@@ -23,18 +23,18 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Tool | Credits | Per account |
 |---|---|---|
 | `enrich_credit_balance` | 0 | once per batch |
-| `enrich_company_lookup(enrich_profile="enrich")` | 2 (charges on 200 even on null match) | 2 (+ enrich cost) |
+| `enrich_company_lookup(enrich_profile="enrich")` | 2 + 1 enrich = 3 (charges on 200 even on null match) | 3 |
 | `enrich_company_profile(funding_data="include")` | 2 | 2 |
-| `enrich_employee_count` × 2 | 1 each | 2 |
+| `enrich_employee_count` × 2 | 1 now + `at_date` snapshot 2 (Growth+) or 6 (other plans) | 3 or 7 |
 | `enrich_job_count(when="past-month")` | 2 | 2 |
 
-- Estimate ≈ **8 credits per account** (25 accounts ≈ 200). Pre-flight `enrich_credit_balance` is mandatory; confirm every batch over 20 credits.
+- Estimate ≈ **10 credits per account on Growth+ plans, 14 on other plans** (25 accounts ≈ 250 / 350). Pre-flight `enrich_credit_balance` is mandatory; confirm every batch over 20 credits.
 - Charge-on-null guard: dedupe and validate domains first, skip free-mail domains (gmail.com etc.), and never retry a null lookup.
 
 ## Workflow
 
 1. Parse domains, normalise (lowercase, strip protocol/`www.`/path), dedupe; report removed duplicates and invalid entries.
-2. `enrich_credit_balance`; show `8 × count`; confirm if > 20; split into batches of `max_accounts`.
+2. `enrich_credit_balance`; show `10 × count` (Growth+) or `14 × count` (other plans); confirm if > 20; split into batches of `max_accounts`.
 3. `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")` → LinkedIn URL. Null → Tier "Unresolved".
 4. `enrich_company_profile(url=<linkedin_url>, funding_data="include")` → `name`, `industry`, `company_size`, `search_id`, `funding_data[]` (`funding_type`, `money_raised`, `announced_date`).
 5. Date math: `t_minus_6m` = today minus 6 months (clamp to month end). Call `enrich_employee_count(url)` and `enrich_employee_count(url, at_date=t_minus_6m)`. Delta % = `(now − then)/then × 100`.

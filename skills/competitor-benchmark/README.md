@@ -10,7 +10,7 @@ Side-by-side comparison of your company vs 3–5 competitors: funding, M&A/exit 
 
 ## Credit estimate
 
-Up to ~41 credits per company (lookup 2, profile with 4 add-ons 5, two dated headcounts 2, job count 2, up to 10 recent hires 30). A 5-company benchmark is ~205 credits; the skill confirms before running.
+Up to ~234 credits per company on Growth+ / ~242 on other plans (lookup 2, profile with 4 add-ons 5, current headcount 1 + two `at_date` snapshots at 2 each on Growth+ or 6 each on other plans, job count 2, up to 10 recent hires with `sort_by` + `boolean_role_search` 220). A 5-company benchmark is ~1,170 credits (Growth+) or ~1,210 (other plans); the skill confirms before running.
 
 ## Output preview
 

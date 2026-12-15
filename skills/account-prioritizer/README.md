@@ -8,7 +8,7 @@ Paste your territory or upload a CSV of domains; get every account tiered A / B 
 - "Re-rank my book focusing on engineering hiring."
 
 ## Credit estimate
-≈ 8 credits per unique account (25 accounts ≈ 200). Duplicates are removed before spending.
+≈ 10 credits per unique account on Growth+ plans or 14 on other plans, because the six-month `at_date` headcount snapshot costs 2 / 6 (25 accounts ≈ 250 / 350). Duplicates are removed before spending.
 
 ## Output preview
 

@@ -8,7 +8,7 @@ Find people at a target company who are likely at a natural move point — near 
 - "Find data scientists at example.ai who might be open to a move."
 
 ## Credit estimate
-~32–34 credits (2 headcount checks + 10 enriched employees). Confirmed before running.
+~83–85 credits on Growth+ or ~87–89 on other plans (current headcount 1 + `at_date` snapshot 2 / 6, 10 enriched employees via `boolean_role_search` 80, optional lookup 2); `country` adds 30. Confirmed before running.
 
 ## Output preview
 

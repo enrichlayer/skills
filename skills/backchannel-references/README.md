@@ -8,7 +8,7 @@ Give a candidate's profile URL (or `Name @ Company`) and get former colleagues w
 - "Find peers and managers who overlapped at least a year with this engineering lead."
 
 ## Credit estimate
-~62 credits for 2 employers (10 colleagues each), ~92 for 3. Confirmed before running.
+~165 credits for 2 employers (10 colleagues each via `boolean_role_search` with enriched profiles, 80 per employer), ~245 for 3. Confirmed before running.
 
 ## Output preview
 

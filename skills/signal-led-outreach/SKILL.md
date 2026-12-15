@@ -26,11 +26,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrich_credit_balance` | 0 | Pre-flight |
 | `enrich_person_lookup` | 2 (charges on null unless `similarity_checks="skip"`) | Only when no `profile_url` |
 | `enrich_person_profile` | 1 (+1 `if-recent`) | Always |
-| `enrich_company_profile(funding_data="include")` | 2 | Always |
+| `enrich_company_profile(funding_data="include")` | 2 (+1 `if-recent`) | Always |
 | `enrich_job_search` | 2 | Single page per MCP call |
 | `enrich_work_email` | 3 (refunded if not found) | Opt-in only; may be pending (async via `callback_url`) |
 
-- Typical: **5–7 credits**, **8–10** with email, +2 with lookup. Run `enrich_credit_balance` first; confirm if a multi-prospect batch exceeds 20 credits.
+- Typical: **5–7 credits** (5 with `use_cache="if-present"`; 7 when the `if-recent` default — new accounts — adds 1 to both profile calls), **8–10** with email, +2 with lookup. Run `enrich_credit_balance` first; confirm if a multi-prospect batch exceeds 20 credits.
 
 ## Workflow
 

@@ -27,13 +27,13 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | 0 | `enrich_credit_balance` | 0 (re-checked before every stage) |
 | 1 | `enrich_company_search(enrich_profiles="enrich")` | 3 per URL + 1 per enriched result → 4 × C |
-| 2 | `enrich_employee_count` × 2 | 2 × C |
+| 2 | `enrich_employee_count` × 2 (now + `at_date`) | 1 + `at_date` snapshot 2 (Growth+) or 6 (other plans) → 3 × C or 7 × C |
 | 2 | `enrich_company_profile(funding_data="include")` | 2 × C |
-| 3 | `enrich_employee_list(enrich_profiles="enrich", page_size≤3)` | 3 per employee → ≤ 9 × K |
+| 3 | `enrich_employee_list(boolean_role_search=..., enrich_profiles="enrich", page_size≤3)` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles` (`+1`/employee) → ≤ `10 + 3×7` = 31 × K |
 | 3 | `enrich_role_lookup` (fallback) | 3 (charges on 200 even on null match) |
 | 4 | `enrich_work_email` | 3 per buyer (refunded if not found; may be pending/async via `callback_url`) |
 
-- Example (C=10, K=5 survivors, 1 buyer each): Stage 1 = 40, Stage 2 = 40, Stage 3 ≤ 45, Stage 4 = 15. **Each stage needs explicit user confirmation** (all exceed 20 credits).
+- Example (C=10, K=5 survivors, 1 buyer each): Stage 1 = 40, Stage 2 = 50 on Growth+ (90 on other plans), Stage 3 ≤ 155, Stage 4 = 15 → ≈ 260 (Growth+) or 300 total. **Each stage needs explicit user confirmation** (all exceed 20 credits).
 - `enrich_employee_list` is single-page in MCP and caps `page_size` at 10 with `enrich_profiles="enrich"`.
 
 ## Workflow

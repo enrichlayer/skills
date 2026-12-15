@@ -26,14 +26,14 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Tool | Cost | Used for |
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
-| `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain → profile, `url`, `search_id`. |
-| `enrich_employee_list` | 3 per employee returned (single page; `page_size` ≤ 10 with `enrich_profiles="enrich"`) | Signal A: recently joined leaders. |
+| `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null match) | Domain → profile, `url`, `search_id`. |
+| `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `sort_by` (`+50`/call, `+10`/employee) + `enrich_profiles="enrich"` (`+1`/employee) — single page; `page_size` ≤ 10 with `enrich_profiles="enrich"` | Signal A: recently joined leaders. |
 | `enrich_person_search` | 3 per URL returned (URLs only in MCP) | Signal B: competitor alumni who started a new role recently. |
 | `enrich_person_profile` | 1 base (+1 with `use_cache="if-recent"`) | Confirm the alumnus's current employer and start date. |
 | `enrich_job_search` | 2 per request (single page) | Signal C: postings with migration language. |
 | `enrich_job_profile` | 2 | Confirm migration/competitor wording in a description. |
 
-**Estimate:** per account lookup 2 + leaders list ≤ 15 (5) + job search 2 + 1 job profile 2 ≈ **21**; plus per competitor alumni search 30 + 10 profiles 10–20 ≈ **40–50**. Example: 5 accounts × 1 competitor ≈ 150–160 credits.
+**Estimate:** per account lookup 3 (`enrich_profile="enrich"`) + leaders list ≤ 145 (5 leaders: `10 + 50 + 5×(3 + 3 + 10 + 1)`) + job search 2 + 1 job profile 2 ≈ **152**; plus per competitor alumni search 30 + 10 profiles 10–20 ≈ **40–50**. Example: 5 accounts × 1 competitor ≈ 800–810 credits. `sort_by` drives most of the cost; it is required here because Signal A is specifically *recent* leader hires.
 
 Guardrails: check `enrich_credit_balance` first; quote the estimate and confirm any batch over 20 credits; dedupe domains because `enrich_company_lookup` bills on null; report "first page only" for full single-page results from `enrich_employee_list` and `enrich_job_search`.
 
@@ -78,7 +78,7 @@ flowchart LR
   },
   "score": 85,
   "window": "Open now",
-  "credits_spent": 25
+  "credits_spent": 152
 }
 ```
 

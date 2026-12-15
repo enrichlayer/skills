@@ -6,8 +6,14 @@ Stdlib only. Usage:
     python3 parse_connections.py Connections.csv --stakeholders s.json # print matches
 
 LinkedIn exports usually begin with a short "Notes:" preamble before the real header row;
-the parser scans for the header line ("First Name", "Last Name", ...) so both that layout and
-plain header-on-line-1 CSVs work.
+the parser scans parsed CSV rows for a header whose discrete cells include standard LinkedIn
+columns ("First Name" + "Last Name", or "URL" + "Company" + "Position"), so both that layout and
+plain header-on-line-1 CSVs work, and preamble prose mentioning those words is ignored.
+
+Match types: "profile_url" and "name" are verified direct connections; "company_colleague" is a
+connection who works at the stakeholder's company (not a connection to the stakeholder);
+"name_only_unverified" is a same-name connection at a different company and must never be
+treated as a warm path.
 """
 import argparse
 import csv
@@ -45,26 +51,30 @@ def normalize_company(value):
     return " ".join(tokens)
 
 
-def _find_header_index(lines):
-    for idx, line in enumerate(lines):
-        low = line.lower()
-        if "first name" in low and "last name" in low:
-            return idx
-    return None
+HEADER_REQUIRED_SETS = ({"first name", "last name"}, {"url", "company", "position"})
+
+
+def _is_header_row(row):
+    cells = {cell.strip().lower() for cell in row}
+    return any(required <= cells for required in HEADER_REQUIRED_SETS)
 
 
 def parse_connections_text(text):
     """Return a list of normalized connection records from raw CSV text."""
-    text = text.lstrip("﻿")
-    lines = text.splitlines()
-    header_idx = _find_header_index(lines)
-    if header_idx is None:
+    text = text.lstrip("\ufeff")
+    # Parse the whole text with the csv module (no splitlines) so line separators such as
+    # U+2028 inside quoted cells stay inside their cell.
+    rows = iter(csv.reader(io.StringIO(text, newline="")))
+    header = None
+    for row in rows:
+        if _is_header_row(row):
+            header = row
+            break
+    if header is None:
         raise ValueError("No 'First Name,Last Name' header row found in connections CSV")
-    reader = csv.reader(io.StringIO("\n".join(lines[header_idx:])))
-    header = next(reader)
     keys = [HEADER_ALIASES.get(h.strip().lower()) for h in header]
     records = []
-    for row in reader:
+    for row in rows:
         if not any(cell.strip() for cell in row):
             continue
         rec = {k: "" for k in ("first_name", "last_name", "company", "position", "connected_on", "profile_url")}
@@ -99,7 +109,9 @@ def _role_overlap(a, b):
 def match_stakeholders(connections, stakeholders, role_threshold=0.5):
     """Match stakeholders ({full_name, company, title, profile_url}) to connections.
 
-    Match order: exact profile URL, normalized full name, then same company + role overlap.
+    Match order: exact profile URL, normalized full name (only when companies match or either
+    company is unknown), then same company + role overlap ("company_colleague"). Same-name
+    connections at a different company are recorded as "name_only_unverified".
     Returns a list of {stakeholder, connection, match_type}.
     """
     matches = []
@@ -115,14 +127,20 @@ def match_stakeholders(connections, stakeholders, role_threshold=0.5):
             matches.append({"stakeholder": s, "connection": by_url[url], "match_type": "profile_url"})
             continue
         name_hits = by_name.get(name, []) if name else []
-        if name_hits:
-            same_co = [c for c in name_hits if company and normalize_company(c["company"]) == company]
-            matches.append({"stakeholder": s, "connection": (same_co or name_hits)[0], "match_type": "name"})
+        verified = [
+            c for c in name_hits
+            if not company or not normalize_company(c["company"]) or normalize_company(c["company"]) == company
+        ]
+        if verified:
+            same_co = [c for c in verified if company and normalize_company(c["company"]) == company]
+            matches.append({"stakeholder": s, "connection": (same_co or verified)[0], "match_type": "name"})
             continue
+        if name_hits:
+            matches.append({"stakeholder": s, "connection": name_hits[0], "match_type": "name_only_unverified"})
         if company:
             for c in connections:
                 if normalize_company(c["company"]) == company and _role_overlap(c["position"], s.get("title")) >= role_threshold:
-                    matches.append({"stakeholder": s, "connection": c, "match_type": "company_role"})
+                    matches.append({"stakeholder": s, "connection": c, "match_type": "company_colleague"})
                     break
     return matches
 

@@ -6,7 +6,7 @@
     "assertions": [
       "Calls enrich_role_lookup with company_name=\"Helio Grid\", role=\"CFO\", enrich_profile=\"enrich\"",
       "Verifies the current experience matches the company and role",
-      "States the 3-credit cost and stamps an as-of date"
+      "States the 4-credit cost and stamps an as-of date"
     ]
   },
   {
@@ -25,7 +25,7 @@
     "prompt": "Find the VP Marketing at these 12 companies and get their work emails.",
     "expected_tools": ["enrich_credit_balance", "enrich_role_lookup", "enrich_work_email"],
     "assertions": [
-      "Calls enrich_credit_balance and quotes about 36 credits for lookups plus up to 36 for work emails (up to 72 total, emails refunded if not found)",
+      "Calls enrich_credit_balance and quotes about 48 credits for lookups plus up to 36 for work emails (up to 84 total, emails refunded if not found)",
       "Asks for confirmation before running",
       "Reports work emails that are not returned immediately as pending, without inventing addresses"
     ]

@@ -25,12 +25,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Step | Tool | Credits |
 |---|---|---|
 | Balance pre-flight | `enrich_credit_balance` | 0 |
-| Primary | `enrich_role_lookup` (`company_name`, `role`, `enrich_profile="enrich"`) | 3 per company (charged on 200 even with no match) |
+| Primary | `enrich_role_lookup` (`company_name`, `role`, `enrich_profile="enrich"`) | 3 + 1 enrich = 4 per company (charged on 200 even with no match) |
 | Resolve company URL (fallback, name only) | `enrich_company_lookup` (`company_name`) | 2 (charged on null) |
-| Fallback | `enrich_employee_list` (`url`, `boolean_role_search`, `employment_status="current"`, `enrich_profiles="skip"`, `page_size="5"`, `country`) | 3 per employee returned → ≤ 15 |
+| Fallback | `enrich_employee_list` (`url`, `boolean_role_search`, `employment_status="current"`, `enrich_profiles="skip"`, `page_size="5"`, `country`) | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `country` (`+3`/employee) → ≤ `10 + 5×9` = 55 (≤ 40 without `country`) |
 | Opt-in email | `enrich_work_email` (`profile_url`) | 3, refunded if not found |
 
-- **Estimate:** `companies × 3` primary; worst case adds `2 + 15` per miss, plus `3` per email if opted in. 20 companies, primary only = 60 credits.
+- **Estimate:** `companies × 4` primary; worst case adds `2 + 55` per miss, plus `3` per email if opted in. 20 companies, primary only = 80 credits.
 - **Pre-flight:** `enrich_credit_balance` for 2+ companies; confirm with the user above 20 credits, showing best and worst case.
 - **Charge-on-null:** the role lookup charges even with no match — do not retry it with near-identical phrasing; go to the fallback instead.
 - **Single page:** `enrich_employee_list` returns one page per MCP call (no cursor). Keep `page_size` small; with `enrich_profiles="enrich"` the cap is 10.
@@ -39,7 +39,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 ## Workflow
 
 1. **Validate:** 1–20 companies; dedupe; trim role.
-2. **Budget:** `enrich_credit_balance`; show best (`n×3`) and worst case; confirm if > 20.
+2. **Budget:** `enrich_credit_balance`; show best (`n×4`) and worst case; confirm if > 20.
 3. **Primary:** for each company, `enrich_role_lookup(company_name=<name>, role=<role>, enrich_profile="enrich")`. Verify the returned `profile`: the current `experiences` entry (no `ends_at`) must name this company and contain the role or a synonym. If it fails verification, treat it as a miss.
 4. **Fallback (miss and `fallback=true`):**
    - Get the company URL: use the given URL, else `enrich_company_lookup(company_name=<name>)`.
@@ -66,7 +66,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
   "method": "role_lookup",
   "work_email": { "status": "pending", "address": null },
   "as_of": "2026-12-09",
-  "credits_spent": 3
+  "credits_spent": 4
 }
 ```
 

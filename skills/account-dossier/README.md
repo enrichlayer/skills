@@ -10,7 +10,7 @@ A one-page, dated brief on a single account: who they are, funding and M&A, head
 
 ## Credit estimate
 
-About 27 credits (lookup 2, full profile 6, two headcount counts 2, five leaders 15, job search 2). Add 3 for an opt-in work email (refunded if not found). You'll be asked to confirm before it runs.
+About 58 credits on Growth+ plans or 62 on other plans (lookup 2, full profile 6, current headcount 1 + `at_date` snapshot 2 / 6, five leaders via `boolean_role_search` with enriched profiles 45, job search 2). Add 3 for an opt-in work email (refunded if not found). You'll be asked to confirm before it runs.
 
 ## Output preview
 
