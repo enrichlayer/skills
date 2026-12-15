@@ -2,15 +2,16 @@
 // Zero-dependency validator for the Enrich Layer skills repository (Node >= 20).
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, relative, dirname, extname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = "scripts/validate.mjs";
 const MCP_URL = "https://mcp.enrichlayer.com/mcp";
-const EXPECTED_SKILL_COUNT = 48;
+const EXPECTED_SKILL_COUNT = 47;
 
-// Exact MCP parameter schema for the 24 active tools on https://mcp.enrichlayer.com/mcp.
+// Exact MCP parameter schema for the 23 skill-eligible tools on https://mcp.enrichlayer.com/mcp.
+// The job-count tool is intentionally absent: it is excluded from skills (see AGENTS.md).
 const TOOL_PARAMS = {
   enrich_company_profile: ["url", "categories", "funding_data", "exit_data", "acquisitions", "extra", "use_cache"],
   enrich_company_lookup: ["company_name", "company_domain", "company_location", "enrich_profile"],
@@ -33,7 +34,6 @@ const TOOL_PARAMS = {
   enrich_person_search: ["country", "first_name", "last_name", "education_field_of_study", "education_degree_name", "education_school_name", "education_school_profile_url", "current_role_title", "past_role_title", "current_role_before", "current_role_after", "current_company_profile_url", "past_company_profile_url", "current_job_description", "past_job_description", "current_company_name", "past_company_name", "groups", "languages", "region", "city", "headline", "summary", "industries", "interests", "skills", "page_size", "next_token"],
   enrich_job_profile: ["url"],
   enrich_job_search: ["search_id", "job_type", "experience_level", "when", "flexibility", "geo_id", "keyword"],
-  enrich_job_count: ["search_id", "job_type", "experience_level", "when", "flexibility", "geo_id", "keyword"],
   enrich_school_profile: ["url", "use_cache", "live_fetch"],
   enrich_credit_balance: [],
 };
@@ -136,7 +136,7 @@ const scanFiles = [...walk(skillsDir), ...(existsSync(join(ROOT, "rules")) ? wal
 for (const file of scanFiles) {
   const text = readFileSync(file, "utf8");
   for (const m of text.matchAll(/enrich_[a-z0-9_]+/g)) {
-    if (!ALLOWED_TOKENS.has(m[0])) fail(`${rel(file)}: unknown or deprecated tool token "${m[0]}"`);
+    if (!ALLOWED_TOKENS.has(m[0])) fail(`${rel(file)}: unknown, deprecated, or excluded tool token "${m[0]}"`);
   }
   if (!file.endsWith("SKILL.md")) continue;
   // Valid job_type values are hyphenated (`full-time`, `part-time`).
@@ -144,9 +144,33 @@ for (const file of scanFiles) {
   for (const m of text.matchAll(/(enrich_[a-z0-9_]+)\(/g)) {
     const schema = TOOL_PARAMS[m[1]];
     if (!schema) continue;
-    for (const p of callParams(text, m.index + m[0].length)) {
+    const params = callParams(text, m.index + m[0].length);
+    for (const p of params) {
       if (!schema.includes(p)) fail(`${rel(file)}: ${m[1]}() uses unknown parameter "${p}"`);
     }
+    // Without use_cache or estimated_employee_count the endpoint returns HTTP 400 on if-recent accounts.
+    if (m[1] === "enrich_employee_count" && !params.includes("use_cache") && !params.includes("estimated_employee_count")) {
+      fail(`${rel(file)}: enrich_employee_count() must set use_cache or estimated_employee_count to avoid HTTP 400`);
+    }
+  }
+}
+
+// 2b. TypeScript snippets must load under Node's built-in type stripping.
+for (const file of scanFiles.filter((p) => /[/\\]snippets[/\\][^/\\]+\.ts$/.test(p))) {
+  const res = spawnSync(process.execPath, ["--input-type=module", "-e", "await import(process.argv[1])", pathToFileURL(file).href], { cwd: ROOT, encoding: "utf8" });
+  if (res.status !== 0) fail(`${rel(file)}: failed to load with Node type stripping (exit ${res.status}):\n${res.stderr || res.stdout}`);
+}
+
+// 2c. Pi package manifest.
+const pkgPath = join(ROOT, "package.json");
+if (!existsSync(pkgPath)) fail("missing package.json");
+else {
+  const pkg = readJson(pkgPath);
+  if (pkg) {
+    if (pkg.name !== "@enrichlayer/skills") fail('package.json: name must be "@enrichlayer/skills"');
+    if (pkg.version !== "1.0.0") fail('package.json: version must be "1.0.0"');
+    if (!(Array.isArray(pkg.keywords) && pkg.keywords.includes("pi-package"))) fail('package.json: keywords must include "pi-package"');
+    if (!(Array.isArray(pkg.pi?.skills) && pkg.pi.skills.includes("./skills"))) fail('package.json: pi.skills must include "./skills"');
   }
 }
 
@@ -218,4 +242,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log(`OK: ${slugs.length} skills, ${manifestFiles.length} manifests, README links, public-safety scan, and deal-war-room tests passed.`);
+console.log(`OK: ${slugs.length} skills, ${manifestFiles.length} manifests, package.json, snippet strip-types, README links, public-safety scan, and deal-war-room tests passed.`);

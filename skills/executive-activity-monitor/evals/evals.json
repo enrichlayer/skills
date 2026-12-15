@@ -1,0 +1,33 @@
+[
+  {
+    "id": "monitor-mixed-watchlist",
+    "prompt": "Monitor https://www.linkedin.com/in/example-cfo/ and https://www.linkedin.com/company/example-ledger/ for recent posts and give me hooks.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Quotes 2 credits per person and 2 per account before paid calls",
+      "Calls enrich_person_profile and enrich_company_profile with use_cache=\"if-recent\"",
+      "Parses updates[].posted_on as {day, month, year}",
+      "Every hook includes an exact activities[].link or updates[].article_link"
+    ]
+  },
+  {
+    "id": "monitor-prior-snapshot",
+    "prompt": "Here is last week's snapshot JSON with seen_links for 5 executives. What's new since then?",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile"],
+    "assertions": [
+      "Treats only links absent from seen_links as net-new",
+      "Lists targets with no delta under Quiet / Unchanged Watchlist",
+      "Emits an updated snapshot for the next run"
+    ]
+  },
+  {
+    "id": "monitor-quiet-and-summary",
+    "prompt": "Watch these 3 champions; one has no public activity. Write a hook for each.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile"],
+    "assertions": [
+      "Does not write a hook for a target with activities == []",
+      "Never quotes the person summary verbatim",
+      "Notes that person articles[] is commonly empty and does not invent articles"
+    ]
+  }
+]
