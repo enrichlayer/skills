@@ -26,11 +26,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | Tool | Cost | Use |
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight |
-| `enrich_person_search` | 3 per URL returned | Discovery — **URLs only in MCP** |
-| `enrich_person_profile` | 1 base (+1 `extra`, +1 `use_cache="if-recent"`) | Career history |
+| `enrich_person_search` | 3 per URL returned | Discovery — **URLs only in MCP** (`results[].profile` is `null`); every candidate needs a follow-up `enrich_person_profile(..., use_cache="if-present")` (+1 each) |
+| `enrich_person_profile` | 1 with `use_cache="if-present"` (+1 `extra`; +1 more under `if-recent`) | Career history |
 | `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Resolve past employer when no company URL on the experience |
 | `enrich_company_profile` | 1 base, `funding_data="include"` +1 | Funding stage context |
-| `enrich_employee_count` | each `at_date` snapshot costs 2 (Growth+) or 6 (other plans) | Headcount at start vs end (`at_date`) |
+| `enrich_employee_count` | always `use_cache="if-present"` + `coy_name_match="exclude"`; each `at_date` snapshot costs 2 (Growth+) or 6 (other plans) | Headcount at start vs end (`at_date`). Omitting `use_cache` returns HTTP 400 on accounts defaulting to `if-recent`. |
 | `enrich_company_id_lookup` | 0 | Resolve numeric company IDs if present |
 
 Estimate (defaults, 2 roles each): search 45 + enrich 8 + per verified role (profile 2 + 2 `at_date` counts = 4 on Growth+ / 12 on other plans → 6 / 14) × 16 = 96 / 224 → **~149 credits on Growth+, ~277 on other plans** (+2 per lookup when needed). Confirm with the user before running (> 20 credits).
@@ -42,11 +42,11 @@ Guards: prefer `experiences[].company_linkedin_profile_url` over `enrich_company
 1. Parse the brief into `current_role_title` boolean (e.g. `"VP Engineering" OR "Vice President of Engineering" OR "CTO"`), `past_role_title` boolean for prior exec roles, `industries`, location.
 2. `enrich_credit_balance`; quote estimate; confirm.
 3. `enrich_person_search(country, current_role_title, past_role_title, region, city, industries, page_size=search_cap)`.
-4. Take first `profile_cap` URLs; `enrich_person_profile(profile_url=..., extra="include")`.
-5. For each candidate select up to `verify_roles_per_candidate` past leadership experiences (title contains Head/Director/VP/Chief/C?O) with known `starts_at`.
+4. Take first `profile_cap` URLs; `enrich_person_profile(profile_url=..., extra="include", use_cache="if-present")` — required because search results carry no profile data.
+5. For each candidate select up to `verify_roles_per_candidate` past leadership experiences (title contains Head/Director/VP/Chief/C?O) with known `starts_at`. A future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) is a placeholder: clamp it to today, treat the role as current, and label it `"approx (year-only)"`.
 6. Resolve company: use `company_linkedin_profile_url` if present; else `enrich_company_lookup(company_name=..., company_domain=...)` only when a domain is known.
-7. `enrich_company_profile(url=..., funding_data="include")` once per unique company.
-8. Headcount: `enrich_employee_count(url=..., at_date=<starts_at formatted YYYY-MM-01>)` and `at_date=<ends_at or today>`. Growth % = (end − start) / max(start,1) × 100. If counts unavailable, mark `unverified`.
+7. `enrich_company_profile(url=..., funding_data="include", use_cache="if-present")` once per unique company. If you need to confirm who currently holds a role there, use `enrich_employee_list(url=..., coy_name_match="exclude", employment_status="current", boolean_role_search=..., enrich_profiles="enrich", page_size="5")` and keep only people whose `experiences[]` `company_linkedin_profile_url` matches the target URL with `ends_at == null` (budget `10 + 7` per employee).
+8. Headcount: `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", at_date=<starts_at formatted YYYY-MM-01>)` and `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", at_date=<clamped ends_at or today>)` — the same cache policy for both snapshots; never mix policies within one growth calculation. Growth % = (end − start) / max(start,1) × 100. If counts unavailable, mark `unverified`.
 9. **Score (0–100)**: title match 25; verified growth during tenure 35 (≥200% → 35, 100–199% → 25, 25–99% → 15, <25% → 5, unverified → 0); peak team scale (end count ≥500 → 15, 100–499 → 10, else 5); funding stage relevance 15 (stage from `funding_data` matching brief); tenure ≥ 24 months 10.
 10. Rank; flag any title/claim not backed by data as `unverified`.
 

@@ -42,23 +42,34 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 4. **Lookup:**
    - Domain → `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")`.
    - Name → `enrich_company_lookup(company_name=<name>, company_domain=<email_domain if corporate>, company_location=<country>, enrich_profile="enrich")`.
-5. **Logo:** take `profile.profile_pic_url`; if null, call `enrich_company_picture(company_profile_url=<url>)` and flag `logo_is_temporary=true`.
+5. **Logo:** take `profile.profile_pic_url`; if null, call `enrich_company_picture(company_profile_url=<url>)` and flag `logo_is_temporary=true`. `tmp_profile_pic_url` links (on `assets.enrichlayer.com`, 0 credits) are temporary — download and mirror the image to your own storage/CDN before persisting or rendering it long-term; never store the temporary link as the canonical logo.
 6. **Fallback (name only, no match, `allow_search_fallback=true`):** `enrich_company_search(name=<name>, country=<country>, page_size="5")`. Return the URLs as candidates for the user to pick; do not auto-select. Optionally fetch logos with `enrich_company_picture` (0 credits).
-7. **Match score** (0–100, capped): **domain queries** — +80 when the resolved website host exactly equals the queried domain, so an exact domain match alone resolves; **name queries** — +50 website domain equals the corporate email domain, +30 exact case-insensitive name match (a name-only lookup therefore needs domain corroboration to reach 80); both — +10 HQ country matches `country`, +10 profile returned. ≥ 80 → `resolved`; 50–79 → `needs_confirmation`; < 50 → `no_match`.
+7. **Match score** (0–100, capped; identical to `snippets/resolve-company.ts`):
+
+   | Signal | Applies to | Points |
+   |---|---|---|
+   | Enriched `profile` returned | all | +10 |
+   | Resolved website host exactly equals the queried domain | domain queries | +80 |
+   | Resolved website host equals the corporate `email_domain` | name queries | +50 |
+   | Exact case-insensitive name match | name queries | +40 |
+   | HQ country equals `country` | all | +10 |
+
+   ≥ 80 → `resolved`; 50–79 → `needs_confirmation`; < 50 → `no_match`. Examples: exact domain + profile = 90 → `resolved`; name-only exact match + profile = 50 → `needs_confirmation` (e.g. "Linear" with no email domain/country); email domain + exact name + profile = 100 → `resolved`.
+   **Invariant:** `status="no_match"` always returns `match: null`. For name queries scoring < 50, fall through to step 6 (search candidates) instead of returning an empty candidate list.
 8. **Cache and emit.** Never fabricate signals or fields; stamp every claim with its API date (`last_updated`, else call date).
 
 ## Output Format
 
 | Query | Status | Company | Domain | Profile URL | Logo | Score | As of |
 |---|---|---|---|---|---|---|---|
-| acme robotics | resolved | Acme Robotics | acmerobotics.com | https://www.linkedin.com/company/acme-robotics | ✓ | 90 | 2026-12-02 |
+| acme robotics | resolved | Acme Robotics | acmerobotics.com | https://www.linkedin.com/company/acme-robotics | ✓ | 100 | 2026-12-02 |
 | zentrix | candidates | — | — | 5 candidates | — | — | 2026-12-15 |
 
 ```json
 {
   "query": "acme robotics",
   "status": "resolved",
-  "match": { "name": "Acme Robotics", "domain": "acmerobotics.com", "profile_url": "https://www.linkedin.com/company/acme-robotics", "logo": "https://...", "logo_is_temporary": false, "score": 90 },
+  "match": { "name": "Acme Robotics", "domain": "acmerobotics.com", "profile_url": "https://www.linkedin.com/company/acme-robotics", "logo": "https://...", "logo_is_temporary": false, "score": 100 },
   "candidates": [],
   "cached": false,
   "as_of": "2026-12-02",
@@ -79,3 +90,5 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | 503 | Retry once after 5s server-side; otherwise accept free text and re-resolve asynchronously. |
 | Empty/null match | Never invent a domain; return `no_match` or search candidates. |
 | Pending `enrich_work_email` | Not used in this skill. |
+
+`snippets/resolve-company.ts` runs directly on Node 26 with `node --strip-types` (no constructor parameter properties, enums, or namespaces) and has no import-time side effects.

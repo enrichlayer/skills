@@ -2,7 +2,9 @@
   {
     "id": "resolver-domain-input",
     "prompt": "The user typed https://www.halcyonbio.com/about in the company field and submitted. Resolve it.",
-    "expected_tools": ["enrich_company_lookup"],
+    "expected_tools": [
+      "enrich_company_lookup"
+    ],
     "assertions": [
       "Normalizes the input to halcyonbio.com",
       "Calls enrich_company_lookup with company_domain=\"halcyonbio.com\" and enrich_profile=\"enrich\"",
@@ -13,7 +15,10 @@
   {
     "id": "resolver-name-fallback",
     "prompt": "Resolve the company name 'Zentrix' (country FR); the lookup finds nothing.",
-    "expected_tools": ["enrich_company_lookup", "enrich_company_search"],
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_company_search"
+    ],
     "assertions": [
       "Notes the failed lookup still costs 3 credits",
       "Calls enrich_company_search with name=\"Zentrix\", country=\"FR\", page_size=\"5\"",
@@ -29,6 +34,19 @@
       "Explains that per-keystroke calls would burn credits on every character",
       "Recommends on-blur/on-submit triggering with a minimum length and server cache",
       "Does not produce an onChange integration that calls the API per keystroke"
+    ]
+  },
+  {
+    "id": "resolver-name-only-exact-match",
+    "prompt": "Resolve the company name 'Linear' typed on blur, with no email domain or country.",
+    "expected_tools": [
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Scores an exact name match with an enriched profile as 40 + 10 = 50",
+      "Returns status \"needs_confirmation\" (not \"no_match\") with the match populated",
+      "Never returns a non-null match when status is \"no_match\"",
+      "Notes a tmp_profile_pic_url logo from enrich_company_picture is temporary and should be mirrored to your own storage/CDN"
     ]
   }
 ]

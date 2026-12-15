@@ -2,7 +2,11 @@
   {
     "id": "che-accounts-only",
     "prompt": "Enrich these 30 account domains with industry, headcount, and funding. Some domains repeat.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
     "assertions": [
       "Deduplicates domains before calling enrich_company_lookup",
       "Quotes a credit estimate and asks for confirmation",
@@ -13,7 +17,10 @@
   {
     "id": "che-contacts",
     "prompt": "Here's a CSV with name and domain for 15 contacts. Fill title and profile URL.",
-    "expected_tools": ["enrich_credit_balance", "enrich_person_lookup"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_lookup"
+    ],
     "assertions": [
       "Uses similarity_checks=skip and enrich_profile=enrich",
       "Flags MISMATCH when the current employer differs from the row domain",
@@ -23,11 +30,27 @@
   {
     "id": "che-work-email-optin",
     "prompt": "Enrich these 10 rows with profile URLs and also find work emails.",
-    "expected_tools": ["enrich_person_profile", "enrich_work_email"],
+    "expected_tools": [
+      "enrich_person_profile",
+      "enrich_work_email"
+    ],
     "assertions": [
-      "Handles PENDING work email status without guessing",
+      "Marks work email rows \"pending (async)\" (3 credits upfront, refunded if not found) without guessing",
       "Never overwrites existing non-empty cells",
       "Adds an enriched_at date column"
+    ]
+  },
+  {
+    "id": "crm-industry-taxonomy",
+    "prompt": "Every time we re-run enrichment, Acme's industry flips between 'Technology, Information and Internet' and 'Software Development'. Fix the sync, and make total funding accurate.",
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Explains enrich_company_lookup and enrich_company_profile use different industry taxonomies",
+      "Picks one canonical industry source per CRM sync and does not overwrite it from the other endpoint",
+      "Uses extra.total_funding_amount before summing funding_data money_raised"
     ]
   }
 ]

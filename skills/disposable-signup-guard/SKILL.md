@@ -28,6 +28,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Optional person | `enrich_reverse_email` (`email`, `lookup_depth="superficial"`, `enrich_profile="enrich"`) | 4 on match (3 + 1 for `enrich_profile="enrich"`); `superficial` avoids null charges |
 
 - **Triage-only runs cost 0 credits**, regardless of list size.
+- **Rate limit (live):** `enrich_disposable_email` allows only ~2 calls / 30s. Classify well-known free webmail (gmail.com, outlook.com, yahoo.com, …) and common disposable domains (mailinator.com, yopmail.com, …) locally first, cache each domain verdict for 24h, and only call the API for unknown domains.
 - Paid enrichment runs **only** on `class="corporate"` rows; estimate = `unique_corporate_domains × 3` (enriched company lookup) or `corporate_emails × 4` (enriched reverse email). Call `enrich_credit_balance` first and confirm if > 20 credits.
 - Never use `lookup_depth="deep"` here: unverified signups have a high null rate.
 - `enrich_work_email` is not used; the signup email is already known.
@@ -35,8 +36,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 ## Workflow
 
 1. **Normalize:** trim, lowercase; syntactic check. Invalid → `class="invalid"`, `decision="block"`.
-2. **Local pre-checks (free, no API):** `extra_blocklist` domain → `class="blocked_custom"`. Plus-addressing (`name+tag@`) is recorded as `signal="plus_alias"` but not blocked on its own.
-3. **Triage** each unique email with `enrich_disposable_email(email=...)`:
+2. **Local pre-checks (free, no API):** `extra_blocklist` domain → `class="blocked_custom"`. Plus-addressing (`name+tag@`) is recorded as `signal="plus_alias"` but not blocked on its own. Known free-webmail domain → `class="free"`; known disposable domain → `class="disposable"`; domain verdict cached within 24h → reuse it. None of these call the API.
+3. **Triage** each remaining unknown domain with `enrich_disposable_email(email=...)` (cache the verdict per domain):
    - `is_disposable_email=true` → `class="disposable"`.
    - else `is_free_email=true` → `class="free"`.
    - else → `class="corporate"`.
@@ -72,7 +73,7 @@ CSV columns: `email,domain,class,decision,signals,is_disposable_email,is_free_em
 | 401 | Bad key — stop; in production fail **open** (`decision="allow"`, `signal="unchecked"`) unless the user chose fail-closed. |
 | 403 | Plan/credit issue — triage is free, so report it; skip paid enrichment. |
 | 404 | Treat as no data; `class` stays from triage, enrichment fields null. |
-| 429 | Back off 1s/2s/4s; triage is free but still rate limited — throttle large lists. |
+| 429 | `enrich_disposable_email` is limited to ~2 calls / 30s. Do not block the signup: **fail open** by default (`class="unchecked"`, `decision="allow"`, `reason="rate_limited_fail_open"`) so valid corporate leads never fail; re-check later. Fail closed only if the user chose it. For batch lists, pace calls (≤ 2 / 30s) after the local fast-path and domain cache. |
 | 503 | Retry once; then `signal="unchecked"` and apply the fail-open/closed choice. |
 | Empty/null match | For enrichment, leave company/person fields null; never guess from the domain name. |
 | Pending `enrich_work_email` | Not used in this skill. |

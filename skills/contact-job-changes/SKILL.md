@@ -29,7 +29,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (no charge on null with `similarity_checks="skip"`) | Rows without URL; uses `company_domain` on record. |
 | `enrich_person_search` | 3 per URL returned | Mover fallback; **URLs only** — cap `page_size` at 3. |
 | `enrich_company_profile` | 1 base (+1 `funding_data`) | New employer context. |
-| `enrich_work_email` | 3 (refunded if not found) | Opt-in for movers; may be pending/async. |
+| `enrich_work_email` | 3 deducted upfront on HTTP 202 (refunded if not found) | Opt-in for movers; **async-only** — results arrive via `callback_url` or dashboard logs. |
 
 Budget example: 40 contacts with URLs (40–80) + 8 movers' companies (8) = **~48–88**; add 3 per enriched lookup row, up to 9 + 1 per fallback search, 3 per work email.
 
@@ -38,7 +38,8 @@ Guardrails:
 - Person lookup always uses `similarity_checks="skip"` to avoid charge-on-null.
 - `enrich_person_search` returns profile URLs only; each candidate must be confirmed with `enrich_person_profile` before being called a mover.
 - Use `use_cache="if-recent"` when freshness matters (job changes); it adds 1 credit per profile — state this.
-- `enrich_work_email` may not return immediately; report `PENDING` rather than guessing.
+- `enrich_work_email` is async-only: it returns HTTP 202, deducts 3 credits upfront, and delivers later. Report `pending (async)` rather than guessing.
+- `enrich_person_lookup` returns a `last_updated` ISO datetime and similarity scores; surface both so reviewers can judge freshness and match strength.
 
 ## Workflow
 
@@ -46,8 +47,8 @@ Guardrails:
 2. **Fetch current state.**
    - With URL: `enrich_person_profile(profile_url=..., use_cache="if-recent")`.
    - Without URL: `enrich_person_lookup(first_name=..., last_name=..., company_domain=<recorded>, title=..., similarity_checks="skip", enrich_profile="enrich")`.
-3. **Mover fallback.** If lookup is null and `use_mover_fallback`: `enrich_person_search(first_name=..., last_name=..., past_company_name=<recorded company>, page_size="3")`. Enrich at most one candidate whose name matches exactly; else `UNVERIFIED`.
-4. **Classify** using the profile's experiences (entries with no end date are current):
+3. **Mover fallback.** If lookup is null and `use_mover_fallback`: `enrich_person_search(first_name=..., last_name=..., past_company_name=<recorded company>, page_size="3")`. Results are URL-only in MCP (`results[].profile` is `null`): enrich at most one candidate whose name matches exactly via `enrich_person_profile(profile_url=..., use_cache="if-present")` (+1 credit); else `UNVERIFIED`.
+4. **Classify** using the profile's experiences (entries with no end date are current). A future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) is a placeholder, not a confirmed departure: clamp it to today, treat the role as current, and label the date `"approx (year-only)"`:
    - `STILL_THERE`: a current role at the recorded company and title equivalent to the recorded title (or no recorded title).
    - `PROMOTED`: current role at recorded company, title differs and contains a higher seniority token (Intern < Associate < Manager < Senior Manager < Director < VP < C-level/Founder), or a newer role start date at the same company.
    - `MOVED`: recorded company role has an end date and a different current company exists.
@@ -64,7 +65,7 @@ Guardrails:
 Stale: 22.9% (8 of 35 verified) · Unverified: 12.5%
 | Contact | Recorded | Status | Now | Since | New employer size / funding | Work email |
 |---|---|---|---|---|---|---|
-| Jane Doe | Example Co, Sales Manager | MOVED | Sample Ltd, Director of Sales | 2026-09 | 201-500 / Series B | PENDING |
+| Jane Doe | Example Co, Sales Manager | MOVED | Sample Ltd, Director of Sales | 2026-09 | 201-500 / Series B | pending (async) |
 ```
 
 ```json
@@ -73,7 +74,7 @@ Stale: 22.9% (8 of 35 verified) · Unverified: 12.5%
   "summary": {"total": 40, "still_there": 27, "promoted": 2, "moved": 6, "unverified": 5, "stale_pct": 22.9},
   "contacts": [{"input": {"name": "Jane Doe", "company": "Example Co"}, "status": "MOVED", "profile_url": "...",
     "current_company": "Sample Ltd", "current_title": "Director of Sales", "role_start": "2026-09",
-    "new_employer": {"url": "...", "size": "201-500", "last_round": "Series B"}, "work_email_status": "PENDING"}],
+    "new_employer": {"url": "...", "size": "201-500", "last_round": "Series B"}, "work_email_status": "pending (async)"}],
   "credits_used_estimate": 60
 }
 ```
@@ -88,4 +89,4 @@ Stale: 22.9% (8 of 35 verified) · Unverified: 12.5%
 | 429 | Back off and retry up to 3 times. |
 | 503 | Retry once; else `UNVERIFIED (retry_later)`. |
 | Empty/null | `UNVERIFIED`; never assume a move without a dated experience entry. |
-| Pending `enrich_work_email` | Mark `PENDING`; offer `callback_url` or a later re-check. |
+| Pending `enrich_work_email` | Mark `pending (async)` (3 credits already deducted, refunded if not found); offer `callback_url` or a later dashboard re-check. |

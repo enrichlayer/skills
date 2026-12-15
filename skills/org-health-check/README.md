@@ -8,7 +8,7 @@ A dated health scorecard for any company: 18-month headcount curve, joiners vs l
 - "Give me an 18-month headcount curve and verdict for example.ai."
 
 ## Credit estimate
-~393 credits on Growth+ or ~405 on other plans (~623 / ~635 with the leadership slice). The `sort_by` joiner/leaver lists cost `50 + 14` per employee; each `at_date` snapshot costs 2 (Growth+) or 6 (other plans). Confirmed before running.
+~393 credits on Growth+ or ~405 on other plans (~623 / ~635 with the leadership slice). The `sort_by` joiner/leaver lists cost `50 + 14` per employee; each `at_date` snapshot costs 2 (Growth+) or 6 (other plans). Every headcount call passes `use_cache="if-present"` + `coy_name_match="exclude"`; hiring activity comes from one `enrich_job_search` page (`10+` when more pages exist). Confirmed before running.
 
 ## Output preview
 

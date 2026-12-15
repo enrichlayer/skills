@@ -20,4 +20,10 @@ Shrink your signup form: collect only an email, then pre-fill name, title, compa
 |---|---|---|---|---|---|---|---|
 | ana@northwind.io | enriched | Ana Ruiz | VP Operations | Northwind Labs | 51-200 | Software Development | high |
 
-See `snippets/autofill.ts` for a standalone server-side implementation.
+Notes:
+
+- The disposable check allows ~2 calls / 30s live; common free/disposable domains are classified locally, verdicts are cached per domain, and HTTP 429 fails open so corporate signups still autofill.
+- Fallback logos (`tmp_profile_pic_url` on `assets.enrichlayer.com`) are temporary — mirror them to your own storage/CDN.
+- Industry is taken from one endpoint (the enriched company lookup) so labels stay consistent across runs.
+
+See `snippets/autofill.ts` for a standalone server-side implementation (runs directly on Node 26 `node --strip-types`).

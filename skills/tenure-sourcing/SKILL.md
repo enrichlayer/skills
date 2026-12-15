@@ -24,7 +24,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight |
 | `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Only if no URL given |
-| `enrich_employee_count` | 1 today + `at_date` snapshot 2 (Growth+) or 6 (other plans) | Growth/slowdown check |
+| `enrich_employee_count` | Always `use_cache="if-present"` + `coy_name_match="exclude"` (omitting `use_cache` returns HTTP 400 on `if-recent` accounts): 1 today + `at_date` snapshot 2 (Growth+) or 6 (other plans) | Growth/slowdown check |
 | `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee); `country` `+3`/employee | Function team; **one page per MCP call**, `page_size` ≤ 10 with `enrich_profiles="enrich"` |
 
 Estimate: counts 3 (today 1 + `at_date` snapshot 2 on Growth+; 7 on other plans) + 80 (10 enriched via `boolean_role_search`: `10 + 10×7`; +30 with `country`) [+2 lookup] → **~83–85 credits on Growth+, ~87–89 on other plans**. Confirm (> 20).
@@ -33,9 +33,10 @@ Estimate: counts 3 (today 1 + `at_date` snapshot 2 on Growth+; 7 on other plans)
 
 1. `enrich_credit_balance`; quote estimate; confirm.
 2. Resolve company URL (given, or `enrich_company_lookup(company_domain=...)`).
-3. Trend: `enrich_employee_count(url=..., at_date=<today − lookback_months, YYYY-MM-DD>)` and `enrich_employee_count(url=...)` (today). Change % = (now − then)/then × 100. Label: growing (> +5%), flat (−5..+5), slowing (< −5%).
-4. Team: `enrich_employee_list(url=..., boolean_role_search=<function boolean, e.g. "engineer" OR "developer" OR "SRE">, employment_status="current", enrich_profiles="enrich", page_size="10", country=?)`.
-5. For each person compute:
+3. Trend: `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", at_date=<today − lookback_months, YYYY-MM-DD>)` and `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present")` (today) — same cache policy for both points. Change % = (now − then)/then × 100. Label: growing (> +5%), flat (−5..+5), slowing (< −5%).
+4. Team: `enrich_employee_list(url=..., coy_name_match="exclude", boolean_role_search=<function boolean, e.g. "engineer" OR "developer" OR "SRE">, employment_status="current", enrich_profiles="enrich", page_size="10", country=?)`.
+   **Strict post-filter:** keep only people whose `experiences[]` include an entry with the target's normalized `company_linkedin_profile_url` and `ends_at == null`. A future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) counts as current: clamp it to today and label it `"approx (year-only)"`.
+5. For each person compute (using clamped dates for any future year-only `ends_at`):
    - `company_tenure_months` = today − earliest `starts_at` at the company.
    - `role_tenure_months` = today − current title `starts_at`.
    - `avg_prior_tenure_months` = mean duration of previous completed experiences.

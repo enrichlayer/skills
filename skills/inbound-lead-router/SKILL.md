@@ -37,11 +37,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 1. **Load rules.** Validate the rules file: ordered `segments[]` with `when` conditions over `employees_min`, `employees_max`, `industries_any`, `countries_any`, `total_funding_min_usd`, `last_round_within_days`; plus `owners` keyed by segment with `round_robin` or `by_country` assignment. First matching segment wins; `default_segment` applies otherwise.
 2. **Normalize** emails (trim, lowercase, extract domain). Group by domain.
-3. **Triage** each unique email with `enrich_disposable_email(email=...)`. Disposable → `segment="Rejected"`. Free → `segment=default_segment`, `reason="free_email"`. Both 0 credits.
+3. **Triage** each unique email: first a local fast-path (well-known free webmail such as gmail.com/outlook.com → free; common disposable providers such as mailinator.com/yopmail.com → disposable) and a per-domain verdict cache, then `enrich_disposable_email(email=...)` only for unknown domains — the live endpoint allows only ~2 calls / 30s. Disposable → `segment="Rejected"`. Free → `segment=default_segment`, `reason="free_email"`. Both 0 credits. If the disposable check still returns HTTP 429 after one short retry (or immediately in batch mode), **fail open**: treat the email as corporate with `check_skipped=true` and continue to company enrichment — never turn a valid corporate signup into `enrichment_error` because of the triage rate limit.
 4. **Budget:** `enrich_credit_balance`, compute estimate, confirm if > 20 credits.
 5. **Firmographics:** `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")` once per corporate domain. Read `profile.name`, `profile.company_size` (`[min, max]`), `profile.company_size_on_linkedin`, `profile.industry`, `profile.hq.country`, and `url`.
    - Headcount used for rules = `company_size_on_linkedin` if present, else `company_size[0]`.
-6. **Funding (conditional):** if a rule references funding and `fetch_funding` allows it, call `enrich_company_profile(url=<url>, funding_data="include")`. Compute `total_funding_usd` = sum of `funding_data[].money_raised`; `last_round_date` = latest `announced_date` (`YYYY-MM-DD`); `days_since_last_round` = today − `last_round_date`.
+6. **Funding (conditional):** if a rule references funding and `fetch_funding` allows it, call `enrich_company_profile(url=<url>, funding_data="include", use_cache="if-present")`. Compute `total_funding_usd` = `extra.total_funding_amount` when present (preferred — individual `funding_data[].money_raised` values are frequently `null`), falling back to the sum of non-null `funding_data[].money_raised` only when the aggregate is absent; `last_round_date` = latest `announced_date` (`YYYY-MM-DD`); `days_since_last_round` = today − `last_round_date`.
 7. **Evaluate rules** top-down. A condition whose input is null evaluates to *unknown*; a segment matches only when all its conditions are true (unknown ≠ true). Record which rule matched.
 8. **Assign owner:** `round_robin` cycles through the segment's owner list in input order; `by_country` maps `hq.country` to an owner with `*` as fallback.
 9. **Emit** results. Never fabricate signals or fields; stamp every claim with its API date (`last_updated`, else call date).
@@ -85,7 +85,9 @@ JSON per lead:
 | 401 | Invalid key — stop, ask the user to verify the Enrich Layer API key. |
 | 403 | Insufficient credits — stop, report balance, route remaining leads to `default_segment` with `reason="not_enriched"`. |
 | 404 | No company found — `segment=default_segment`, `reason="no_match"`. |
-| 429 | Exponential back-off (1s/2s/4s), max 3 retries per call; if still failing, mark the lead `status="enrichment_error"` (default segment) — never report it as `no_match`. |
+| 429 | `enrich_disposable_email`: one short retry, then fail open (`check_skipped=true`) and keep enriching. Other endpoints: exponential back-off (1s/2s/4s), max 3 retries per call; if still failing, mark the lead `status="enrichment_error"` (default segment) — never report it as `no_match`. |
 | 503 | Retry once after 5s; else `reason="upstream_unavailable"`, default segment. |
 | Empty/null match | Never guess size or industry; the lead goes to `default_segment` and is flagged for manual review. |
-| Pending `enrich_work_email` | Only if the user opted in: report `work_email_status="pending"` and keep routing on firmographics. |
+| Pending `enrich_work_email` | Only if the user opted in: report `work_email_status="pending (async)"` (3 credits deducted upfront on HTTP 202, refunded if not found) and keep routing on firmographics. |
+
+`snippets/router.ts` runs directly on Node 26 `node --strip-types` (explicit class fields, no constructor parameter properties) and only executes its CLI block when run as the entry script.

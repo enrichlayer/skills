@@ -2,17 +2,26 @@
   {
     "id": "tenure-sourcing-eng",
     "prompt": "Who on example.com's engineering team is near their 4-year vesting cliff?",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_count", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
     "assertions": [
-      "Calls enrich_employee_count twice, one with at_date in the past",
-      "enrich_employee_list uses employment_status=current, enrich_profiles=enrich, page_size=10, boolean_role_search",
+      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\", one with at_date in the past",
+      "enrich_employee_list uses coy_name_match=exclude, employment_status=current, enrich_profiles=enrich, page_size=10, boolean_role_search, then post-filters by company_linkedin_profile_url and ends_at == null",
       "Scores 42-54 month tenure as the vesting cliff window"
     ]
   },
   {
     "id": "tenure-sourcing-url",
     "prompt": "Sales team at https://www.linkedin.com/company/example-co — who might move?",
-    "expected_tools": ["enrich_credit_balance", "enrich_employee_count", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
     "assertions": [
       "Skips enrich_company_lookup when a URL is provided",
       "Labels signals as timing heuristics, not intent"
@@ -21,10 +30,29 @@
   {
     "id": "tenure-sourcing-missing-dates",
     "prompt": "Find move-ready designers at examplestudio.com.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_count", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
     "assertions": [
       "Marks sub-scores null when starts_at is missing",
       "Does not fabricate tenure"
+    ]
+  },
+  {
+    "id": "tenure-year-only-dates",
+    "prompt": "Compute tenure for engineers at https://www.linkedin.com/company/example; some profiles show ends_at 31-12 of next year.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Clamps future year-only ends_at dates to today and labels them \"approx (year-only)\" when computing tenure",
+      "Treats those people as current employees",
+      "Keeps only people whose experiences[] match the company URL"
     ]
   }
 ]

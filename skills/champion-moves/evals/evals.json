@@ -2,9 +2,13 @@
   {
     "id": "cm-alumni",
     "prompt": "Who recently left https://www.linkedin.com/company/example in sales leadership, and are their new companies a fit?",
-    "expected_tools": ["enrich_credit_balance", "enrich_employee_list", "enrich_company_profile"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_list",
+      "enrich_company_profile"
+    ],
     "assertions": [
-      "Uses employment_status=past, sort_by=recently-left, enrich_profiles=enrich, page_size=10",
+      "Uses coy_name_match=exclude, employment_status=past, enrich_profiles=enrich, page_size=10 without sort_by by default, filtering ends_at locally",
       "Notes the single-page limit",
       "Uses funding_data=include for destination companies",
       "Does not call enrich_company_lookup when a URL is given"
@@ -13,7 +17,10 @@
   {
     "id": "cm-champions",
     "prompt": "Check these 5 champion profile URLs and tell me who moved and whether it's worth reaching out.",
-    "expected_tools": ["enrich_person_profile", "enrich_company_profile"],
+    "expected_tools": [
+      "enrich_person_profile",
+      "enrich_company_profile"
+    ],
     "assertions": [
       "Flags NO_MOVE for champions still at the original company",
       "Scores destinations with the documented rubric and tiers A/B/C",
@@ -23,11 +30,28 @@
   {
     "id": "cm-domain-resolve",
     "prompt": "Alumni of example.com now at Series A or later startups.",
-    "expected_tools": ["enrich_company_lookup", "enrich_employee_list", "enrich_company_profile"],
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_employee_list",
+      "enrich_company_profile"
+    ],
     "assertions": [
       "Warns that enrich_company_lookup charges even on a null match",
       "Deduplicates destination companies before profiling",
       "Stamps results with the retrieval date"
+    ]
+  },
+  {
+    "id": "cm-sort-by-opt-in",
+    "prompt": "Sort Example Co's alumni by most recently left using the API's sort option.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Quotes the sort_by surcharge of +50 per call and +10 per employee (64 credits for a single enriched leaver)",
+      "Offers the default local ends_at filtering as the cheaper alternative and only uses sort_by=\"recently-left\" after explicit opt-in",
+      "Clamps future year-only ends_at dates to today and labels them \"approx (year-only)\""
     ]
   }
 ]

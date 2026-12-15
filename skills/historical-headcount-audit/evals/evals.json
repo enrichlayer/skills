@@ -2,10 +2,14 @@
   {
     "id": "hha-funding-window",
     "prompt": "Compare headcount at https://www.linkedin.com/company/example before and after its last funding round.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_count"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count"
+    ],
     "assertions": [
       "Requests funding_data=include to find the round date",
-      "Calls enrich_employee_count with at_date in YYYY-MM-DD for pre and post checkpoints",
+      "Calls enrich_employee_count with use_cache=\"if-present\", coy_name_match=\"exclude\", and at_date in YYYY-MM-DD for pre and post checkpoints",
       "Computes event_impact_pct from E-30d and E+90d counts",
       "Does not call enrich_company_lookup when a URL is given"
     ]
@@ -13,7 +17,12 @@
   {
     "id": "hha-quarterly",
     "prompt": "Give me a quarterly headcount trend for the past two years for example.com.",
-    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count"],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count"
+    ],
     "assertions": [
       "Warns that enrich_company_lookup charges even on a null match",
       "Uses 8 quarter-end dates plus today",
@@ -23,12 +32,29 @@
   {
     "id": "hha-layoff-departures",
     "prompt": "We think this company had layoffs in May 2026. Verify and show who left recently.",
-    "expected_tools": ["enrich_employee_count", "enrich_employee_list"],
+    "expected_tools": [
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
     "assertions": [
       "Uses employment_status=past and sort_by=recently-left",
       "States that only one page of departures is returned",
       "Caps page_size at 10 if enrich_profiles=enrich",
       "Labels counts as directional and dated"
+    ]
+  },
+  {
+    "id": "hha-cache-policy-and-collisions",
+    "prompt": "Audit headcount for https://www.linkedin.com/company/example at 4 quarterly dates and list recent leavers.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Passes use_cache=\"if-present\" and coy_name_match=\"exclude\" on every enrich_employee_count call, including the baseline",
+      "Passes coy_name_match=\"exclude\" to enrich_employee_list and keeps only leavers whose experiences[] match the company URL",
+      "Clamps future year-only ends_at dates to today with \"approx (year-only)\" and states the sort_by surcharge"
     ]
   }
 ]
