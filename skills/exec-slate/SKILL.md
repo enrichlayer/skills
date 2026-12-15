@@ -46,7 +46,7 @@ Guards: prefer `experiences[].company_linkedin_profile_url` over `enrich_company
 5. For each candidate select up to `verify_roles_per_candidate` past leadership experiences (title contains Head/Director/VP/Chief/C?O) with known `starts_at`.
 6. Resolve company: use `company_linkedin_profile_url` if present; else `enrich_company_lookup(company_name=..., company_domain=...)` only when a domain is known.
 7. `enrich_company_profile(url=..., funding_data="include")` once per unique company.
-8. Headcount: `enrich_employee_count(url=..., at_date=<starts_at as YYYY-MM-DD, day=01>)` and `at_date=<ends_at or today>`. Growth % = (end − start) / max(start,1) × 100. If counts unavailable, mark `unverified`.
+8. Headcount: `enrich_employee_count(url=..., at_date=<starts_at formatted YYYY-MM-01>)` and `at_date=<ends_at or today>`. Growth % = (end − start) / max(start,1) × 100. If counts unavailable, mark `unverified`.
 9. **Score (0–100)**: title match 25; verified growth during tenure 35 (≥200% → 35, 100–199% → 25, 25–99% → 15, <25% → 5, unverified → 0); peak team scale (end count ≥500 → 15, 100–499 → 10, else 5); funding stage relevance 15 (stage from `funding_data` matching brief); tenure ≥ 24 months 10.
 10. Rank; flag any title/claim not backed by data as `unverified`.
 

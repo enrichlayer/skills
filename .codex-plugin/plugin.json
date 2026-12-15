@@ -1,0 +1,44 @@
+{
+  "name": "enrichlayer",
+  "version": "1.0.0",
+  "description": "48 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "author": {
+    "name": "Enrich Layer",
+    "email": "support@enrichlayer.com",
+    "url": "https://enrichlayer.com"
+  },
+  "homepage": "https://enrichlayer.com/docs",
+  "repository": "https://github.com/enrichlayer/skills",
+  "license": "MIT",
+  "keywords": [
+    "enrichlayer",
+    "b2b-data",
+    "enrichment",
+    "prospecting",
+    "recruiting",
+    "revops",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Enrich Layer",
+    "shortDescription": "People, company, job, and contact data via Enrich Layer MCP",
+    "longDescription": "Enrich Layer gives Codex 48 ready-to-use skills for account research, prospecting, org mapping, recruiting, venture and M&A diligence, RevOps hygiene, and inbound routing. Every skill runs on the hosted Enrich Layer MCP server, quotes credit cost before paid batches, and uses zero-credit tools first.",
+    "developerName": "Enrich Layer",
+    "capabilities": [
+      "Read"
+    ],
+    "websiteURL": "https://enrichlayer.com",
+    "privacyPolicyURL": "https://enrichlayer.com/privacy-policy",
+    "termsOfServiceURL": "https://enrichlayer.com/terms-of-use",
+    "brandColor": "#19F9D8",
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/logo.png",
+    "defaultPrompt": [
+      "Build an account dossier and buying org chart for stripe.com",
+      "Find engineering VPs who joined Series B fintechs in the last 90 days",
+      "Enrich and qualify these inbound signups, skipping free and disposable emails first"
+    ]
+  }
+}

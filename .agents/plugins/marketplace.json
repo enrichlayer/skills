@@ -1,0 +1,20 @@
+{
+  "name": "enrichlayer-skills",
+  "interface": {
+    "displayName": "Enrich Layer"
+  },
+  "plugins": [
+    {
+      "name": "enrichlayer",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Data & Analytics"
+    }
+  ]
+}

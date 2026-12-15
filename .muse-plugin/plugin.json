@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "name": "enrichlayer",
+  "displayName": "Enrich Layer",
+  "version": "1.0.0",
+  "description": "48 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "compat": {
+    "source": "native",
+    "manifestDir": ".muse-plugin"
+  },
+  "capabilities": {
+    "skills": [
+      {
+        "id": "account-dossier",
+        "path": "skills/account-dossier/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "account-power-map",
+        "path": "skills/account-power-map/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "account-prioritizer",
+        "path": "skills/account-prioritizer/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "account-pulse",
+        "path": "skills/account-pulse/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "backchannel-references",
+        "path": "skills/backchannel-references/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "breakout-startups",
+        "path": "skills/breakout-startups/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "buying-org-chart",
+        "path": "skills/buying-org-chart/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "call-prep-brief",
+        "path": "skills/call-prep-brief/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "champion-moves",
+        "path": "skills/champion-moves/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "company-domain-resolver",
+        "path": "skills/company-domain-resolver/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "competitive-displacement-targets",
+        "path": "skills/competitive-displacement-targets/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "competitor-benchmark",
+        "path": "skills/competitor-benchmark/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "contact-job-changes",
+        "path": "skills/contact-job-changes/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "contact-resolver",
+        "path": "skills/contact-resolver/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "credit-budget-planner",
+        "path": "skills/credit-budget-planner/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "crm-hygiene-enrichment",
+        "path": "skills/crm-hygiene-enrichment/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "deal-war-room",
+        "path": "skills/deal-war-room/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "disposable-signup-guard",
+        "path": "skills/disposable-signup-guard/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "exec-slate",
+        "path": "skills/exec-slate/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "founder-diligence",
+        "path": "skills/founder-diligence/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "funding-radar",
+        "path": "skills/funding-radar/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "gtm-context-setup",
+        "path": "skills/gtm-context-setup/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "hiring-demand-map",
+        "path": "skills/hiring-demand-map/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "hiring-intent",
+        "path": "skills/hiring-intent/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "historical-headcount-audit",
+        "path": "skills/historical-headcount-audit/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "icp-account-list",
+        "path": "skills/icp-account-list/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "icp-to-outreach",
+        "path": "skills/icp-to-outreach/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "inbound-lead-router",
+        "path": "skills/inbound-lead-router/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "investor-portfolio-mapper",
+        "path": "skills/investor-portfolio-mapper/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "lookalike-accounts",
+        "path": "skills/lookalike-accounts/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "ma-signal-radar",
+        "path": "skills/ma-signal-radar/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "onboarding-autofill",
+        "path": "skills/onboarding-autofill/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "org-health-check",
+        "path": "skills/org-health-check/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "phone-caller-lookup",
+        "path": "skills/phone-caller-lookup/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "portfolio-pulse",
+        "path": "skills/portfolio-pulse/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "profile-asset-kit",
+        "path": "skills/profile-asset-kit/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "role-holder-finder",
+        "path": "skills/role-holder-finder/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "sector-landscape",
+        "path": "skills/sector-landscape/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "signal-led-outreach",
+        "path": "skills/signal-led-outreach/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "signup-qualification",
+        "path": "skills/signup-qualification/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "stealth-founder-radar",
+        "path": "skills/stealth-founder-radar/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "talent-flow-report",
+        "path": "skills/talent-flow-report/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "talent-pool-map",
+        "path": "skills/talent-pool-map/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "talent-shortlist",
+        "path": "skills/talent-shortlist/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "tech-adoption-signals",
+        "path": "skills/tech-adoption-signals/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "tenure-sourcing",
+        "path": "skills/tenure-sourcing/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "university-alumni-network",
+        "path": "skills/university-alumni-network/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "warm-intro-paths",
+        "path": "skills/warm-intro-paths/SKILL.md",
+        "enabledDefault": true
+      }
+    ],
+    "mcp": [
+      "enrichlayer"
+    ]
+  },
+  "mcpServers": {
+    "enrichlayer": {
+      "type": "http",
+      "url": "https://mcp.enrichlayer.com/mcp"
+    }
+  }
+}

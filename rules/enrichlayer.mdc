@@ -1,0 +1,15 @@
+---
+description: Use Enrich Layer MCP tools safely for people, company, job, and contact enrichment
+alwaysApply: false
+---
+
+# Enrich Layer
+
+- Use only the hosted MCP server `https://mcp.enrichlayer.com/mcp` and its documented `enrich_*` tools. Never invent tools, parameters, or credit costs, and never use deprecated endpoints such as the student list.
+- Call `enrich_credit_balance` before any paid batch and quote the estimated credit cost first.
+- Prefer the zero-credit tools first: `enrich_disposable_email`, `enrich_company_picture`, `enrich_person_picture`, `enrich_company_id_lookup`, `enrich_credit_balance`. Filter disposable/free emails before paid lookups.
+- `enrich_person_search` returns profile URLs only in MCP; cap results and enrich selectively with `enrich_person_profile`.
+- `enrich_employee_list` and `enrich_job_search` return a single page per call in MCP; `enrich_employee_list` caps `page_size` at 10 when `enrich_profiles="enrich"`.
+- Charge-on-null: `enrich_company_lookup`, `enrich_role_lookup`, `enrich_person_lookup` (unless `similarity_checks="skip"`), and `enrich_reverse_email` (unless `lookup_depth="superficial"`) bill even when no match is found.
+- `enrich_work_email` may be pending when uncached; report it as pending rather than guessing.
+- Use `enrich_company_lookup` to resolve a known domain; `enrich_company_search` has no domain filter in MCP.

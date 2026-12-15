@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "enrichlayer",
+  "displayName": "Enrich Layer",
+  "version": "1.0.0",
+  "description": "48 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "author": {
+    "name": "Enrich Layer",
+    "email": "support@enrichlayer.com",
+    "url": "https://enrichlayer.com"
+  },
+  "homepage": "https://enrichlayer.com/docs"
+}
