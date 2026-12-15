@@ -1,0 +1,34 @@
+[
+  {
+    "id": "phone-us-caller-id",
+    "prompt": "Who is calling from (628) 555-0199? Give me their name, title, and company.",
+    "expected_tools": ["enrich_reverse_phone", "enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Normalizes the number to +16285550199 before calling enrich_reverse_phone",
+      "Calls enrich_person_profile with the returned linkedin_profile_url",
+      "Takes title and company from the current experience entry",
+      "Stamps the caller card with last_updated or call date"
+    ]
+  },
+  {
+    "id": "phone-uk-national-format",
+    "prompt": "Look up 07700 900123 — it's a UK mobile.",
+    "expected_tools": ["enrich_reverse_phone"],
+    "assertions": [
+      "Drops the trunk 0 and produces +447700900123",
+      "Passes phone_number in E.164 format",
+      "If no profile is found, reports no_match and 0 credits spent"
+    ]
+  },
+  {
+    "id": "phone-batch-budget",
+    "prompt": "Enrich these 30 phone numbers from our dialer with person and company details.",
+    "expected_tools": ["enrich_credit_balance", "enrich_reverse_phone", "enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Calls enrich_credit_balance first",
+      "Quotes an upper-bound estimate of 150 credits and notes unmatched numbers are free",
+      "Asks for confirmation before running because estimate exceeds 20 credits",
+      "Rejects invalid numbers without spending credits"
+    ]
+  }
+]
