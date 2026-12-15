@@ -1,0 +1,95 @@
+# AGENTS.md
+
+Guidance for AI agents and contributors authoring skills in this repository.
+
+## Identity & Scope
+
+- Skills in this repository are built exclusively for **Enrich Layer** (https://enrichlayer.com).
+- Never invent endpoints, tools, parameters, response fields, or credit costs. If something is not documented in the canonical references below, do not use it.
+
+## Sole Default MCP Server
+
+- **`https://mcp.enrichlayer.com/mcp`** — hosted streamable HTTP server, backed by `@enrichlayer/mcp-server` (`enrichlayer/mcp-server`), exposing **25 tools** over the `/api/v2/*` API.
+- Every skill in this repository must be designed, documented, and verified strictly against these 25 tools and their actual MCP parameters unless explicitly instructed otherwise.
+
+## Canonical Documentation & References
+
+- Docs portal: https://enrichlayer.com/docs
+- Agent quickstart: https://enrichlayer.com/agents.md
+- LLM indexes: https://enrichlayer.com/llms.txt and https://enrichlayer.com/llms-full.txt
+- OpenAPI v2 spec (canonical): https://enrichlayer.com/docs/api/v2/openapi.json (and `.yaml`)
+- MCP setup guide: https://enrichlayer.com/mcp
+- CLI docs: https://enrichlayer.com/docs/cli (`enrichlayer-cli` / `el`)
+
+## Complete 25-Tool Inventory (`https://mcp.enrichlayer.com/mcp`)
+
+### Company (7)
+
+| Tool | Endpoint | Credits | MCP params |
+|---|---|---|---|
+| `enrich_company_profile` | `GET /api/v2/company` | 1 base (`+1` each for `categories`/`funding_data`/`exit_data`/`acquisitions`/`extra`; `use_cache=if-recent` adds 1) | `url`, `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra`, `use_cache` |
+| `enrich_company_lookup` | `GET /api/v2/company/resolve` | 2 (charges on 200 even on null match) | `company_name`, `company_domain`, `company_location`, `enrich_profile` |
+| `enrich_company_id_lookup` | `GET /api/v2/company/resolve-id` | 0 | `id` |
+| `enrich_company_picture` | `GET /api/v2/company/profile-picture` | 0 | `company_profile_url` |
+| `enrich_employee_list` | `GET /api/v2/company/employees/` | 3 per employee returned | `url`, `boolean_role_search`, `coy_name_match`, `country`, `employment_status` (`current`/`past`/`all`), `enrich_profiles` (`skip`/`enrich`), `page_size` (1–9999, or 1–10 if `enrich_profiles="enrich"`), `resolve_numeric_id`, `sort_by` (`recently-joined`/`recently-left`/`oldest`/`none`), `use_cache` |
+| `enrich_employee_count` | `GET /api/v2/company/employees/count` | 1 | `url`, `at_date` (`YYYY-MM-DD`), `coy_name_match`, `employment_status`, `estimated_employee_count`, `use_cache` |
+| `enrich_employee_search` | `GET /api/v2/company/employee/search/` | 10 per request | `company_profile_url`, `keyword_boolean`, `country`, `enrich_profiles`, `page_size`, `resolve_numeric_id` |
+
+### Person (4)
+
+| Tool | Endpoint | Credits | MCP params |
+|---|---|---|---|
+| `enrich_person_profile` | `GET /api/v2/profile` | 1 base (`use_cache=if-recent` adds 1; new accounts default to `if-recent`; `extra` `+1`; `personal_contact_number` `+1`/number; `personal_email` `+1`/email; `skills` 0 extra) | `profile_url`, `twitter_profile_url`, `facebook_profile_url`, `extra`, `personal_contact_number`, `personal_email`, `skills`, `use_cache` |
+| `enrich_person_lookup` | `GET /api/v2/profile/resolve` | 2 (charges on null match unless `similarity_checks="skip"`) | `first_name`, `company_domain`, `last_name`, `title`, `location`, `similarity_checks`, `enrich_profile` |
+| `enrich_person_picture` | `GET /api/v2/person/profile-picture` | 0 | `person_profile_url` |
+| `enrich_role_lookup` | `GET /api/v2/find/company/role/` | 3 (charges on 200 even on null match) | `company_name`, `role`, `enrich_profile` |
+
+### Contact (6)
+
+| Tool | Endpoint | Credits | MCP params |
+|---|---|---|---|
+| `enrich_reverse_email` | `GET /api/v2/profile/resolve/email` | 3 (charges on null when `lookup_depth="deep"`; use `lookup_depth="superficial"` to avoid null charges) | `email`, `lookup_depth`, `enrich_profile` |
+| `enrich_reverse_phone` | `GET /api/v2/resolve/phone` | 3 (0 when no profiles found) | `phone_number` (E.164) |
+| `enrich_work_email` | `GET /api/v2/profile/email` | 3 (refunded if not found; may run asynchronously via `callback_url` when uncached) | `profile_url`, `callback_url` |
+| `enrich_personal_contact` | `GET /api/v2/contact-api/personal-contact` | 1 per number returned | `profile_url`, `twitter_profile_url`, `facebook_profile_url`, `page_size` |
+| `enrich_personal_email` | `GET /api/v2/contact-api/personal-email` | 1 per email returned | `profile_url`, `twitter_profile_url`, `facebook_profile_url`, `email_validation`, `page_size` |
+| `enrich_disposable_email` | `GET /api/v2/disposable-email` | 0 (returns `is_disposable_email`, `is_free_email`) | `email` |
+
+### Search (2)
+
+| Tool | Endpoint | Credits | MCP params |
+|---|---|---|---|
+| `enrich_company_search` | `GET /api/v2/search/company` | 3 per URL returned (`+1`/result if `enrich_profiles="enrich"`; `+1` or `+2` if `use_cache="if-recent"`) | `country`, `region`, `city`, `type`, `follower_count_min`, `follower_count_max`, `name`, `industry`, `primary_industry`, `specialities`, `employee_count_category`, `employee_count_min`, `employee_count_max`, `description`, `founded_after_year`, `founded_before_year`, `funding_amount_min`, `funding_amount_max`, `funding_raised_after`, `funding_raised_before`, `page_size` (1–100, default 10), `next_token`, `enrich_profiles`, `use_cache` |
+| `enrich_person_search` | `GET /api/v2/search/person` | 3 per URL returned (default `page_size="10"`) | `country`, `first_name`, `last_name`, `education_field_of_study`, `education_degree_name`, `education_school_name`, `education_school_profile_url`, `current_role_title`, `past_role_title`, `current_role_before`, `current_role_after`, `current_company_profile_url`, `past_company_profile_url`, `current_job_description`, `past_job_description`, `current_company_name`, `past_company_name`, `groups`, `languages`, `region`, `city`, `headline`, `summary`, `industries`, `interests`, `skills`, `page_size` (1–100, default 10), `next_token` |
+
+### Jobs (3)
+
+| Tool | Endpoint | Credits | MCP params |
+|---|---|---|---|
+| `enrich_job_profile` | `GET /api/v2/job` | 2 | `url` |
+| `enrich_job_search` | `GET /api/v2/company/job` | 2 per request | `search_id`, `job_type`, `experience_level`, `when`, `flexibility`, `geo_id`, `keyword` |
+| `enrich_job_count` | `GET /api/v2/company/job/count` | 2 per request | `search_id`, `job_type`, `experience_level`, `when`, `flexibility`, `geo_id`, `keyword` |
+
+### School (2)
+
+| Tool | Endpoint | Credits | MCP params |
+|---|---|---|---|
+| `enrich_school_profile` | `GET /api/v2/school` | 1 | `url`, `use_cache`, `live_fetch` |
+| `enrich_student_list` | `GET /api/v2/school/students/` | 3 per student | **DEPRECATED — do not build new skills on this tool** |
+
+### Meta (1)
+
+| Tool | Endpoint | Credits | MCP params |
+|---|---|---|---|
+| `enrich_credit_balance` | `GET /api/v2/credit-balance` | 0 | none |
+
+## MCP Behavior & Authoring Guardrails
+
+- **Free tools:** `enrich_credit_balance`, `enrich_disposable_email`, `enrich_company_picture`, `enrich_person_picture`, and `enrich_company_id_lookup` cost **0 credits**. Always check the balance and filter disposable/free emails before paid batches, and quote the estimated credit cost before running a batch.
+- **Deprecated:** `enrich_student_list` (and deprecated customer/follower endpoints) must **not** be used in new skills.
+- **`enrich_person_search` returns URLs only in MCP** (`enrich_profiles` and `current_company_*` are not exposed as MCP parameters). Cap results and selectively call `enrich_person_profile`, or use `enrich_employee_list` with `enrich_profiles="enrich"` inside a known company.
+- **Single page per call:** `enrich_employee_list` and `enrich_job_search` return one page per call in MCP (the `after` and `pagination` cursors are not exposed). `enrich_employee_list` caps `page_size` at 10 when `enrich_profiles="enrich"`.
+- **No domain filter in company search:** `enrich_company_search` does not expose `domain_name` in MCP — use `enrich_company_lookup` to resolve a known domain.
+- **Work email may be pending:** `enrich_work_email` may not return immediately when uncached (it is webhook-oriented via `callback_url`). Handle pending/missing results cleanly, and offer `enrich_personal_email` / `enrich_personal_contact` only when the user opts in.
+- **Charge-on-null awareness:** `enrich_company_lookup`, `enrich_role_lookup`, `enrich_person_lookup` (unless `similarity_checks="skip"`), and `enrich_reverse_email` (unless `lookup_depth="superficial"`) charge on a 200 response even when no match is found.
+- Keep every skill original, concise, grounded in dated/verified responses, and tailored to Enrich Layer.
