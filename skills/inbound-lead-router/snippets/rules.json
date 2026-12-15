@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "default_segment": "Self-Serve",
+  "segments": [
+    {
+      "id": "enterprise-headcount",
+      "segment": "Enterprise",
+      "when": { "employees_min": 1000 }
+    },
+    {
+      "id": "enterprise-funded",
+      "segment": "Enterprise",
+      "when": { "employees_min": 500, "total_funding_min_usd": 50000000 }
+    },
+    {
+      "id": "midmarket-headcount",
+      "segment": "Mid-Market",
+      "when": { "employees_min": 51, "employees_max": 999 }
+    },
+    {
+      "id": "midmarket-recent-round",
+      "segment": "Mid-Market",
+      "when": { "last_round_within_days": 365 }
+    }
+  ],
+  "owners": {
+    "Enterprise": { "mode": "by_country", "map": { "US": "maya@yourco.com", "GB": "tom@yourco.com", "*": "enterprise-queue@yourco.com" } },
+    "Mid-Market": { "mode": "round_robin", "list": ["lee@yourco.com", "nora@yourco.com"] },
+    "Self-Serve": { "mode": "round_robin", "list": ["queue:self-serve"] },
+    "Rejected": { "mode": "round_robin", "list": ["queue:review"] }
+  }
+}

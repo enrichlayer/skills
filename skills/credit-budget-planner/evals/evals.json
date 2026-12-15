@@ -1,0 +1,43 @@
+[
+  {
+    "id": "planner-search-and-email",
+    "prompt": "How many credits would it take to find 100 Heads of Data in the UK and get their work emails?",
+    "expected_tools": ["enrich_credit_balance"],
+    "assertions": [
+      "Prices enrich_person_search at 3 per URL returned (up to 300)",
+      "Prices enrich_work_email at 3 each with refund when not found and notes it may be pending",
+      "Gives best, expected, and worst totals and compares against credit_balance",
+      "Does not execute any paid tool"
+    ]
+  },
+  {
+    "id": "planner-optimize",
+    "prompt": "We plan to run enrich_reverse_email with deep lookup and enrich_person_lookup with default settings on 500 records. Can we reduce cost?",
+    "expected_tools": ["enrich_credit_balance"],
+    "assertions": [
+      "Recommends lookup_depth=\"superficial\" to avoid charges on null",
+      "Recommends similarity_checks=\"skip\" for enrich_person_lookup",
+      "Recommends enrich_disposable_email triage at 0 credits first",
+      "Quantifies savings in credits"
+    ]
+  },
+  {
+    "id": "planner-affordability",
+    "prompt": "I have 600 credits. Can I enrich 400 companies with funding data?",
+    "expected_tools": ["enrich_credit_balance"],
+    "assertions": [
+      "Prices enrich_company_profile with funding_data=\"include\" at 2 per company (800 total)",
+      "States the plan exceeds the balance and proposes about 300 companies as affordable",
+      "Notes use_cache=\"if-recent\" would add 1 credit per company"
+    ]
+  },
+  {
+    "id": "planner-deprecated-tool",
+    "prompt": "Estimate the cost of pulling all students from a university.",
+    "expected_tools": ["enrich_credit_balance"],
+    "assertions": [
+      "Explains the student-list tool is deprecated and will not be used",
+      "Does not invent an alternative tool"
+    ]
+  }
+]

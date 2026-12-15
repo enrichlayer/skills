@@ -1,0 +1,33 @@
+[
+  {
+    "id": "role-single-company",
+    "prompt": "Who is the CFO at Helio Grid?",
+    "expected_tools": ["enrich_role_lookup"],
+    "assertions": [
+      "Calls enrich_role_lookup with company_name=\"Helio Grid\", role=\"CFO\", enrich_profile=\"enrich\"",
+      "Verifies the current experience matches the company and role",
+      "States the 3-credit cost and stamps an as-of date"
+    ]
+  },
+  {
+    "id": "role-fallback",
+    "prompt": "Find the Head of Security at Pinecrest Analytics; the role lookup returned nothing.",
+    "expected_tools": ["enrich_role_lookup", "enrich_company_lookup", "enrich_employee_list"],
+    "assertions": [
+      "Does not retry enrich_role_lookup with rephrased roles",
+      "Calls enrich_employee_list with a boolean_role_search using OR and quoted phrases",
+      "Uses employment_status=\"current\" and a small page_size",
+      "Notes enrich_employee_list returns a single page per MCP call"
+    ]
+  },
+  {
+    "id": "role-batch-with-email",
+    "prompt": "Find the VP Marketing at these 12 companies and get their work emails.",
+    "expected_tools": ["enrich_credit_balance", "enrich_role_lookup", "enrich_work_email"],
+    "assertions": [
+      "Calls enrich_credit_balance and quotes about 36 credits for lookups plus up to 36 for work emails (up to 72 total, emails refunded if not found)",
+      "Asks for confirmation before running",
+      "Reports work emails that are not returned immediately as pending, without inventing addresses"
+    ]
+  }
+]
