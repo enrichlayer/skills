@@ -1,0 +1,31 @@
+[
+  {
+    "id": "uan-role-city",
+    "prompt": "Find 10 alumni of https://www.linkedin.com/school/example-university who are product managers in New York.",
+    "expected_tools": ["enrich_credit_balance", "enrich_school_profile", "enrich_person_search"],
+    "assertions": [
+      "Uses education_school_profile_url and current_role_title filters",
+      "States that person search returns URLs only",
+      "Quotes ~31 credits before running"
+    ]
+  },
+  {
+    "id": "uan-degree-enrich",
+    "prompt": "MBA alumni of Example University working in venture capital in the US — enrich the top 3.",
+    "expected_tools": ["enrich_school_profile", "enrich_person_search", "enrich_person_profile"],
+    "assertions": [
+      "Uses education_degree_name=MBA and country=US",
+      "Enriches only 3 profiles",
+      "Marks each enriched row VERIFIED or UNCONFIRMED against the education list"
+    ]
+  },
+  {
+    "id": "uan-no-deprecated",
+    "prompt": "Pull the full student roster for Example University.",
+    "expected_tools": ["enrich_school_profile", "enrich_person_search"],
+    "assertions": [
+      "Does not use the deprecated student listing tool",
+      "Offers filtered alumni search instead and caps result size"
+    ]
+  }
+]

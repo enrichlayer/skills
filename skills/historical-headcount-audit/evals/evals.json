@@ -1,0 +1,34 @@
+[
+  {
+    "id": "hha-funding-window",
+    "prompt": "Compare headcount at https://www.linkedin.com/company/example before and after its last funding round.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_count"],
+    "assertions": [
+      "Requests funding_data=include to find the round date",
+      "Calls enrich_employee_count with at_date in YYYY-MM-DD for pre and post checkpoints",
+      "Computes event_impact_pct from E-30d and E+90d counts",
+      "Does not call enrich_company_lookup when a URL is given"
+    ]
+  },
+  {
+    "id": "hha-quarterly",
+    "prompt": "Give me a quarterly headcount trend for the past two years for example.com.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count"],
+    "assertions": [
+      "Warns that enrich_company_lookup charges even on a null match",
+      "Uses 8 quarter-end dates plus today",
+      "Shows delta and delta % per quarter and flags drops of 5% or more"
+    ]
+  },
+  {
+    "id": "hha-layoff-departures",
+    "prompt": "We think this company had layoffs in May 2026. Verify and show who left recently.",
+    "expected_tools": ["enrich_employee_count", "enrich_employee_list"],
+    "assertions": [
+      "Uses employment_status=past and sort_by=recently-left",
+      "States that only one page of departures is returned",
+      "Caps page_size at 10 if enrich_profiles=enrich",
+      "Labels counts as directional and dated"
+    ]
+  }
+]
