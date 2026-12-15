@@ -1,0 +1,20 @@
+# Founder Diligence
+
+Evidence-only diligence on a startup's founders: funding history, founder education and prior roles, GitHub ID when listed, and verification of claimed prior exits against the prior employer's Enrich Layer acquisition/exit data.
+
+## Example prompts
+
+- "Diligence the founders of brightpath.example before our partner meeting."
+- "The CEO of brightpath.example says they sold their last company — verify it."
+- "Score the founding team at https://www.linkedin.com/company/brightpath on founder-market fit."
+
+## Credit estimate
+
+~51 credits for 4 founders with 2 prior-employer checks each (lookup 2, target profile 5, founder list 12, founder profiles 8, prior employers 24). Confirmed before running.
+
+## Output preview
+
+| Founder | Claim | Prior company | Evidence | Status | As of |
+|---|---|---|---|---|---|
+| Dana Reyes | Sold prior startup | Quillworks | `acquired_by`: Globex (2021) | verified | 2026-12-15 |
+| Sam Ito | Exit at Loftly | Loftly | No exit record | unverified | 2026-12-15 |

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "fd-basic",
+    "prompt": "Diligence the founders of brightpath.example.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_person_profile"],
+    "assertions": [
+      "Uses boolean_role_search=(Founder OR Co-Founder OR CEO) with enrich_profiles=enrich",
+      "Calls enrich_person_profile with extra=include for each founder",
+      "Outputs founder table with fit score out of 15 and evidence",
+      "Stamps the memo with an as_of date"
+    ]
+  },
+  {
+    "id": "fd-exit-claim",
+    "prompt": "The CEO of brightpath.example claims their last company was acquired. Verify it.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_person_profile"],
+    "assertions": [
+      "Checks the prior employer with acquisitions=include and exit_data=include",
+      "Labels the claim verified only when acquired_by or an exit record exists",
+      "Uses unverified rather than guessing when data is missing"
+    ]
+  },
+  {
+    "id": "fd-no-founders",
+    "prompt": "Check the team behind tinystealth.example.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list"],
+    "assertions": [
+      "When the employee list returns no founders, says so and asks for profile URLs",
+      "Does not invent founder names or GitHub handles"
+    ]
+  }
+]

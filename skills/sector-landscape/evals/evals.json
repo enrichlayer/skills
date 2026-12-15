@@ -1,0 +1,32 @@
+[
+  {
+    "id": "sl-basic",
+    "prompt": "Map the AI code review tools landscape.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_company_picture"],
+    "assertions": [
+      "Proposes 4-6 sub-categories and lets the user edit before spending credits",
+      "Uses enrich_company_search with description keywords and enrich_profiles=enrich",
+      "Uses free enrich_company_picture for logos",
+      "Produces a self-contained HTML grid with no external assets"
+    ]
+  },
+  {
+    "id": "sl-geo",
+    "prompt": "Market map of European B2B payments infrastructure, max 5 companies per segment.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search", "enrich_company_profile", "enrich_company_picture"],
+    "assertions": [
+      "Uses page_size=5 and region or country filters",
+      "Expands via similar_companies and confirms fit with enrich_company_profile funding_data=include",
+      "Every company row has an as_of date"
+    ]
+  },
+  {
+    "id": "sl-empty-segment",
+    "prompt": "Landscape of underwater drone insurance startups.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_search"],
+    "assertions": [
+      "Shows empty sub-categories with the keywords tried",
+      "Does not invent companies to fill the grid"
+    ]
+  }
+]

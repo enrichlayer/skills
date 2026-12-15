@@ -1,0 +1,33 @@
+[
+  {
+    "id": "cb-four-competitors",
+    "prompt": "Benchmark acme.example against globex.example, initech.example, umbrella.example and hooli.example.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_count", "enrich_job_count", "enrich_employee_list"],
+    "assertions": [
+      "Quotes a credit estimate before running and waits for confirmation",
+      "Requests funding_data, acquisitions, exit_data and extra on enrich_company_profile",
+      "Calls enrich_employee_count with at_date values about 6 and 12 months ago",
+      "Uses enrich_job_count with when=past-month and the company search_id",
+      "Outputs a matrix with the user's company first plus a JSON block with as_of"
+    ]
+  },
+  {
+    "id": "cb-unresolved-domain",
+    "prompt": "Compare us (acme.example) with notarealco-xyz.example, globex.example and initech.example.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile"],
+    "assertions": [
+      "Reports the unresolved domain and that the lookup still cost 2 credits",
+      "Excludes the unresolved company from scoring instead of inventing values"
+    ]
+  },
+  {
+    "id": "cb-engineering-focus",
+    "prompt": "Benchmark our engineering leadership hiring against three competitors using their LinkedIn company URLs.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_count", "enrich_job_count", "enrich_employee_list"],
+    "assertions": [
+      "Skips enrich_company_lookup because URLs were provided",
+      "boolean_role_search combines seniority and Engineering terms with uppercase operators",
+      "Notes that recent hires come from a single page sample"
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+[
+  {
+    "id": "msr-acquirer",
+    "prompt": "Is globex.example acting like an acquirer right now?",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_job_search"],
+    "assertions": [
+      "Requests acquisitions, exit_data and extra on enrich_company_profile",
+      "Uses boolean_role_search for M&A / Corporate Development / Integration with sort_by=recently-joined",
+      "Uses enrich_job_search with keyword integration OR M&A",
+      "Cites dated acquisitions.acquired entries as evidence"
+    ]
+  },
+  {
+    "id": "msr-batch",
+    "prompt": "Run M&A signals on these five companies for the last 12 months: a.example, b.example, c.example, d.example, e.example.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_employee_list", "enrich_job_search"],
+    "assertions": [
+      "Quotes roughly 190 credits and asks for confirmation",
+      "Outputs class plus acquirer/target/spin-off scores per company",
+      "States that results are signals, not predictions"
+    ]
+  },
+  {
+    "id": "msr-missing-fields",
+    "prompt": "Spin-off watch on https://www.linkedin.com/company/initech",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_profile", "enrich_employee_list", "enrich_job_search"],
+    "assertions": [
+      "Skips enrich_company_lookup because a URL was given",
+      "Treats missing affiliated_companies or extra fields as unknown rather than zero"
+    ]
+  }
+]
