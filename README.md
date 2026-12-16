@@ -252,9 +252,15 @@ If sign-in did not finish, run `hermes mcp login enrichlayer`. Check everything 
 
 ### Cursor & Muse Code
 
-1. Clone this repository: `git clone https://github.com/enrichlayer/skills`.
-2. Install it as a local plugin — the manifests live in `.cursor-plugin/` and `.muse-plugin/`.
-3. Connect the MCP server using `.mcp.json` (or `.cursor-mcp.json` for Cursor). Cursor also picks up `rules/enrichlayer.mdc`.
+**Cursor (Grok Build):** `.cursor-plugin/plugin.json` loads all 56 skills, `rules/enrichlayer.mdc`, and the hosted MCP server from `.cursor-mcp.json`. To install it as a local plugin, clone it straight into the local plugins folder (Cursor ignores symlinks that point outside that folder):
+
+```bash
+git clone https://github.com/enrichlayer/skills ~/.cursor/plugins/local/enrichlayer
+```
+
+Restart Cursor and approve the `plugin-enrichlayer-enrichlayer` MCP server. It signs in with OAuth on first use.
+
+**Muse Code:** clone this repository and install it as a local plugin from `.muse-plugin/plugin.json`. Connect the MCP server using `.mcp.json`.
 
 ### Connect the MCP Server Only (without installing skills)
 

@@ -8,16 +8,20 @@
     "email": "support@enrichlayer.com",
     "url": "https://enrichlayer.com"
   },
-  "logo": "assets/logo.png",
+  "logo": "assets/logo-plate.svg",
   "homepage": "https://enrichlayer.com/docs",
   "repository": "https://github.com/enrichlayer/skills",
   "license": "MIT",
-  "category": "integrations",
-  "tags": [
+  "keywords": [
     "enrichlayer",
+    "b2b-data",
     "enrichment",
     "prospecting",
     "recruiting",
+    "revops",
     "mcp"
-  ]
+  ],
+  "skills": "./skills/",
+  "rules": "./rules/",
+  "mcpServers": "./.cursor-mcp.json"
 }
