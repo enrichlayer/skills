@@ -153,10 +153,71 @@ pi install git:github.com/enrichlayer/skills
 }
 ```
 
-### Cursor, Muse Code & Grok Build
+### Grok Build
+
+```bash
+grok plugin install enrichlayer/skills --trust
+```
+
+This installs the plugin described by `.grok-plugin/plugin.json`: all 51 skills plus the hosted MCP server from `.mcp.json`. `--trust` is required because Grok only loads skills and MCP servers from trusted plugins. Start a new session, then open `/mcps` and press `i` on `enrichlayer` to sign in with OAuth. Skills appear in the slash menu, for example `/account-dossier` (or `/enrichlayer:account-dossier` if another plugin uses the same name). Check the install with `grok plugin details enrichlayer`. See the [Grok Build plugin docs](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/09-plugins.md).
+
+### OpenClaw
+
+Install the plugin from this repository's marketplace. OpenClaw loads it as a bundle from `.codex-plugin/plugin.json`, `skills/`, and `.mcp.json`:
+
+```bash
+openclaw plugins install enrichlayer --marketplace enrichlayer/skills --force --accept-capabilities
+```
+
+`--force` confirms a source that is not on ClawHub, and `--accept-capabilities` accepts the bundle's skills and MCP server. Run `openclaw plugins marketplace list enrichlayer/skills` first if you want to review the source.
+
+Then register the hosted MCP server with OAuth and sign in while the Gateway is running:
+
+```bash
+openclaw mcp set enrichlayer '{"url":"https://mcp.enrichlayer.com/mcp","transport":"streamable-http","auth":"oauth"}'
+openclaw mcp login enrichlayer
+```
+
+`openclaw skills list` shows all 51 skills, and `openclaw mcp doctor enrichlayer --probe` checks the connection. See the OpenClaw docs for [bundles](https://github.com/openclaw/openclaw/blob/main/docs/plugins/bundles.md) and [MCP OAuth](https://github.com/openclaw/openclaw/blob/main/docs/cli/mcp/transports.md).
+
+### Hermes Agent
+
+Add this repository as a skill tap, then install the skills you want:
+
+```bash
+hermes skills tap add enrichlayer/skills
+hermes skills install enrichlayer/skills/skills/account-dossier
+```
+
+To load all 51 skills at once, clone the repository and add its `skills/` directory to `~/.hermes/config.yaml`. Hermes treats external directories as read-only:
+
+```yaml
+skills:
+  external_dirs:
+    - ~/enrichlayer-skills/skills   # git clone https://github.com/enrichlayer/skills ~/enrichlayer-skills
+```
+
+Connect the hosted MCP server with OAuth:
+
+```bash
+hermes mcp add enrichlayer --url https://mcp.enrichlayer.com/mcp --auth oauth
+```
+
+This saves the following under `mcp_servers` in `~/.hermes/config.yaml`:
+
+```yaml
+mcp_servers:
+  enrichlayer:
+    url: https://mcp.enrichlayer.com/mcp
+    auth: oauth
+```
+
+If sign-in did not finish, run `hermes mcp login enrichlayer`. Check everything with `hermes skills list` and `hermes mcp test enrichlayer`. See the [Hermes Agent repository](https://github.com/NousResearch/hermes-agent).
+
+### Cursor & Muse Code
 
 1. Clone this repository: `git clone https://github.com/enrichlayer/skills`.
-2. Install it as a local plugin — the manifests live in `.cursor-plugin/`, `.muse-plugin/`, and `.grok-plugin/`.
+2. Install it as a local plugin — the manifests live in `.cursor-plugin/` and `.muse-plugin/`.
 3. Connect the MCP server using `.mcp.json` (or `.cursor-mcp.json` for Cursor). Cursor also picks up `rules/enrichlayer.mdc`.
 
 ### Connect the MCP Server Only (without installing skills)
