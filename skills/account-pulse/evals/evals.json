@@ -1,0 +1,46 @@
+[
+  {
+    "id": "pulse-basic",
+    "prompt": "Account pulse for https://www.linkedin.com/company/example-ledger/ and https://www.linkedin.com/company/sample-freight/ \u2014 we sell security software.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_list",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Does not call enrich_company_lookup when LinkedIn URLs are provided",
+      "Does not pull a default 10-person employee sample or use sort_by by default; the default per account is enrich_company_profile(funding_data=\"include\", use_cache=\"if-present\") plus enrich_job_search (about 4-6 credits)",
+      "Parses job list_date as an ISO YYYY-MM-DD string",
+      "Calls enrich_job_search with when set to past-month",
+      "Each opener cites exactly one dated trigger or is labelled role-based",
+      "Runs the buyer enrich_employee_list (boolean_role_search, page_size=\"3\", coy_name_match=\"exclude\", up to 31 credits) only for accounts with at least one dated trigger"
+    ]
+  },
+  {
+    "id": "pulse-over-cap",
+    "prompt": "Run account pulse on these 40 domains for finance buyers.",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Caps the run at 25 accounts and asks how to split the rest",
+      "Quotes the credit estimate (about 4-6 per account, plus up to 31 per triggered account) before running"
+    ]
+  },
+  {
+    "id": "pulse-no-triggers",
+    "prompt": "What changed at quiet-co.com in the last 30 days? We sell to HR.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Reports no verified trigger rather than inventing one",
+      "Does not call enrich_employee_list for an account with no trigger",
+      "Reports new hires and departures as not checked (opt-in) and offers sort_by only as an opt-in quoting up to 140 credits per sort"
+    ]
+  }
+]

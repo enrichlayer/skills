@@ -1,0 +1,66 @@
+[
+  {
+    "id": "pp-first-run",
+    "prompt": "Run a portfolio pulse on brightpath.example, quillworks.example and loftly.example for the past 90 days.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Quotes about 8 (Growth+) / 12 (other plans) credits per company plus 2 per first-run lookup and asks for confirmation",
+      "Calls enrich_company_profile with funding_data, extra, and use_cache=\"if-present\"",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\", including at_date 90 days before today",
+      "Does not call enrich_employee_list because include_leadership_moves defaults to false",
+      "Uses enrich_job_search with when=\"past-month\" and reports 10+ when next_page_no is present",
+      "Writes .enrichlayer/portfolio-snapshots/<today>.json and states diffs start next run"
+    ]
+  },
+  {
+    "id": "pp-diff",
+    "prompt": "What changed in my portfolio since the last snapshot?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Reuses resolved URLs from the prior snapshot and skips enrich_company_lookup",
+      "Reports new funding rounds, headcount deltas, and open-role deltas versus the prior file",
+      "Assigns Green/Amber/Red from headcount, funding, and jobs with dated evidence",
+      "Highlights dated updates[] since the prior snapshot"
+    ]
+  },
+  {
+    "id": "pp-low-credits",
+    "prompt": "Pulse all 25 portfolio companies now.",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Estimates roughly 200 (Growth+) / 300 (other plans) credits for 25 companies at 8 / 12 each and compares to the balance",
+      "Offers a subset when balance is insufficient instead of running"
+    ]
+  },
+  {
+    "id": "pp-leadership-moves",
+    "prompt": "Flag any portfolio company that lost a C-level leader this quarter.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Sets include_leadership_moves=true and quotes the extra ~290 credits per company",
+      "Calls both enrich_employee_list sort orders with coy_name_match=\"exclude\" and enrich_profiles=\"enrich\"",
+      "Drops anyone on the past list who still has any experiences[] entry at the company URL with ends_at == null",
+      "Raises Red for a Chief/Founder departure only after that still-employed check passes",
+      "Clamps future year-only ends_at dates to today"
+    ]
+  }
+]

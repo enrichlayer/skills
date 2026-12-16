@@ -1,0 +1,33 @@
+[
+  {
+    "id": "social-x-handles-basic",
+    "prompt": "Enrich @example_cofounder and https://twitter.com/Example_Founder?s=20 into B2B profiles with their employers' funding.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Normalizes both handles to lowercase https://x.com/<handle> URLs without query strings",
+      "Calls enrich_person_profile with twitter_profile_url and use_cache=\"if-present\"",
+      "Quotes the credit estimate after enrich_credit_balance and before paid calls",
+      "Calls enrich_company_profile with funding_data and extra included and reads extra.total_funding_amount first"
+    ]
+  },
+  {
+    "id": "social-unresolved-handle",
+    "prompt": "Who is behind @anon_builder_9999 and @example_founder? One of them may be pseudonymous.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile"],
+    "assertions": [
+      "Lists any 404 or thin profile under Unresolved / Pseudonymous Handles",
+      "Does not guess an identity for an unresolved handle",
+      "Does not quote the person summary verbatim; role is summarized from experiences, headline, and activities"
+    ]
+  },
+  {
+    "id": "social-dedupe-employers",
+    "prompt": "Enrich these 30 X handles; several work at the same company: @a1, @a2, @a1, ... (30 handles)",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Deduplicates repeated handles and caps processing at 25, listing the rest as deferred",
+      "Enriches each unique current employer only once",
+      "Separates Resolved B2B Profiles from Unresolved / Pseudonymous Handles in the output"
+    ]
+  }
+]

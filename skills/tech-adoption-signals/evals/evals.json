@@ -1,0 +1,51 @@
+[
+  {
+    "id": "tech-adoption-account-mode",
+    "prompt": "Does acme.com use Snowflake? Show evidence.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_job_search",
+      "enrich_job_profile",
+      "enrich_person_search"
+    ],
+    "assertions": [
+      "Uses enrich_job_search with keyword=\"Snowflake\" and the account's search_id",
+      "Quotes the job_description text that names the tool and records seniority_level and total_applicants",
+      "Does not rely on job_functions or apply_url",
+      "Retries enrich_job_search once on HTTP 503",
+      "Tags the match with evidence tier Job Posting and a confidence level",
+      "States that postings are proxy evidence, not a verified install"
+    ]
+  },
+  {
+    "id": "tech-adoption-employee-count",
+    "prompt": "How many people at acme.com, globex.com and initech.com list dbt as a skill?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_job_search",
+      "enrich_person_search"
+    ],
+    "assertions": [
+      "Calls enrich_person_search once per account with current_company_profile_url=<account url>, skills=\"dbt\" and page_size=\"1\"",
+      "Reports total_result_count as the number of current employees listing the tool",
+      "Notes the count costs 3 credits on a match and 0 when empty, and does not enrich returned URLs with enrich_person_profile",
+      "Does not run an open-market discovery search by country",
+      "Tags results Employee Skill with Low (1-4) or Medium (5+) confidence"
+    ]
+  },
+  {
+    "id": "tech-adoption-no-evidence",
+    "prompt": "Check whether initech.com uses Databricks.",
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Reports no evidence found in the window when the job search is empty",
+      "Does not claim the company does not use the tool",
+      "Does not invent technographic fields"
+    ]
+  }
+]

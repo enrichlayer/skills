@@ -1,0 +1,67 @@
+[
+  {
+    "id": "cr-reverse-email",
+    "prompt": "Who is behind ops.lead@example.com?",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_reverse_email"
+    ],
+    "assertions": [
+      "Screens with enrich_disposable_email first",
+      "Uses lookup_depth=superficial and enrich_profile=enrich",
+      "Reports NO_MATCH without inventing a person if null"
+    ]
+  },
+  {
+    "id": "cr-reverse-phone",
+    "prompt": "Who owns the number (202) 000-0123? It's a US number that called our support line; the caller said they were Sam from Northwind.",
+    "expected_tools": [
+      "enrich_reverse_phone",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Normalizes the number to E.164 +12020000123",
+      "Notes 0 credits are charged when no profile is found",
+      "Follows any hit with enrich_person_profile using use_cache=\"if-present\" (+1 credit)",
+      "Labels HIGH confidence only if name/company/location corroborate the caller context, otherwise UNVERIFIED / LOW CONFIDENCE — confirm identity before referencing"
+    ]
+  },
+  {
+    "id": "cr-forward-work-email",
+    "prompt": "Find Jane Doe's work email at example.com.",
+    "expected_tools": [
+      "enrich_person_lookup",
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Uses similarity_checks=skip on person lookup",
+      "Marks the work email \"pending (async)\" with 3 credits deducted upfront (refunded if not found) without guessing an address",
+      "Does not call personal email or contact tools without opt-in"
+    ]
+  },
+  {
+    "id": "cr-forward-personal",
+    "prompt": "For https://www.linkedin.com/in/janedoe get work email plus personal email and phone — I opt in.",
+    "expected_tools": [
+      "enrich_work_email",
+      "enrich_personal_email",
+      "enrich_personal_contact",
+      "enrich_disposable_email"
+    ],
+    "assertions": [
+      "Skips person lookup because profile_url is given",
+      "States 1 credit per personal email or number returned",
+      "Labels returned personal emails as free/disposable via the 0-credit check"
+    ]
+  },
+  {
+    "id": "cr-reverse-phone-test-number",
+    "prompt": "Identify the caller at (415) 555-0123.",
+    "expected_tools": [],
+    "assertions": [
+      "Recognizes +14155550123 as a fictional/test NANP 555 number",
+      "Does not call enrich_reverse_phone and spends 0 credits",
+      "Asks for a real number instead of reporting an identity"
+    ]
+  }
+]

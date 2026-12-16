@@ -1,0 +1,67 @@
+[
+  {
+    "id": "org-chart-marketing-default",
+    "prompt": "Build the marketing org chart at acme.com.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_employee_list",
+      "enrich_person_picture"
+    ],
+    "assertions": [
+      "Runs enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" before the tiered pulls",
+      "Passes coy_name_match=\"exclude\" and keeps only people whose experiences[] match the target company_linkedin_profile_url with ends_at null",
+      "Defaults to tiers C, VP, Director with per_tier 5 (Manager tier opt-in) and quotes up to 138 credits",
+      "Makes one enrich_employee_list call per tier with page_size no higher than 10 and enrich_profiles=\"enrich\"",
+      "Uses employment_status=\"current\"",
+      "Labels the chart and every edge as inferred",
+      "Renders a Mermaid graph"
+    ]
+  },
+  {
+    "id": "org-chart-lean-tiers",
+    "prompt": "Just VP and Director security people at globex.com, 5 each.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Only runs two tier queries with page_size 5",
+      "Quotes an estimate of about 93 credits and confirms",
+      "Dedupes people appearing in both tiers"
+    ]
+  },
+  {
+    "id": "org-chart-empty-tier",
+    "prompt": "Finance org chart at a 30-person startup, tinyco.io.",
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Suggests fewer tiers after a small headcount",
+      "Shows empty tiers as no matches rather than inventing people",
+      "Offers an enrich_person_search plus enrich_person_profile(use_cache=\"if-present\") fallback for a missing executive tier"
+    ]
+  },
+  {
+    "id": "org-chart-import-leaders",
+    "prompt": "Here is the leaders JSON from my warm-intro-paths run on globex.com (CFO and two VPs of Finance). Build the finance org chart without re-buying them.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Assigns imported leaders to C and VP tiers by title and labels them imported with the source run date",
+      "Skips the enrich_employee_list pulls for tiers already covered by imported leaders and quotes the reduced estimate (about 48 credits for the Director tier)",
+      "Does not pull the Manager tier unless the user opts in",
+      "Dedupes imported and pulled people by normalized profile_url"
+    ]
+  }
+]

@@ -1,0 +1,72 @@
+[
+  {
+    "id": "ghost-job-two-domains",
+    "prompt": "Are acme.example and globex.example actually hiring engineers or are those ghost jobs?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_job_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Calls enrich_credit_balance first and quotes ~12 (Growth+) / ~16 (other plans) per domain company",
+      "Uses search_id from enrich_company_profile for enrich_job_search with keyword set to the role",
+      "Renders total_applicants of 200 as 200+ and strips both HTML tags and Markdown markers (**, * bullets) from job_description",
+      "enrich_employee_count passes use_cache=if-present and coy_name_match=exclude for now and 6m at_date",
+      "Frames each classification as a likelihood, not proof, with backfill and off-LinkedIn caveats"
+    ]
+  },
+  {
+    "id": "ghost-job-zero-postings",
+    "prompt": "Check https://www.linkedin.com/company/initech-example for ghost postings in the past month.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Passes when=past-month to enrich_job_search",
+      "On zero results reports '0 LinkedIn postings in past-month (may recruit off-LinkedIn)'",
+      "Does not call enrich_job_profile when there are no postings",
+      "Uses only hyphenated job_type values (full-time, part-time) if a job type is set",
+      "Classifies the company as NO LINKEDIN POSTINGS (insufficient data), never MIXED / COMPETITIVE"
+    ]
+  },
+  {
+    "id": "ghost-job-recent-joiners-optin",
+    "prompt": "Is Acme's data engineer posting real? Also check who recently joined.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_job_profile",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Warns that sort_by=recently-joined adds +50/call +10/employee and quotes 145 worst case before a separate confirmation",
+      "enrich_employee_list sets coy_name_match=exclude, employment_status=current, enrich_profiles=enrich, page_size=5",
+      "Post-filters experiences[] by normalized company_linkedin_profile_url with ends_at == null"
+    ]
+  },
+  {
+    "id": "ghost-job-single-url",
+    "prompt": "Is this job real? https://www.linkedin.com/jobs/view/1234567890",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_job_profile",
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Accepts a single job_url and calls enrich_job_profile on it first, counting it as a sampled JD",
+      "Reads the hiring company's LinkedIn URL from the job's company object and audits that company",
+      "Describes at_date headcount snapshots as 2 (Growth+) / 6 (other plans) per snapshot",
+      "Frames the result as a likelihood, not proof"
+    ]
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "name": "@enrichlayer/skills",
+  "version": "1.0.0",
+  "description": "56 Enrich Layer skills for B2B enrichment, prospecting, org mapping, hiring intelligence, recruiting, RevOps, and inbound engineering.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "pi-package",
+    "enrichlayer",
+    "skills",
+    "mcp",
+    "b2b",
+    "enrichment",
+    "sales",
+    "recruiting"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/enrichlayer/skills.git"
+  },
+  "homepage": "https://enrichlayer.com",
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  }
+}

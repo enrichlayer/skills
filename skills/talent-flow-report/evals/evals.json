@@ -1,0 +1,63 @@
+[
+  {
+    "id": "talent-flow-basic",
+    "prompt": "Where do example.com's new hires come from and where do leavers go? We're US-based.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Quotes about 203 credits for 25 per direction and confirms",
+      "Calls enrich_person_search with current_company_profile_url and current_role_after=<window start> for joiners, and past_company_profile_url with current_role_after for leavers, both with country=US",
+      "Enriches every returned URL with enrich_person_profile use_cache=\"if-present\"",
+      "Separates external hires from internal promotions using the experience before the target-company entry",
+      "Drops any leaver who still has an experiences[] entry at the company URL with ends_at == null",
+      "Reports sample size against total_result_count"
+    ]
+  },
+  {
+    "id": "talent-flow-department",
+    "prompt": "Talent flow for examplecorp.io's sales team only, in Germany.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Applies an unquoted current_role_title boolean for sales titles (e.g. sales OR (account AND executive))",
+      "Uses country=DE"
+    ]
+  },
+  {
+    "id": "talent-flow-null",
+    "prompt": "Talent flow for a domain that does not resolve: nonexistent-example.xyz",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Notes enrich_company_lookup charged credits on null",
+      "Stops and asks for a company URL without fabricating flows"
+    ]
+  },
+  {
+    "id": "talent-flow-url-input",
+    "prompt": "Talent flow for https://www.linkedin.com/company/example-ai with 50 people per direction, UK.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_count",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Skips enrich_company_lookup for a LinkedIn URL input",
+      "Uses page_size=\"50\" and quotes about 401 credits",
+      "Does not call enrich_employee_list"
+    ]
+  }
+]

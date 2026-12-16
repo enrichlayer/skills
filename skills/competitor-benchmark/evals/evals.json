@@ -1,0 +1,53 @@
+[
+  {
+    "id": "cb-four-competitors",
+    "prompt": "Benchmark acme.example against globex.example, initech.example, umbrella.example and hooli.example.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Quotes about 12 (Growth+) / 20 (other plans) credits per company for the default core matrix and waits for confirmation",
+      "Requests funding_data and extra (not acquisitions or exit_data) on enrich_company_profile because include_ma defaults to false",
+      "Checks each resolved profile's website host against the input domain (host === domain or a subdomain) and excludes mismatches",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" now and at_date values about 6 and 12 months ago",
+      "Uses enrich_job_search with when=past-month and reports a 0 / 1–9 / 10+ posting bucket, never roles per 100 employees",
+      "Does not call enrich_employee_list unless senior hires are opted in",
+      "Outputs a matrix with the user's company first plus a JSON block with as_of"
+    ]
+  },
+  {
+    "id": "cb-unresolved-domain",
+    "prompt": "Compare us (acme.example) with notarealco-xyz.example, globex.example and initech.example.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Reports the unresolved domain and that the lookup still cost 2 credits",
+      "Excludes the unresolved company from scoring instead of inventing values"
+    ]
+  },
+  {
+    "id": "cb-engineering-focus",
+    "prompt": "Benchmark our engineering leadership hiring against three competitors using their LinkedIn company URLs — include recent senior hires.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Skips enrich_company_lookup because URLs were provided",
+      "Sets include_senior_hires=true and quotes the extra ~230 credits per company before running",
+      "Calls enrich_employee_list with coy_name_match=\"exclude\", sort_by=\"recently-joined\", and enrich_profiles=\"enrich\", then keeps only profiles whose experiences[] match the target company_linkedin_profile_url with ends_at == null",
+      "boolean_role_search combines seniority and Engineering terms with uppercase operators and no quoted phrases",
+      "Notes that recent hires come from a single page sample"
+    ]
+  }
+]

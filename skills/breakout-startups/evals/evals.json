@@ -1,0 +1,53 @@
+[
+  {
+    "id": "bs-city-sector",
+    "prompt": "Find breakout climate-tech startups in Berlin founded after 2021.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Uses enrich_company_search with country=DE, city, founded_after_year=2021 and enrich_profiles=enrich",
+      "Drops results whose enriched hq.country is not DE before calling enrich_employee_count",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\", with and without at_date about 182 days ago",
+      "Applies an employee_count_min floor of 11 by default",
+      "Defaults audit_top_n to 0 and quotes about 105 (Growth+) / 165 (other plans) credits",
+      "Prints \"ranked N of total_result_count\"",
+      "Ranked table includes flags and an as_of date"
+    ]
+  },
+  {
+    "id": "bs-noise-filter",
+    "prompt": "Fastest-growing fintech companies in the US with 20–200 employees — audit the top 5 and weed out noisy growth.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_employee_count",
+      "enrich_employee_list",
+      "enrich_company_profile",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Sets audit_top_n=5 and quotes the extra ~125 credits per audited company",
+      "Applies stale, mismatch, contractor skew and rebrand checks with evidence",
+      "Uses employee_count_min=20 and employee_count_max=200",
+      "Calls enrich_employee_list with coy_name_match=\"exclude\", sort_by=\"recently-joined\", and enrich_profiles=\"enrich\" and keeps only profiles with an active entry at the target URL",
+      "Reports a 0 / 1–9 / 10+ posting bucket from enrich_job_search",
+      "Verifies funding with enrich_company_profile funding_data and extra included, reading extra.total_funding_amount first"
+    ]
+  },
+  {
+    "id": "bs-empty",
+    "prompt": "Breakout quantum startups in Reykjavik founded after 2025 with 100+ employees.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search"
+    ],
+    "assertions": [
+      "Reports an empty cohort honestly",
+      "Suggests loosening filters instead of inventing companies",
+      "Does not run any audit calls"
+    ]
+  }
+]

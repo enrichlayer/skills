@@ -1,0 +1,77 @@
+[
+  {
+    "id": "next-round-default",
+    "prompt": "Next round radar: US fintech companies that raised a Series A 12-24 months ago and haven't raised since.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Quotes at most about 120 credits (Growth+) / 160 credits (other plans) for 10 companies and confirms before spending",
+      "Sets both funding_raised_after (today minus 24 months) and funding_raised_before (today minus 12 months) on enrich_company_search",
+      "Maps series-a to funding_amount_min 5000000 and funding_amount_max 19999999 and applies employee_count_min=\"11\"",
+      "Drops companies whose latest funding_data[] round is after funding_raised_before",
+      "Reads extra.total_funding_amount first and counts rounds strictly from funding_data[]",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" for now and a 6-month at_date",
+      "Does not call enrich_employee_list or enrich_work_email without opt-in",
+      "Drops search results whose enriched hq.country is not US before paying 3 credits to verify",
+      "Excludes stage-mismatched rows from the ranked table and lists them in a footnote",
+      "Strips all Unicode Cf characters (including U+FEFF) from investor names and collapses duplicate rounds within 45 days that share identical investors"
+    ]
+  },
+  {
+    "id": "next-round-founders-email",
+    "prompt": "UK climate tech seed companies due to raise again — include founders and their work emails.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search",
+      "enrich_employee_list",
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Calls enrich_employee_list with coy_name_match=\"exclude\", employment_status=\"current\", enrich_profiles=\"enrich\", and page_size=\"3\"",
+      "Strictly post-filters experiences[] by company_linkedin_profile_url with ends_at null",
+      "Reports work emails as pending (async)",
+      "Never quotes a founder summary verbatim"
+    ]
+  },
+  {
+    "id": "next-round-no-postings",
+    "prompt": "Series B healthtech in Germany from 18-30 months ago; some may have no job posts.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Uses raised_months_ago_min 18 and raised_months_ago_max 30 for the date window",
+      "Reports 0 postings as may recruit off-LinkedIn rather than zero intent",
+      "Shows the three 0–2 urgency components (months since round, 6m growth, postings) and never invents runway, burn, or ARR",
+      "Retries enrich_job_search once on 503"
+    ]
+  },
+  {
+    "id": "next-round-recent-window-warning",
+    "prompt": "Next round radar for US SaaS seed companies that raised 6–18 months ago.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Warns before searching that raised_months_ago_min below 12 hits the ~12-month funding-search index lag and suggests 12",
+      "If the search returns 0 results, explains the lag instead of reporting no companies exist",
+      "Prints ranked N of total_result_count"
+    ]
+  }
+]

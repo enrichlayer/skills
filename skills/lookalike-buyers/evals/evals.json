@@ -1,0 +1,47 @@
+[
+  {
+    "id": "lookalike-single-seed",
+    "prompt": "Find 5 buyers like https://www.linkedin.com/in/example-cfo/.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Calls enrich_person_profile on the seed with use_cache=\"if-present\" and reads people_also_viewed",
+      "Quotes finalist cost before verifying top 5 finalists",
+      "Verifies each finalist's current role from experiences with ends_at == null",
+      "Separates the Unenriched Graph Pool from Verified Finalists",
+      "Notes that a single seed gives every candidate overlap_count = 1 and recommends 2\u20133 seeds",
+      "Filters off-target roles via exclude_titles and deduplicates peers by normalized link, not display name"
+    ]
+  },
+  {
+    "id": "lookalike-multi-seed-overlap",
+    "prompt": "Three seeds: https://www.linkedin.com/in/seed-a/, https://www.linkedin.com/in/seed-b/, https://www.linkedin.com/in/seed-c/. Exclude Example Ledger (a customer). Top 10.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Ranks candidates seen by 2 or more seeds highest using overlap_count",
+      "Drops candidates whose snippet or verified employer is Example Ledger",
+      "Does not call enrich_person_search when people_also_viewed returns candidates"
+    ]
+  },
+  {
+    "id": "lookalike-name-seed-and-hooks",
+    "prompt": "Lookalikes for Jane Example at example.com; verify companies too and write hooks.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_lookup",
+      "enrich_person_profile",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Resolves the name-only seed with enrich_person_lookup before harvesting",
+      "Calls enrich_company_profile once per unique finalist employer",
+      "Hooks never quote the person summary verbatim and cite verified experiences or activities",
+      "Dates activity hooks by decoding the LinkedIn activity ID (BigInt(id) >> 22n = epoch ms) and labels non-decodable activities undated instead of recent"
+    ]
+  }
+]

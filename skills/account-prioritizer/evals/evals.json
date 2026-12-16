@@ -1,0 +1,52 @@
+[
+  {
+    "id": "prioritize-basic",
+    "prompt": "Prioritize these accounts: acme.com, ledgerly.io, www.acme.com, billpath.com",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Deduplicates acme.com and www.acme.com before any paid call",
+      "Calls enrich_job_search with search_id and when set to past-month, reporting 10+ when next_page_no is present",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\"",
+      "Assigns each account Tier A, B, or C with reasons",
+      "Calls enrich_company_profile with funding_data=\"include\" and use_cache=\"if-present\"",
+      "Labels zero-posting accounts '0 LinkedIn postings (may recruit off-LinkedIn)' and flags them",
+      "Uses the shared growth bands (>=20% / 5-19% / 0-4% / negative) aligned with icp-account-list"
+    ]
+  },
+  {
+    "id": "prioritize-large-book",
+    "prompt": "Tier the 60 domains in my territory.csv",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Splits into batches of 25",
+      "Quotes an estimate around 600 credits (Growth+) or 840 (other plans) and asks for confirmation"
+    ]
+  },
+  {
+    "id": "prioritize-null",
+    "prompt": "Prioritize gmail.com, acme.com, zzqq-unknown.biz",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Skips gmail.com as a free-mail domain without a paid lookup",
+      "Marks an unmatched domain as Unresolved and notes the lookup charge"
+    ]
+  }
+]

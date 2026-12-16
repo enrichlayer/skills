@@ -1,0 +1,89 @@
+[
+  {
+    "id": "planner-search-and-email",
+    "prompt": "How many credits would it take to find 100 Heads of Data in the UK and get their work emails?",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Prices enrich_person_search at 3 per URL returned (up to 300)",
+      "Prices enrich_work_email at 3 each deducted upfront with refund when not found and notes it is pending (async)",
+      "Gives best, expected, and worst totals and compares against credit_balance",
+      "Does not execute any paid tool"
+    ]
+  },
+  {
+    "id": "planner-optimize",
+    "prompt": "We plan to run enrich_reverse_email with deep lookup and enrich_person_lookup with default settings on 500 records. Can we reduce cost?",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Recommends lookup_depth=\"superficial\" to avoid charges on null",
+      "Recommends similarity_checks=\"skip\" for enrich_person_lookup",
+      "Recommends enrich_disposable_email triage at 0 credits first",
+      "Quantifies savings in credits"
+    ]
+  },
+  {
+    "id": "planner-affordability",
+    "prompt": "I have 600 credits. Can I enrich 400 companies with funding data?",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Prices enrich_company_profile with funding_data=\"include\" at 2 per company (800 total)",
+      "States the plan exceeds the balance and proposes about 300 companies as affordable",
+      "Notes use_cache=\"if-recent\" would add 1 credit per company"
+    ]
+  },
+  {
+    "id": "planner-employee-list-surcharges",
+    "prompt": "What does it cost to pull 3 recently-joined engineering leaders in the US at one company with enriched profiles, and how do headcount snapshots from last year add up?",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Prices enrich_employee_list with boolean_role_search + sort_by + country for 3 employees as 10 + 50 + 3*(3 + 3 + 10 + 3) = 117 credits",
+      "Adds 3 credits for enrich_profiles=\"enrich\" for a total of 120",
+      "Recommends dropping sort_by when recency ordering is not essential and quantifies the saving",
+      "Prices each enrich_employee_count at_date snapshot (with use_cache=\"if-present\") at 2 credits on Growth+ plans and 6 on other plans",
+      "Includes the fixed per-call surcharges (+10 boolean_role_search, +50 sort_by) in the best case even when 0 employees return"
+    ]
+  },
+  {
+    "id": "planner-deprecated-tool",
+    "prompt": "Estimate the cost of pulling all students from a university.",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Explains the student-list tool is deprecated and will not be used",
+      "Does not invent an alternative tool"
+    ]
+  },
+  {
+    "id": "cbp-employee-search-pricing",
+    "prompt": "Price an enrich_employee_search for 25 engineers at one company, with enriched profiles.",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Prices enrich_employee_search at 10 per request plus 6 per employee returned, not a flat 10 per request",
+      "Adds +1 per employee for enrich_profiles=\"enrich\" (10 + 25 x 7 = 185 worst case)",
+      "Notes results are URL-only by default"
+    ]
+  },
+  {
+    "id": "cbp-credit-balance-lag",
+    "prompt": "I ran 40 lookups and enrich_credit_balance barely moved. Did they cost anything?",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Explains enrich_credit_balance lags 5-30 seconds behind recent charges",
+      "Recommends tracking a local running spend during batches rather than per-call balance deltas",
+      "Does not conclude the calls were free"
+    ]
+  }
+]

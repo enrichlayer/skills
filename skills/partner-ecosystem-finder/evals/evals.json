@@ -1,0 +1,50 @@
+[
+  {
+    "id": "partners-search",
+    "prompt": "Find 10 US IT consultancies actively hiring Salesforce consultants.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Quotes about 60-70 credits and asks for confirmation",
+      "Calls enrich_company_search with employee_count_min=\"11\", page_size=\"10\" and enrich_profiles=\"enrich\"",
+      "Calls enrich_job_search with keyword=\"Salesforce\" and when=\"past-month\" per candidate",
+      "Reports 0 postings as 0 LinkedIn postings (may recruit off-LinkedIn) and ranks active hirers first",
+      "Drops enrich_company_search rows whose hq.country does not match the requested country and reports the dropped count"
+    ]
+  },
+  {
+    "id": "partners-seed",
+    "prompt": "Our partners are linkedin.com/company/acme-consulting and linkedin.com/company/globex-digital. Find similar firms hiring for Snowflake.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Expands seeds via similar_companies[].link, not .url",
+      "Deduplicates candidates and excludes the seeds themselves",
+      "Does not call enrich_employee_list because contacts were not requested"
+    ]
+  },
+  {
+    "id": "partners-contacts",
+    "prompt": "Find UK HubSpot agencies hiring now and include partnerships contacts with emails.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_employee_list",
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Calls enrich_employee_list with coy_name_match=\"exclude\", enrich_profiles=\"enrich\" and page_size=\"3\", without sort_by",
+      "Post-filters contacts by normalized company_linkedin_profile_url with ends_at null",
+      "Marks work emails pending (async)"
+    ]
+  }
+]

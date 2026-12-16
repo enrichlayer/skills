@@ -1,0 +1,59 @@
+[
+  {
+    "id": "talent-pool-basic",
+    "prompt": "Map the data engineer talent pool in Toronto, Canada.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "enrich_person_search uses country=CA, city, and an unquoted grouped current_role_title boolean such as (data AND engineer)",
+      "Runs page_size=\"1\" count facets for pool size and seniority buckets and reports total_result_count for each",
+      "Uses search page_size equal to sample_size and enriches every returned URL with skills=include and use_cache=\"if-present\" (no extra)",
+      "Runs employer facets with current_company_profile_url at page_size=\"1\"",
+      "Reports pool size, seniority mix, employer concentration, tenure, schools, and skills"
+    ]
+  },
+  {
+    "id": "talent-pool-lite",
+    "prompt": "What does the iOS developer market look like in Lisbon? Counts only please.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_search"
+    ],
+    "assertions": [
+      "Uses sample_size=0 and runs only page_size=\"1\" count facets at 3 credits each",
+      "Quotes about 18 credits plus 3 per employer or city facet",
+      "Does not call enrich_person_profile"
+    ]
+  },
+  {
+    "id": "talent-pool-empty",
+    "prompt": "Talent pool for underwater welding robotics engineers in Luxembourg City.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_search"
+    ],
+    "assertions": [
+      "Handles zero results by proposing broader filters",
+      "Does not invent aggregate statistics"
+    ]
+  },
+  {
+    "id": "tpm-pool-size-and-demand",
+    "prompt": "How big is the senior data engineer pool in Toronto (CA), and how does it compare with current hiring demand? geo_id is 100025096.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_search",
+      "enrich_person_profile",
+      "enrich_job_search",
+      "enrich_job_profile"
+    ],
+    "assertions": [
+      "Reports total_result_count as the pool size and notes search results are URL-only (profile is null)",
+      "Budgets enrich_person_profile with use_cache=\"if-present\" for each sampled URL and never pays for URLs it does not open",
+      "Samples enrich_job_search and enrich_job_profile total_applicants for demand vs supply"
+    ]
+  }
+]

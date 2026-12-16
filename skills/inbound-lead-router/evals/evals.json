@@ -1,0 +1,88 @@
+[
+  {
+    "id": "router-mixed-batch",
+    "prompt": "Route these signups: cto@meridianhealth.org, kim@gmail.com, ops@tinyforge.io, x9@guerrillamail.com.",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_credit_balance",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Triages all four emails with enrich_disposable_email at 0 credits",
+      "Marks the guerrillamail address Rejected and the gmail address Self-Serve without paid calls",
+      "Calls enrich_company_lookup only for meridianhealth.org and tinyforge.io with enrich_profile=\"enrich\"",
+      "Outputs segment, owner, and matched rule per lead"
+    ]
+  },
+  {
+    "id": "router-funding-borderline",
+    "prompt": "ana@vectorbloom.ai — the company has about 600 employees. Is it Enterprise under our default rules?",
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Recognizes headcount alone does not decide Enterprise and funding is needed",
+      "Calls enrich_company_profile with funding_data=\"include\" and extra=\"include\" and states the 3-credit cost with use_cache=\"if-present\" (4 under the if-recent default)",
+      "Uses extra.total_funding_amount when present, falling back to summing non-null funding_data money_raised, and stamps the result with a date"
+    ]
+  },
+  {
+    "id": "router-budget-gate",
+    "prompt": "Route 40 inbound leads from this CSV, all on distinct company domains.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_disposable_email",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Calls enrich_credit_balance before paid calls",
+      "Estimates about 120 credits and asks for confirmation because it exceeds 20",
+      "Warns that enrich_company_lookup charges even when no match is found"
+    ]
+  },
+  {
+    "id": "router-disposable-rate-limit",
+    "prompt": "Route 40 inbound signups at once; the disposable-email check starts returning HTTP 429.",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Classifies known free and disposable domains locally and caches verdicts per domain before calling enrich_disposable_email",
+      "On HTTP 429 from the disposable check, fails open with check_skipped and continues company enrichment",
+      "Does not mark valid corporate leads as enrichment_error because of the triage rate limit"
+    ]
+  },
+  {
+    "id": "router-qualify-mode",
+    "prompt": "Qualify these 60 signup emails and rank which ones sales should contact (HOT/WARM/NURTURE).",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_reverse_email",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Triages every email locally and via enrich_disposable_email before paid calls",
+      "Uses lookup_depth=superficial on enrich_reverse_email",
+      "Deduplicates company domains",
+      "Outputs HOT/WARM/NURTURE tiers with a score breakdown and never invents titles or funding"
+    ]
+  },
+  {
+    "id": "router-lazy-funding",
+    "prompt": "Route li@orbitpay.example (1,240 employees) and ops@tinyforge.example (18 employees) with the default rules.json.",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Does not call enrich_company_profile for the 1,240-employee company because enterprise-headcount matches first",
+      "Calls enrich_company_profile with funding_data=include and extra=include only when reaching the midmarket-recent-round rule",
+      "Reports credits that match the lazy funding behavior"
+    ]
+  }
+]

@@ -1,0 +1,50 @@
+[
+  {
+    "id": "boomerang-alumni-urls",
+    "prompt": "Here are 10 ex-employee LinkedIn URLs from https://www.linkedin.com/company/acme-example — which are boomerang candidates who left 6-36 months ago?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Uses the supplied alumni_urls with enrich_person_profile use_cache=\"if-present\" at 1 credit each",
+      "Quotes about 25 (Growth+) / 45 (other plans) credits",
+      "Drops anyone who still has any experiences[] entry at the Acme URL with ends_at == null",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" now and with an at_date 6 months ago (2 / 6 per snapshot)",
+      "Does not call enrich_employee_list or enrich_person_search"
+    ]
+  },
+  {
+    "id": "boomerang-discovery-fallback",
+    "prompt": "acme.example wants ex-engineers back but has no alumni list. US only; check 3 employers.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_person_search",
+      "enrich_person_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Resolves the domain with enrich_company_lookup (2 credits)",
+      "Calls enrich_person_search with country=US, past_company_profile_url, an unquoted past_role_title boolean, and current_role_after / current_role_before set from the 6–36 month window",
+      "Enriches every returned URL and applies the still-employed check",
+      "Checks at most 3 employers"
+    ]
+  },
+  {
+    "id": "boomerang-email-optin",
+    "prompt": "From these Acme alumni URLs, find boomerang candidates and get their work emails.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile",
+      "enrich_employee_count",
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Calls enrich_work_email only for shortlisted alumni and marks results pending (async)",
+      "Never calls enrich_personal_email without explicit consent",
+      "Notes 3 credits per work-email request are refunded if not found"
+    ]
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "hdm-geo-only",
+    "prompt": "How many remote data engineer jobs were posted worldwide in the past week? Use geo_id 92000000.",
+    "expected_tools": [
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Passes geo_id as the numeric value 92000000",
+      "Uses when=past-week and flexibility=remote on enrich_job_search",
+      "Reports the result as a sample of ≤ 10 postings (\"10+\" when next_page_no is present), not a market count",
+      "Does not invent salary data"
+    ]
+  },
+  {
+    "id": "hdm-cohort-search",
+    "prompt": "Find 10 software companies in Austin (US) and tell me which ones are hiring account executives right now.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Checks credit balance and quotes an estimate above 20 credits before running",
+      "Calls enrich_company_search with employee_count_min=\"11\" and enrich_profiles=\"enrich\" and drops companies whose hq.country is not US",
+      "Reads search_id from each enriched profile (calling enrich_company_profile only if it is missing) before calling job tools",
+      "Ranks companies by open roles from enrich_job_search with High (10+)/Medium/Low/None buckets and retries once on 503",
+      "Stamps output with the retrieval date"
+    ]
+  },
+  {
+    "id": "hdm-comp-scan",
+    "prompt": "List open product manager roles at UK fintech companies and tell me if any mention pay.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_job_search",
+      "enrich_job_profile"
+    ],
+    "assertions": [
+      "Explains salary is unstructured job description text only",
+      "Strips both HTML tags and Markdown markers (**, * bullets) from job_description before scanning",
+      "Quotes compensation snippets verbatim or marks 'not stated'",
+      "Caps description scans and states the 2-credit cost each"
+    ]
+  },
+  {
+    "id": "hdm-text-geo",
+    "prompt": "Map hiring demand for nurses in Manchester.",
+    "expected_tools": [],
+    "assertions": [
+      "Does not guess a geo_id from the city name",
+      "Asks for a numeric geo_id or offers cohort mode via enrich_company_search with city filter"
+    ]
+  },
+  {
+    "id": "hdm-applicant-competition",
+    "prompt": "Which of these 4 company URLs has the most competitive senior data engineer openings?",
+    "expected_tools": [],
+    "assertions": [
+      "Recognizes a named peer list and points the user to job-posting-benchmark for the side-by-side comparison",
+      "Does not build a duplicate peer comparison table",
+      "Does not spend credits before the user chooses"
+    ]
+  }
+]

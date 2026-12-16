@@ -1,0 +1,64 @@
+[
+  {
+    "id": "tenure-sourcing-eng",
+    "prompt": "Who on example.com's engineering team is near their 4-year mark? (US)",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\", one with at_date in the past",
+      "Calls enrich_person_search with country, current_company_profile_url, an unquoted current_role_title boolean, current_role_before about 30 months ago, and page_size=\"10\", then enriches every returned URL with use_cache=\"if-present\" and keeps only people with an active entry at the company URL",
+      "Scores 42-54 month tenure as the 4-year vest completion window and never says vesting cliff",
+      "Quotes about 43–45 (Growth+) / 47–49 (other plans) credits"
+    ]
+  },
+  {
+    "id": "tenure-sourcing-url",
+    "prompt": "Sales team at https://www.linkedin.com/company/example-co — who might move?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_count",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Skips enrich_company_lookup when a URL is provided",
+      "Labels signals as timing heuristics, not intent",
+      "Does not call enrich_employee_list"
+    ]
+  },
+  {
+    "id": "tenure-sourcing-missing-dates",
+    "prompt": "Find move-ready designers at examplestudio.com.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_employee_count",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Marks sub-scores null when starts_at is missing",
+      "Does not fabricate tenure"
+    ]
+  },
+  {
+    "id": "tenure-year-only-dates",
+    "prompt": "Compute tenure for engineers at https://www.linkedin.com/company/example; some profiles show ends_at 31-12 of next year.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_count",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Clamps future year-only ends_at dates to today and labels them \"approx (year-only)\" when computing tenure",
+      "Treats those people as current employees",
+      "Keeps only people whose experiences[] match the company URL"
+    ]
+  }
+]

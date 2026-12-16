@@ -1,0 +1,42 @@
+[
+  {
+    "id": "lookalike-basic",
+    "prompt": "Find lookalike accounts for acme.com, ledgerly.io, and billpath.com.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_company_search"
+    ],
+    "assertions": [
+      "Calls enrich_company_lookup with company_domain and enrich_profile set to enrich for each seed",
+      "Calls enrich_company_profile with categories and funding_data included and use_cache=\"if-present\"",
+      "Uses similar_companies[] as the primary engine and ranks candidates by multi-seed frequency",
+      "Runs enrich_company_search only as a fallback when similar_companies yields too few candidates, with an employee_count_min floor of at least 11",
+      "Every lookalike has explicit match_reasons",
+      "Shows Size and specialities as \"n/a (not fetched)\" for unenriched similar_companies[] candidates instead of guessing"
+    ]
+  },
+  {
+    "id": "lookalike-unresolved-seed",
+    "prompt": "Lookalikes for acme.com, not-a-real-co-xyz.com, ledgerly.io, billpath.com",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Marks the null seed as unresolved and notes the 2 credits charged",
+      "Does not retry the null domain with guessed spellings"
+    ]
+  },
+  {
+    "id": "lookalike-too-few-seeds",
+    "prompt": "Find companies like acme.com",
+    "expected_tools": [],
+    "assertions": [
+      "Asks for at least 3 seed domains before spending credits",
+      "Does not call any paid tool before the seeds are provided"
+    ]
+  }
+]

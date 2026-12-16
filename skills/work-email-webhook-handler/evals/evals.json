@@ -1,0 +1,36 @@
+[
+  {
+    "id": "work-email-webhook-handler-integrate",
+    "prompt": "Add Enrich Layer work-email lookups with a webhook to our Node backend at https://hooks.acme.example/work-email.",
+    "expected_tools": [],
+    "assertions": [
+      "Uses snippets/work-email-webhook.ts with no third-party dependencies",
+      "Calls GET /api/v2/profile/email with profile_url and callback_url query parameters",
+      "Signs the callback URL with correlation_id and an HMAC-SHA256 sig when a secret is configured",
+      "Throws ConfigurationError when ENRICHLAYER_API_KEY is missing instead of failing open"
+    ]
+  },
+  {
+    "id": "work-email-webhook-handler-pending",
+    "prompt": "Get the work email for https://www.linkedin.com/in/example-founder and tell me what to expect.",
+    "expected_tools": ["enrich_credit_balance", "enrich_work_email"],
+    "assertions": [
+      "Quotes 3 credits held up front and refunded if not found",
+      "Reports the HTTP 202 result as pending (async), never as a miss",
+      "Does not request the same profile again while a pending or found job exists"
+    ]
+  },
+  {
+    "id": "work-email-webhook-handler-idempotency",
+    "prompt": "Our webhook receives duplicate deliveries and sometimes forged requests. Harden it.",
+    "expected_tools": [],
+    "assertions": [
+      "Rejects missing or invalid sig with 401 using timingSafeEqual after a length check",
+      "Returns 200 with idempotent: true for already-finalized jobs without mutating credits or timestamps",
+      "Finalizes empty or null email payloads as not_found with creditsFinal 0",
+      "Treats callback status email_not_found as not_found (email null, creditsFinal 0) even when another field is non-empty, and status email_found as found (creditsFinal 3) even without an email",
+      "Falls back to inferring found/not_found from email only when status is missing or unrecognized",
+      "Schedules expireStaleJobs so stale pending jobs become expired"
+    ]
+  }
+]

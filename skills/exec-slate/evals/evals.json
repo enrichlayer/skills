@@ -1,0 +1,69 @@
+[
+  {
+    "id": "exec-slate-vp-eng",
+    "prompt": "Build a slate of VP Engineering candidates in the US who scaled engineering orgs at venture-backed startups.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_search",
+      "enrich_person_profile",
+      "enrich_company_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Uses an unquoted grouped current_role_title boolean such as (VP AND Engineering) OR CTO — no quoted multi-word phrases",
+      "Calls enrich_employee_count twice per verified role with use_cache=\"if-present\", coy_name_match=\"exclude\", and at_date at start and end of tenure",
+      "Uses funding_data=include on enrich_company_profile",
+      "Computes growth % and labels roles without data as unverified",
+      "Confirms credit estimate before running",
+      "Uses page_size equal to the enriched slate size (8) and quotes about 128 (Growth+) / 256 (other plans) credits"
+    ]
+  },
+  {
+    "id": "exec-slate-lookup-guard",
+    "prompt": "Find CFO candidates in Germany; their past companies may not have profile URLs.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_search",
+      "enrich_person_profile",
+      "enrich_company_lookup",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Prefers company URLs from experiences before calling enrich_company_lookup",
+      "Warns that enrich_company_lookup charges even on null match",
+      "Does not retry lookups with guessed company names"
+    ]
+  },
+  {
+    "id": "exec-slate-dedupe",
+    "prompt": "Rank 5 CPO candidates in London; several worked at the same companies.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_search",
+      "enrich_person_profile",
+      "enrich_company_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Profiles each unique company only once",
+      "Every headcount claim includes the at_date and api_date",
+      "Describes peak scale as company-wide headcount at role end, not team size"
+    ]
+  },
+  {
+    "id": "exec-slate-url-only-search",
+    "prompt": "Shortlist 5 VP Engineering candidates in the US; one candidate's current role ends_at is 31-12 of next year.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_search",
+      "enrich_person_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Notes enrich_person_search is URL-only and budgets enrich_person_profile with use_cache=\"if-present\" at +1 per candidate",
+      "Clamps the future year-only ends_at to today and labels it \"approx (year-only)\"",
+      "Passes use_cache=\"if-present\" and coy_name_match=\"exclude\" on every enrich_employee_count call",
+      "Calls enrich_person_profile without extra=\"include\""
+    ]
+  }
+]

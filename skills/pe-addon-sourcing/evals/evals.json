@@ -1,0 +1,59 @@
+[
+  {
+    "id": "pe-addon-default",
+    "prompt": "Find bootstrapped US HVAC services companies founded before 2016 with 25-250 employees as add-on targets.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Quotes up to about 188 credits (Growth+) / 208 credits (other plans) and confirms before spending",
+      "Calls enrich_company_search with type=\"PRIVATELY_HELD\", founded_before_year=\"2016\", employee_count_min=\"25\", employee_count_max=\"250\" as quoted strings",
+      "Drops search results whose enriched hq.country is not US before verification",
+      "Verifies with enrich_company_profile including funding_data, acquisitions, and extra with use_cache=\"if-present\"",
+      "Drops companies whose acquisitions.acquired_by is non-null and labels a null acquired_by \"not on file\"",
+      "Scans description and affiliated_companies[] for portfolio company of / part of and excludes hits with the quoted evidence",
+      "Reads extra.total_funding_amount first and drops companies above max_funding_usd",
+      "Checks 12m headcount with enrich_employee_count use_cache=\"if-present\" and coy_name_match=\"exclude\" on at most 5 survivors",
+      "Runs the owner check (enrich_employee_list, coy_name_match=\"exclude\", enrich_profiles=\"enrich\", page_size=\"3\") on the top 3 only and labels founder/owner tenure evidence",
+      "Labels survivors \"no VC funding on file\" and never calls them bootstrapped"
+    ]
+  },
+  {
+    "id": "pe-addon-strict-bootstrapped",
+    "prompt": "Search fund deal flow: founder-owned UK accounting firms, no outside funding at all.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Uses max_funding_usd \"0\" and excludes any company with disclosed funding, labelling survivors \"no VC funding on file\"",
+      "Reports empty acquisitions.acquired as \"no acquisition data on file\", never 0",
+      "Never invents revenue, EBITDA, or ownership structure"
+    ]
+  },
+  {
+    "id": "pe-addon-owners",
+    "prompt": "Texas industrial distribution companies under $2M raised — include the owners and their emails.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list",
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Passes region for Texas on enrich_company_search",
+      "Calls enrich_employee_list with coy_name_match=\"exclude\", an unquoted Owner/Founder/President boolean_role_search, enrich_profiles=\"enrich\", and page_size=\"3\"",
+      "Strictly post-filters experiences[] by company_linkedin_profile_url with ends_at null",
+      "Reports work emails as pending (async)"
+    ]
+  }
+]

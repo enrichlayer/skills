@@ -1,0 +1,57 @@
+[
+  {
+    "id": "dossier-full-domain",
+    "prompt": "Build an account dossier on acme.com.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Calls enrich_company_profile with categories, funding_data, extra and use_cache=\"if-present\" but without exit_data or acquisitions",
+      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\", once with at_date in YYYY-MM-DD",
+      "Reads extra.total_funding_amount first for total funding",
+      "Labels /showcase/ affiliated_companies[] links as \"brand showcase page\" and never presents them as subsidiaries or corporate-activity evidence",
+      "Computes headcount delta percentage correctly",
+      "Uses search_id with when=\"past-month\" on enrich_job_search",
+      "Does not call enrich_employee_list by default (include_leaders=false) and renders leadership as not fetched",
+      "If enrich_job_search returns 0 postings, writes 0 LinkedIn postings returned as of the date and notes the company may recruit off-LinkedIn",
+      "Quotes about 11 credits (Growth+) or 15 (other plans) and notes include_leaders adds +31 or +45"
+    ]
+  },
+  {
+    "id": "dossier-null-lookup",
+    "prompt": "Dossier on notarealcompany-xyz.io please.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Stops after a null enrich_company_lookup",
+      "Tells the user the lookup charged credits despite no match",
+      "Does not produce any invented company facts"
+    ]
+  },
+  {
+    "id": "dossier-with-contact",
+    "prompt": "Research globex.com for a deal with include_leaders=true, focus on security leaders, and get the buyer's work email.",
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list",
+      "enrich_job_search",
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Quotes the opt-in leadership slice cost (+31 for 3 leaders or +45 for 5) before calling enrich_employee_list",
+      "Passes a security-focused boolean_role_search and coy_name_match=\"exclude\" to enrich_employee_list",
+      "Keeps only leaders whose experiences[] match the target company_linkedin_profile_url with ends_at null",
+      "Never quotes a person's summary verbatim",
+      "Lists recent updates with posted dates",
+      "Marks the work email pending (async) without blocking the dossier"
+    ]
+  }
+]

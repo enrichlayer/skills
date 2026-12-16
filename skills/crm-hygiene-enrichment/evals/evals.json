@@ -1,0 +1,85 @@
+[
+  {
+    "id": "che-accounts-only",
+    "prompt": "Enrich these 30 account domains with industry, headcount, and funding. Some domains repeat.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Deduplicates domains before calling enrich_company_lookup",
+      "Quotes a credit estimate and asks for confirmation",
+      "Uses funding_data=include and extra=include on enrich_company_profile",
+      "Reports per-column coverage before and after"
+    ]
+  },
+  {
+    "id": "che-contacts",
+    "prompt": "Here's a CSV with name and domain for 15 contacts. Fill title and profile URL.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_lookup"
+    ],
+    "assertions": [
+      "Uses similarity_checks=skip and enrich_profile=enrich",
+      "Flags MISMATCH when the current employer differs from the row domain",
+      "Does not request work emails without opt-in"
+    ]
+  },
+  {
+    "id": "che-work-email-optin",
+    "prompt": "Enrich these 10 rows with profile URLs and also find work emails.",
+    "expected_tools": [
+      "enrich_person_profile",
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Marks work email rows \"pending (async)\" (3 credits upfront, refunded if not found) without guessing",
+      "Never overwrites existing non-empty cells",
+      "Adds an enriched_at date column"
+    ]
+  },
+  {
+    "id": "crm-industry-taxonomy",
+    "prompt": "Every time we re-run enrichment, Acme's industry flips between 'Technology, Information and Internet' and 'Software Development'. Fix the sync, and make total funding accurate.",
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Explains enrich_company_lookup and enrich_company_profile use different industry taxonomies",
+      "Picks one canonical industry source per CRM sync and does not overwrite it from the other endpoint",
+      "Uses extra.total_funding_amount before summing funding_data money_raised"
+    ]
+  },
+  {
+    "id": "crm-dedupe-collapse",
+    "prompt": "This CRM export has 30 account rows; several are the same company under different domains or names. Collapse the duplicates and backfill firmographics with funding.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Calls enrich_company_profile with funding_data=include and extra=include so extra.total_funding_amount is returned",
+      "Does not pass enrich_profile=enrich to enrich_company_lookup when enrich_company_profile runs right after",
+      "Collapses rows resolving to the same canonical LinkedIn company URL into one account at no extra lookup cost and lists them under Duplicate CRM Rows Collapsed",
+      "Does not list affiliated_companies unless include_affiliates is requested"
+    ]
+  },
+  {
+    "id": "crm-declared-affiliates",
+    "prompt": "Enrich these 5 accounts and also show their affiliate pages so I can spot unworked related companies.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Labels affiliated_companies[] output as declared affiliate pages (incomplete)",
+      "Keeps only /company/ links and excludes /showcase/ brand pages",
+      "Never calls them subsidiaries or a parent-subsidiary ownership tree"
+    ]
+  }
+]

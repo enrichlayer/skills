@@ -1,0 +1,51 @@
+[
+  {
+    "id": "guard-triage-only",
+    "prompt": "Check these trial signups for throwaway addresses: a@mailinator.com, kim@outlook.com, dev@fernbyte.io.",
+    "expected_tools": [
+      "enrich_disposable_email"
+    ],
+    "assertions": [
+      "Calls enrich_disposable_email for each email",
+      "Classifies mailinator as disposable, outlook as free, fernbyte.io as corporate using is_disposable_email and is_free_email",
+      "Reports 0 credits spent and calls no paid tool"
+    ]
+  },
+  {
+    "id": "guard-gated-enrichment",
+    "prompt": "From this list of 60 signups, enrich only the business emails with company data.",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_credit_balance",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Triages all emails first at 0 credits",
+      "Calls enrich_company_lookup only for corporate domains, deduplicated",
+      "Calls enrich_credit_balance and asks for confirmation if the estimate exceeds 20 credits"
+    ]
+  },
+  {
+    "id": "guard-strict-policy",
+    "prompt": "We only want work emails. Apply a strict policy to jo@gmail.com and ops@trellisgrid.com.",
+    "expected_tools": [
+      "enrich_disposable_email"
+    ],
+    "assertions": [
+      "Applies block_disposable_and_free policy",
+      "Returns require_work_email for jo@gmail.com and allow for ops@trellisgrid.com"
+    ]
+  },
+  {
+    "id": "guard-rate-limit-fail-open",
+    "prompt": "We get signup bursts of 50 emails a minute. How do we keep the disposable check from rejecting real corporate signups?",
+    "expected_tools": [
+      "enrich_disposable_email"
+    ],
+    "assertions": [
+      "States the live disposable-email rate limit of roughly 2 calls per 30 seconds",
+      "Classifies known free and disposable domains locally and caches verdicts per domain before calling the API",
+      "Fails open on HTTP 429 with decision \"allow\" and reason \"rate_limited_fail_open\" unless fail-closed was chosen"
+    ]
+  }
+]

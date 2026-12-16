@@ -1,0 +1,38 @@
+---
+description: Use Enrich Layer MCP tools safely for people, company, job, and contact enrichment
+alwaysApply: false
+---
+
+# Enrich Layer
+
+- Use only the hosted MCP server `https://mcp.enrichlayer.com/mcp` and its documented `enrich_*` tools. Never invent tools, parameters, or credit costs, and never use deprecated endpoints such as the student list.
+- Call `enrich_credit_balance` before any paid batch and quote the estimated credit cost first.
+- Prefer the zero-credit tools first: `enrich_disposable_email`, `enrich_company_picture`, `enrich_person_picture`, `enrich_company_id_lookup`, `enrich_credit_balance`. Filter disposable/free emails before paid lookups.
+- `enrich_person_search` returns profile URLs only in MCP; cap results and enrich selectively with `enrich_person_profile`.
+- `enrich_employee_list` and `enrich_job_search` return a single page per call in MCP; `enrich_employee_list` caps `page_size` at 10 when `enrich_profiles="enrich"`.
+- Price surcharges: `enrich_profile="enrich"` +1 on lookups/reverse email; on `enrich_employee_list`, `boolean_role_search` +10/call +3/employee, `sort_by` +50/call +10/employee (omit unless recency ordering is essential), `country` +3/employee, `enrich_profiles="enrich"` +1/employee; each `enrich_employee_count(at_date=..., use_cache="if-present")` snapshot costs 2 (Growth+) or 6 (other plans).
+- `enrich_employee_count`: ALWAYS pass `use_cache="if-present"` (1 credit) or `estimated_employee_count="include"` — omitting both returns HTTP 400 on new accounts. Never mix `if-present` and `if-recent` in one growth calculation; pass `coy_name_match="exclude"` for a specific company URL.
+- `enrich_employee_list`: ALWAYS pass `coy_name_match="exclude"` (default `"include"` pulls in same-name companies) and post-filter `experiences[]` by exact `company_linkedin_profile_url` (`ends_at == null` for current roles).
+- `enrich_employee_search` costs 10 per request + 6 per employee returned (+1/employee with `enrich_profiles="enrich"`).
+- `enrich_role_lookup` is an optional fallback only (3 credits even on null; missed major CEOs live) — prefer `enrich_employee_list` with `coy_name_match="exclude"`.
+- For hiring volume, use `enrich_job_search` and count the returned jobs instead of the job-count endpoint (excluded after live `{count: 0}`/HTTP 503 results); retry `enrich_job_search` once on 503.
+- Funding: read `extra.total_funding_amount` first (`funding_data[].money_raised` is often null). Report empty `extra`/`exit_data`/`articles`/`accomplishments` as "not on file", never `0`.
+- NEVER quote a person `summary` verbatim (junk/lorem-ipsum observed live); summarize from `headline`, `experiences[]`, and `activities[]`.
+- `enrich_reverse_phone`: reject test `555` numbers and require `enrich_person_profile(profile_url=..., use_cache="if-present")` plus corroboration before `HIGH` confidence.
+- `enrich_disposable_email` allows ~2 calls per 30s: pre-filter with a local free/disposable domain list and cache, and fail open on HTTP 429.
+- `enrich_credit_balance` lags 5–30s behind charges. Clamp year-only future `ends_at` dates (`{day: 31, month: 12}`) to today and label them "approx (year-only)".
+- Charge-on-null: `enrich_company_lookup`, `enrich_role_lookup`, `enrich_person_lookup` (unless `similarity_checks="skip"`), and `enrich_reverse_email` (unless `lookup_depth="superficial"`) bill even when no match is found.
+- `enrich_work_email` returns HTTP 202 async when uncached and deducts 3 credits up front even without `callback_url` (refunded if not found); report it as `pending (async)` rather than guessing.
+- Use `enrich_company_lookup` to resolve a known domain; `enrich_company_search` has no domain filter in MCP.
+- All 25 MCP tool parameters are typed `string`: pass quoted values (`page_size="5"`, `employee_count_min="11"`, `funding_amount_min`, `founded_after_year`, `follower_count_min`), never raw JSON integers.
+- `enrich_job_profile`: `job_description` mixes HTML and Markdown (strip tags, `**`, and leading `* ` before parsing); `total_applicants` caps at 200 — render as "200+".
+- `funding_data[].investor_list[]`: strip all Unicode `Cf` format chars (U+FEFF, U+200E, U+200F, ...), normalize firm aliases and collapse duplicate rounds, and set `type` strictly from data (`organization` → firm, `person` → angel, `null` → unknown; never guess).
+- `enrich_company_search` (incl. `funding_raised_after`) lags live profiles by ~12 months: recent windows return empty at 0 credits with no error. Treat empty as "index lag possible" and confirm via `enrich_company_profile(funding_data="include")`.
+- `enrich_company_search` `country` also matches non-HQ offices — always post-filter on `hq.country`.
+- `affiliated_companies[]` is mostly brand/showcase pages (drop `/showcase/` URLs; label the rest "declared affiliate (unverified ownership)"); `acquisitions` is often empty.
+- `enrich_employee_list(employment_status="past")` still returns current staff — keep only people whose target-company `experiences[]` entries all have `ends_at != null`.
+- `enrich_person_search`: leave grouped booleans unquoted (`(Sales OR Revenue)`), quote multi-word `city` values (`"San Francisco"`), and relax city → `region` when a city search returns 0 (say so).
+- Activity dates cost 0 credits: `Number(BigInt(id) >> 22n)` on `urn:li:activity:<id>` gives epoch ms (upper bound for reshares/likes).
+- Hostname checks (KYB, domain verification): `host === allowed || host.endsWith("." + allowed)`.
+- Prefer `company_size_on_linkedin` over the coarse `company_size` bucket when they disagree.
+- `enrich_employee_count(at_date=...)`: 2 credits on Growth+ (1 + 1), 6 credits on other plans (1 + 5).

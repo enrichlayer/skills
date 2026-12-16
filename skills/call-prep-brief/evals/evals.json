@@ -1,0 +1,51 @@
+[
+  {
+    "id": "call-prep-triage-email",
+    "prompt": "Triage this inbound lead: jane.doe@acme.com",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_reverse_email",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Checks enrich_disposable_email before any paid call",
+      "Uses lookup_depth=\"superficial\" on enrich_reverse_email",
+      "Returns a Pursue, Nurture or Disqualify verdict with reasons",
+      "Dates activities by decoding the LinkedIn activity ID or labels them undated; never attaches an invented date to a post"
+    ]
+  },
+  {
+    "id": "call-prep-pre-call",
+    "prompt": "Prep me for tomorrow's call with this person: https://www.linkedin.com/in/example-jane. We sell fleet analytics.",
+    "expected_tools": [
+      "enrich_person_profile",
+      "enrich_company_profile",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Calls enrich_person_profile with skills=\"include\" and without extra=\"include\"",
+      "Calls enrich_company_profile with funding_data=\"include\"",
+      "Uses when=\"past-month\" on enrich_job_search",
+      "Each talking point cites a dated fact",
+      "Leads talking points with activities[], headline, experiences[] and company updates[]",
+      "Never quotes the person summary verbatim"
+    ]
+  },
+  {
+    "id": "call-prep-discovery-multi",
+    "prompt": "Build a discovery call plan for my meeting with three people at Globex on 2026-12-18.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile",
+      "enrich_company_profile",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Runs enrich_credit_balance before the multi-attendee batch",
+      "Produces five discovery questions mapped to observed signals",
+      "Computes days in role relative to the meeting date",
+      "Says so when activities or articles are empty instead of inventing them",
+      "Clamps future year-only ends_at dates to today and labels them approx"
+    ]
+  }
+]

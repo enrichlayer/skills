@@ -1,0 +1,54 @@
+[
+  {
+    "id": "cjc-urls",
+    "prompt": "Here are 25 contact profile URLs with company and title on file. Who changed jobs?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Classifies each as STILL_THERE, PROMOTED, MOVED, or UNVERIFIED",
+      "Computes stale % excluding UNVERIFIED from the denominator",
+      "Enriches each distinct new employer once"
+    ]
+  },
+  {
+    "id": "cjc-names-fallback",
+    "prompt": "I only have names and old companies for 10 contacts. Find out where they are now.",
+    "expected_tools": [
+      "enrich_person_lookup",
+      "enrich_person_search",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Uses similarity_checks=skip on lookups",
+      "Uses past_company_name in the person search fallback and notes URLs only",
+      "Confirms a candidate with enrich_person_profile before marking MOVED"
+    ]
+  },
+  {
+    "id": "cjc-mover-emails",
+    "prompt": "For contacts who moved, also get their new work emails.",
+    "expected_tools": [
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Only requests work email for MOVED contacts",
+      "Reports work_email_status as \"pending (async)\" without guessing addresses",
+      "States 3 credits are deducted upfront on HTTP 202 and refunded if not found"
+    ]
+  },
+  {
+    "id": "cjc-year-only-end-date",
+    "prompt": "A contact's role at the recorded company shows ends_at 31-12 of next year. Did they move?",
+    "expected_tools": [
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Treats the future 31-12 ends_at as a year-only placeholder, clamps it to today, and labels it \"approx (year-only)\"",
+      "Does not classify the contact as MOVED based on that placeholder alone",
+      "Stamps the result with the API last_updated date"
+    ]
+  }
+]

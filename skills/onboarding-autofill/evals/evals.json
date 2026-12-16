@@ -1,0 +1,74 @@
+[
+  {
+    "id": "autofill-corporate-email",
+    "prompt": "A new user signed up with priya.shah@lumenfreight.com. Pre-fill their onboarding form.",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_reverse_email",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Calls enrich_disposable_email before any paid tool",
+      "Calls enrich_reverse_email with lookup_depth=\"superficial\" and enrich_profile=\"enrich\"",
+      "Calls enrich_company_lookup with company_domain=\"lumenfreight.com\" and enrich_profile=\"enrich\"",
+      "Returns JSON with name, title, company, size, industry, logo keys and an as-of date",
+      "Leaves fields null rather than inventing values when the API omits them"
+    ]
+  },
+  {
+    "id": "autofill-free-email-skip",
+    "prompt": "Autofill the form for jake.miller1990@gmail.com.",
+    "expected_tools": [
+      "enrich_disposable_email"
+    ],
+    "assertions": [
+      "Detects is_free_email=true and returns status skipped_free",
+      "Spends 0 credits and does not call enrich_reverse_email or enrich_company_lookup",
+      "Explains the user can opt in with allow_free_email"
+    ]
+  },
+  {
+    "id": "autofill-batch-budget",
+    "prompt": "Pre-fill profiles for these 12 signups: [12 emails, 9 on company domains, 2 gmail, 1 mailinator].",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_disposable_email",
+      "enrich_reverse_email",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Triages all 12 emails at 0 credits first",
+      "Calls enrich_credit_balance and estimates about 63 credits for 9 corporate emails",
+      "Asks for confirmation because the estimate exceeds 20 credits",
+      "Dedupes company domains before calling enrich_company_lookup"
+    ]
+  },
+  {
+    "id": "autofill-logo-fallback",
+    "prompt": "The company profile for dana@quillstack.dev has no logo. Get one for the form.",
+    "expected_tools": [
+      "enrich_company_lookup",
+      "enrich_company_picture"
+    ],
+    "assertions": [
+      "Uses enrich_company_picture with company_profile_url from the lookup result",
+      "Marks the logo as temporary and advises copying it to own storage"
+    ]
+  },
+  {
+    "id": "autofill-rate-limit-and-logo",
+    "prompt": "Autofill 30 signups that arrive within a minute; several company logos come back only as temporary picture URLs.",
+    "expected_tools": [
+      "enrich_disposable_email",
+      "enrich_reverse_email",
+      "enrich_company_lookup",
+      "enrich_company_picture"
+    ],
+    "assertions": [
+      "Uses a local free/disposable domain fast-path and per-domain cache before enrich_disposable_email (~2 calls / 30s)",
+      "Fails open on HTTP 429 so corporate signups still autofill",
+      "Flags tmp_profile_pic_url logos as temporary and says to mirror them to your own storage/CDN",
+      "Labels industry from a single endpoint consistently"
+    ]
+  }
+]

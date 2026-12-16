@@ -1,0 +1,74 @@
+[
+  {
+    "id": "hha-funding-window",
+    "prompt": "Compare headcount at https://www.linkedin.com/company/example before and after its last funding round.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Requests funding_data=include to find the round date",
+      "Calls enrich_employee_count with use_cache=\"if-present\", coy_name_match=\"exclude\", and at_date in YYYY-MM-DD for pre and post checkpoints",
+      "Computes event_impact_pct from E-30d and E+90d counts",
+      "Does not call enrich_company_lookup when a URL is given"
+    ]
+  },
+  {
+    "id": "hha-quarterly",
+    "prompt": "Give me a quarterly headcount trend for the past two years for example.com.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Warns that enrich_company_lookup charges even on a null match",
+      "Uses 8 quarter-end dates plus today",
+      "Shows delta and delta % per quarter and flags drops of 5% or more"
+    ]
+  },
+  {
+    "id": "hha-layoff-departures",
+    "prompt": "We think this company had layoffs in May 2026. Verify and show who left recently.",
+    "expected_tools": [
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Runs the departure audit only because the user asked who left, with employment_status=past; adds sort_by=recently-left only after confirming its surcharge",
+      "States that only one page of departures is returned",
+      "Caps page_size at 10 if enrich_profiles=enrich",
+      "Labels counts as directional and dated"
+    ]
+  },
+  {
+    "id": "hha-cache-policy-and-collisions",
+    "prompt": "Audit headcount for https://www.linkedin.com/company/example at 4 quarterly dates and list recent leavers.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Passes use_cache=\"if-present\" and coy_name_match=\"exclude\" on every enrich_employee_count call, including the baseline",
+      "Passes coy_name_match=\"exclude\" to enrich_employee_list and keeps only leavers whose experiences[] match the company URL",
+      "Keeps employment_status=past leavers with year-only ends_at (labelled year-only) instead of dropping them, and states the sort_by surcharge"
+    ]
+  },
+  {
+    "id": "hha-milestone-cap",
+    "prompt": "Show headcount around every funding round for this company (it has raised 9 rounds).",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Caps auto-derived events at 6 and re-quotes before adding the remaining rounds",
+      "Passes use_cache=if-present to enrich_company_profile and every enrich_employee_count call",
+      "Does not run enrich_employee_list unless departures are requested"
+    ]
+  }
+]

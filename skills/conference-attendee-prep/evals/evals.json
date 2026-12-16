@@ -1,0 +1,36 @@
+[
+  {
+    "id": "conference-attendee-prep-mixed-identifiers",
+    "prompt": "Prep me for our booth at a SaaS summit. Attendees: https://www.linkedin.com/in/example-founder, @example_founder on X, sarah@acme.example, and 'Jordan Example, globex.example'. We sell revenue analytics to VP Sales and RevOps leaders.",
+    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_reverse_email", "enrich_person_lookup", "enrich_company_profile"],
+    "assertions": [
+      "Quotes a credit estimate and pauses for confirmation before any paid call",
+      "Uses enrich_person_profile with use_cache=\"if-present\" for the profile URL and twitter_profile_url for the X handle",
+      "Uses enrich_reverse_email with lookup_depth=\"superficial\" and enrich_profile=\"enrich\" for the work email",
+      "Calls enrich_company_profile once per unique employer with funding_data, extra, and use_cache=\"if-present\"",
+      "Outputs Must-Meet / Worth-a-Chat / Skip tables with openers grounded in dated facts or undated recent activities"
+    ]
+  },
+  {
+    "id": "conference-attendee-prep-free-emails",
+    "prompt": "Rank these webinar registrants: ana@gmail.com, ben@mailinator.com, carla@initech.example, dev@initech.example.",
+    "expected_tools": ["enrich_credit_balance", "enrich_disposable_email", "enrich_reverse_email", "enrich_company_profile"],
+    "assertions": [
+      "Classifies gmail.com and mailinator.com locally without calling enrich_disposable_email",
+      "Calls enrich_disposable_email at most once for initech.example thanks to the per-domain cache",
+      "Places the free and disposable rows in Free-Email Skipped",
+      "Fails open on HTTP 429 from enrich_disposable_email instead of rejecting the corporate rows"
+    ]
+  },
+  {
+    "id": "conference-attendee-prep-grounded-openers",
+    "prompt": "For the top 5 people on this attendee list, write a one-line opener each.",
+    "expected_tools": ["enrich_person_profile", "enrich_company_profile"],
+    "assertions": [
+      "Never quotes a person's summary field verbatim",
+      "Each opener cites a dated fact from updates[] / experiences[] or a recent activity from activities[] labeled undated, never inventing an activity date",
+      "Reads extra.total_funding_amount before summing funding_data[].money_raised",
+      "Reports unresolved attendees honestly in an Unresolved table instead of guessing"
+    ]
+  }
+]

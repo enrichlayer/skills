@@ -1,0 +1,47 @@
+[
+  {
+    "id": "monitor-mixed-watchlist",
+    "prompt": "Monitor https://www.linkedin.com/in/example-cfo/ and https://www.linkedin.com/company/example-ledger/ for recent posts and give me hooks.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Quotes 2 credits per person and 2 per account before paid calls",
+      "Calls enrich_person_profile and enrich_company_profile with use_cache=\"if-recent\"",
+      "Parses updates[].posted_on as {day, month, year}",
+      "Every hook includes an exact activities[].link or updates[].article_link",
+      "Dates person activities[] for 0 credits by decoding the LinkedIn activity ID in link (BigInt(id) >> 22n = epoch ms, UTC YYYY-MM-DD) and labels non-decodable items undated",
+      "When min_likes is set, drops company updates below it and reports how many were filtered out",
+      "Applies window_days to decoded person activities like updates[], and on this first run (no prior_snapshot) writes no hook on out-of-window or undated activities",
+      "Notes that for reshares or likes the decoded date is the original post date (upper bound on age)"
+    ]
+  },
+  {
+    "id": "monitor-prior-snapshot",
+    "prompt": "Here is last week's snapshot JSON with seen_links for 5 executives. What's new since then?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Treats only links absent from seen_links as net-new",
+      "Lists targets with no delta under Quiet / Unchanged Watchlist",
+      "Emits an updated snapshot for the next run"
+    ]
+  },
+  {
+    "id": "monitor-quiet-and-summary",
+    "prompt": "Watch these 3 champions; one has no public activity. Write a hook for each.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_person_profile"
+    ],
+    "assertions": [
+      "Does not write a hook for a target with activities == []",
+      "Never quotes the person summary verbatim",
+      "Notes that person articles[] is commonly empty and does not invent articles"
+    ]
+  }
+]

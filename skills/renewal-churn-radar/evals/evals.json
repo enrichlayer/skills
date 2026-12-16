@@ -1,0 +1,89 @@
+[
+  {
+    "id": "churn-basic",
+    "prompt": "Renewal risk check for acme.example with champion linkedin.com/in/example-champion.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_person_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Quotes both Growth+ and other-plans totals before running",
+      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\" on both",
+      "Classifies the champion as IN_ROLE, PROMOTED or LEFT_COMPANY from experiences[] with ends_at null",
+      "Scores the account RED, YELLOW or GREEN with dated evidence",
+      "Reports both a churn risk tier (RED/YELLOW/GREEN) and an expansion tier (HIGH/MEDIUM/NONE) from the same calls without extra credits",
+      "Renders a null acquisitions.acquired_by as 'acquisition data not on file (not a clean signal)', never as clean or not acquired"
+    ]
+  },
+  {
+    "id": "churn-freeze-logic",
+    "prompt": "Churn radar on linkedin.com/company/acme and linkedin.com/company/globex, 12-month lookback.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Treats 0 postings as freeze risk only alongside flat or declining headcount",
+      "Reads acquisitions.acquired_by as scalar or null and flags non-null as RED",
+      "Does not call enrich_employee_list because check_new_execs was not enabled",
+      "Labels 0 postings as '0 LinkedIn postings (may recruit off-LinkedIn)'"
+    ]
+  },
+  {
+    "id": "churn-new-execs",
+    "prompt": "Check renewal risk for linkedin.com/company/acme and also find new finance execs who joined recently.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Warns that sort_by recently-joined adds 50 per call plus 10 per employee and quotes up to 145 per account",
+      "Requests separate confirmation before calling enrich_employee_list",
+      "Calls enrich_employee_list with coy_name_match=\"exclude\" and post-filters by company URL with ends_at null"
+    ]
+  },
+  {
+    "id": "churn-expansion-signals",
+    "prompt": "Expansion signals for my accounts linkedin.com/company/acme and linkedin.com/company/globex \u2014 where can I upsell into Data? Also show their affiliates.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Flags SEAT GROWTH when the headcount delta is at least +15% and FUNDING UNLOCK for a round within lookback_months",
+      "Passes expansion_dept_keyword=Data as the enrich_job_search keyword and notes 0 postings as possibly off-LinkedIn",
+      "Shows only affiliated_companies[] links containing /company/ and drops /showcase/ brand pages",
+      "Labels affiliates 'declared affiliate (unverified ownership)' and excludes them from scoring and ranking",
+      "Does not size affiliates with extra enrich_company_profile calls by default (max_affiliates_to_size=0)",
+      "Does not call enrich_employee_list because find_new_dept_buyer was not enabled",
+      "Never describes affiliates as subsidiaries or sister brands"
+    ]
+  },
+  {
+    "id": "churn-new-dept-buyer",
+    "prompt": "Customer health check for linkedin.com/company/acme and find a new Security buyer there (find_new_dept_buyer=true).",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_job_search",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Quotes up to 31 credits per account for the opt-in buyer and confirms first",
+      "Calls enrich_employee_list with coy_name_match=\"exclude\", boolean_role_search and page_size=\"3\"",
+      "Keeps a buyer only if experiences[] shows a current role at the exact company URL"
+    ]
+  }
+]

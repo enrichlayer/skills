@@ -1,0 +1,24 @@
+{
+  "name": "enrichlayer",
+  "version": "1.0.0",
+  "description": "56 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "author": {
+    "name": "Enrich Layer",
+    "email": "support@enrichlayer.com",
+    "url": "https://enrichlayer.com"
+  },
+  "homepage": "https://enrichlayer.com/docs",
+  "repository": "https://github.com/enrichlayer/skills",
+  "license": "MIT",
+  "keywords": [
+    "enrichlayer",
+    "b2b-data",
+    "enrichment",
+    "prospecting",
+    "recruiting",
+    "revops",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

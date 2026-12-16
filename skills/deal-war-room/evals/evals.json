@@ -1,0 +1,67 @@
+[
+  {
+    "id": "dwr-single-account",
+    "prompt": "Build a deal war room for northwind.example. We sell data infrastructure, so focus on engineering and data leaders.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Checks credit balance and quotes an estimate above 20 credits before running the batch",
+      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\", once with at_date about six months before today, and keeps snapshot_date/growth_window_label aligned",
+      "Passes coy_name_match=\"exclude\" to enrich_employee_list and keeps only stakeholders whose experiences[] match the account company_linkedin_profile_url with ends_at null",
+      "Uses boolean_role_search with Engineering/Data terms and enrich_profiles=enrich with page_size no greater than 10",
+      "Produces payload JSON and an HTML file with all five tabs via build_war_room.py",
+      "Every signal carries a date and no stakeholder is invented",
+      "Calls enrich_company_profile with funding_data=\"include\", extra=\"include\" and use_cache=\"if-present\"",
+      "Adds dated updates[] items from the already-fetched company profile to Signals without extra calls"
+    ]
+  },
+  {
+    "id": "dwr-warm-paths",
+    "prompt": "Here's my Connections.csv. Make a war room for https://www.linkedin.com/company/globex and show who I know there.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Skips enrich_company_lookup because a company URL was supplied",
+      "Runs parse_connections.py locally with --company set to the account name and does not upload the CSV",
+      "Relationship Map rows reference matched connections with match type",
+      "States that the employee list is a single page and may be incomplete"
+    ]
+  },
+  {
+    "id": "dwr-work-email-pending",
+    "prompt": "Add work emails for the top three stakeholders in the Northwind war room.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_work_email"
+    ],
+    "assertions": [
+      "Quotes up to 9 credits and notes refunds for not-found emails",
+      "Marks HTTP 202 results as pending (async) instead of guessing addresses",
+      "Does not call personal email tools without explicit opt-in"
+    ]
+  },
+  {
+    "id": "dwr-import-dossier",
+    "prompt": "Here is my account-dossier JSON for globex.com \u2014 turn it into a deal war room without re-buying the company data.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Reuses dossier_json firmographics, headcount, funding, updates and open roles with their original dates",
+      "Skips enrich_company_lookup, enrich_company_profile, enrich_employee_count and enrich_job_search for that account",
+      "Quotes the reduced estimate (about 66 credits for the committee list)",
+      "Passes coy_name_match=\"exclude\" to enrich_employee_list and post-filters by company URL"
+    ]
+  }
+]

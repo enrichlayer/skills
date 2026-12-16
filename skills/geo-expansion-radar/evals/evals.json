@@ -1,0 +1,59 @@
+[
+  {
+    "id": "geo-basic",
+    "prompt": "Which of acme.example and globex.example are hiring in the UK (geo_id 101165590, GB) without an office there?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_person_search"
+    ],
+    "assertions": [
+      "Resolves domains with enrich_company_lookup enrich_profile=\"skip\"",
+      "Calls enrich_job_search with geo_id=\"101165590\" as a quoted string",
+      "Checks locations[].country for GB and only calls enrich_person_search when postings > 0 and no GB office",
+      "Reads total_result_count to classify NEW GEO vs EARLY"
+    ]
+  },
+  {
+    "id": "geo-missing-id",
+    "prompt": "Which of these companies are expanding into London? linkedin.com/company/acme",
+    "expected_tools": [],
+    "assertions": [
+      "Stops and asks the user for a numeric geo_id before spending credits",
+      "Never guesses a geo_id from the city name",
+      "Explains that London is not in the verified geo_id table and asks for the numeric ID instead of guessing"
+    ]
+  },
+  {
+    "id": "geo-lead",
+    "prompt": "Expansion radar for Germany (geo_id 101282230, DE) on linkedin.com/company/acme and linkedin.com/company/globex, and find the expansion lead.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_profile",
+      "enrich_job_search",
+      "enrich_person_search",
+      "enrich_employee_list"
+    ],
+    "assertions": [
+      "Calls enrich_employee_list with coy_name_match=\"exclude\" and page_size=\"3\" only after confirming the extra cost",
+      "Post-filters leads by normalized company_linkedin_profile_url with ends_at null",
+      "Reports 0 postings as 0 LinkedIn postings in target geo"
+    ]
+  },
+  {
+    "id": "geo-verified-table",
+    "prompt": "Which of acme.example and globex.example are expanding into the United Kingdom?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_job_search"
+    ],
+    "assertions": [
+      "Resolves United Kingdom to geo_id \"101165590\" from the verified geo_id table without asking the user",
+      "Does not claim to accept discovery filters; works only on the supplied companies",
+      "Calls enrich_job_search with geo_id=\"101165590\" as a quoted string"
+    ]
+  }
+]
