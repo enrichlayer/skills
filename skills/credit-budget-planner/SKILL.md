@@ -24,7 +24,7 @@ Pricing table applied (24 active tools):
 
 | Tool | Cost |
 |---|---|
-| `enrich_company_profile` | 1 base; officially +1 each `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra`; +1 with `use_cache="if-recent"`. Live account billing occasionally bundles below this additive ceiling — still estimate at the documented stack. |
+| `enrich_company_profile` | 1 base; officially +1 each `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra`; +1 with `use_cache="if-recent"`. Live account billing occasionally bundles below this additive ceiling (the 5-flag stack has billed 5 live) — still estimate safely at the documented ceiling (≤ 6 for all 5 flags). |
 | `enrich_company_lookup` | 2 — charged on 200 even with no match; +1 with `enrich_profile="enrich"` |
 | `enrich_company_id_lookup` | 0 |
 | `enrich_company_picture` | 0 |
@@ -58,10 +58,10 @@ The deprecated student-list tool is never priced or recommended.
 2. **Fill volumes:** per step, `calls` and `results_per_call`. Propagate counts (e.g. 200 search URLs → 200 profile calls).
 3. **Price each step** with three scenarios using `expected_match_rate` (m):
    - Fixed-per-call tools: `calls × cost`.
-   - Per-result tools (search, employee list, personal contact/email): best = 0, expected = `calls × results × m × cost`, worst = `calls × page_size × cost`.
+   - Per-result tools (search, employee list, personal contact/email): best = 0, expected = `calls × results × m × cost`, worst = `calls × page_size × cost`. Tools with fixed per-call surcharges (`enrich_employee_list` with `boolean_role_search` +10/call, `sort_by` +50/call, `resolve_numeric_id` +2/call; `enrich_employee_search` +10/call) have best = `calls × fixed_base`, NOT 0 — the fixed base is charged even when 0 employees return; add it to expected and worst too.
    - Charge-on-null tools: same cost in all scenarios (charged regardless).
    - Refund/zero-on-null tools (`enrich_work_email`, `enrich_reverse_phone`): best 0, expected `× m`, worst full.
-4. **Apply modifiers:** `freshness="if-recent"` surcharges; flags like `funding_data="include"` (+1 each); `enrich_profile(s)="enrich"`; employee-list per-call bases (`boolean_role_search` +10, `sort_by` +50, `resolve_numeric_id` +2) plus per-employee surcharges; `at_date` snapshots at 2 (Growth+) or 6 (other plans). Ask the user's plan when `at_date` or employee-list `if-recent` is involved, or quote both.
+4. **Apply modifiers:** `freshness="if-recent"` surcharges; flags like `funding_data="include"` (+1 each); `enrich_profile(s)="enrich"`; employee-list per-call bases (`boolean_role_search` +10, `sort_by` +50, `resolve_numeric_id` +2) plus per-employee surcharges; `at_date` snapshots at 2 (Growth+) or 6 (other plans). Ask the user's plan when `at_date` or employee-list `if-recent` is involved; if the plan tier is unknown, always show Growth+ and other-plans totals side-by-side.
 5. **Live balance:** call `enrich_credit_balance`; read `credit_balance`. The balance lags 5–30 seconds behind charges, so during a batch track a local running spend instead of relying on per-call balance deltas. Compute `remaining = balance − worst`. If worst > balance, propose the max affordable volume.
 6. **Optimize** — list each saving with its credit delta:
    - `enrich_disposable_email` (0) before email tools to drop free/disposable addresses.

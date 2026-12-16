@@ -2,9 +2,9 @@
 
 # Enrich Layer Skills
 
-![Skills: 47](https://img.shields.io/badge/skills-47-19F9D8) ![MCP: mcp.enrichlayer.com](https://img.shields.io/badge/MCP-mcp.enrichlayer.com-19F9D8)
+![Skills: 51](https://img.shields.io/badge/skills-51-19F9D8) ![MCP: mcp.enrichlayer.com](https://img.shields.io/badge/MCP-mcp.enrichlayer.com-19F9D8)
 
-**47 live-verified skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. Every skill runs on Enrich Layer's hosted MCP server (`https://mcp.enrichlayer.com/mcp`) with credit-aware, dated, verifiable output.
+**51 live-verified skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. Every skill runs on Enrich Layer's hosted MCP server (`https://mcp.enrichlayer.com/mcp`) with credit-aware, dated, verifiable output.
 
 [Documentation](https://enrichlayer.com/docs) · [OpenAPI Spec](https://enrichlayer.com/docs/api/v2/openapi.json) · [MCP Setup](https://enrichlayer.com/mcp) · [Get Free Credits](https://enrichlayer.com/auth/register)
 
@@ -24,9 +24,9 @@
 
 ---
 
-## Skills Catalog (47)
+## Skills Catalog (51)
 
-### 1. Sales, Prospecting & Outbound (13)
+### 1. Sales, Prospecting & Outbound (14)
 
 | Skill | What it does |
 |---|---|
@@ -43,6 +43,7 @@
 | [Hiring Intent](./skills/hiring-intent/) | Finds accounts building the team that buys your product, then names the hiring leader. |
 | [Tech Adoption Signals](./skills/tech-adoption-signals/) | Collects evidence-tiered proxies that a company uses a given technology. |
 | [Competitive Displacement Targets](./skills/competitive-displacement-targets/) | Spots vendor-switch windows from new leaders, hiring, and funding signals. |
+| [Conference Attendee Prep](./skills/conference-attendee-prep/) | Triages an event or webinar attendee list into Must-Meet / Worth-a-Chat / Skip with grounded openers. |
 
 ### 2. Account Intelligence, Mapping & Warm Paths (6)
 
@@ -55,7 +56,7 @@
 | [Account Power Map](./skills/account-power-map/) | Maps influence: leadership pairs with shared history and feeder companies. |
 | [Deal War Room](./skills/deal-war-room/) | Builds a self-contained multi-tab HTML deal workspace. |
 
-### 3. Competitive & Venture Diligence (5)
+### 3. Competitive & Venture Diligence (6)
 
 | Skill | What it does |
 |---|---|
@@ -64,8 +65,9 @@
 | [Portfolio Pulse](./skills/portfolio-pulse/) | Monitors portfolio companies for headcount, leadership, and hiring changes. |
 | [Breakout Startups](./skills/breakout-startups/) | Ranks young startups in a sector or city by verified headcount growth. |
 | [Sector Landscape](./skills/sector-landscape/) | Maps a sector into sub-categories populated with real companies and logos. |
+| [Fundraising Investor List](./skills/fundraising-investor-list/) | Ranks investors by who backed your comparable startups, with optional partner mapping. |
 
-### 4. Recruiting & Talent Intelligence (10)
+### 4. Recruiting & Talent Intelligence (11)
 
 | Skill | What it does |
 |---|---|
@@ -79,6 +81,7 @@
 | [Stealth Founder Radar](./skills/stealth-founder-radar/) | Detects people from feeder companies who recently went stealth or founder. |
 | [Hiring Demand Map](./skills/hiring-demand-map/) | Maps live hiring demand for a role keyword across a region or cohort. |
 | [University Alumni Network](./skills/university-alumni-network/) | Profiles a university and finds alumni by degree, role, and location. |
+| [Job Posting Benchmark](./skills/job-posting-benchmark/) | Benchmarks a role's open postings, applicant counts, and JD requirements across 3–6 peers. |
 
 ### 5. RevOps, CRM Hygiene & Historical Forensics (6)
 
@@ -91,7 +94,7 @@
 | [Signup Qualification](./skills/signup-qualification/) | Filters free and disposable signups, then enriches and scores the rest. |
 | [Historical Headcount Audit](./skills/historical-headcount-audit/) | Reconstructs past headcount at specific dates and audits departures. |
 
-### 6. Developer Integrations, Social Resolution & Zero-Credit Utilities (7)
+### 6. Developer Integrations, Social Resolution & Zero-Credit Utilities (8)
 
 | Skill | What it does |
 |---|---|
@@ -99,6 +102,7 @@
 | [Inbound Lead Router](./skills/inbound-lead-router/) | Routes signups to Enterprise, Mid-Market, or Self-Serve and assigns an owner. |
 | [Company Domain Resolver](./skills/company-domain-resolver/) | Resolves a company name or domain to a verified profile, logo, and canonical URL. |
 | [Social-to-B2B Enrichment](./skills/social-to-b2b-enrichment/) | Turns X/Twitter handles or Facebook URLs into full B2B profiles plus employer firmographics and funding. |
+| [Work Email Webhook Handler](./skills/work-email-webhook-handler/) | TypeScript reference handler for async work-email lookups: deduped requests, signed callbacks, idempotent webhooks. |
 | [Role Holder Finder](./skills/role-holder-finder/) | Answers "Who is the &lt;role&gt; at &lt;company&gt;?" for 1–20 accounts. |
 | [Disposable Signup Guard](./skills/disposable-signup-guard/) | Screens signup emails for disposable and free providers. **0 credits** |
 | [Credit Budget Planner](./skills/credit-budget-planner/) | Estimates the credit cost of any planned workflow before running it. **0 credits** |
@@ -106,6 +110,14 @@
 ---
 
 ## Getting Started
+
+### Quick Install (Any Agent Client)
+
+```bash
+npx skills add enrichlayer/skills
+```
+
+Works with Claude Code, Cursor, Codex, Windsurf, Cline, Roo Code, Copilot, Goose, OpenCode, and Gemini CLI. Then connect the MCP server (see [below](#connect-the-mcp-server-only-without-installing-skills)). Client-specific plugin installs follow.
 
 ### Claude.ai / Claude Desktop / Cowork
 
@@ -131,7 +143,7 @@ codex plugin add enrichlayer@enrichlayer-skills
 pi install git:github.com/enrichlayer/skills
 ```
 
-`package.json` exposes `"pi": { "skills": ["./skills"] }`, so all 47 skills register as `/skill:<name>` automatically. Pi reads MCP server configuration from `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` (project) — not `.mcp.json`. Add:
+`package.json` exposes `"pi": { "skills": ["./skills"] }`, so all 51 skills register as `/skill:<name>` automatically. Pi reads MCP server configuration from `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` (project) — not `.mcp.json`. Add:
 
 ```json
 {
@@ -155,15 +167,19 @@ Hosted streamable HTTP:
 claude mcp add --transport http enrich-layer https://mcp.enrichlayer.com/mcp
 ```
 
-With an explicit API key:
+The hosted `https://mcp.enrichlayer.com/mcp` server authenticates via OAuth: enter your API key once in the browser prompt — do not send a raw API key in an `Authorization: Bearer` header to it.
+
+To run the server locally with an explicit API key (stdio):
 
 ```json
 {
   "mcpServers": {
     "enrichlayer": {
-      "type": "http",
-      "url": "https://mcp.enrichlayer.com/mcp",
-      "headers": { "Authorization": "Bearer YOUR_ENRICH_LAYER_API_KEY" }
+      "command": "npx",
+      "args": ["-y", "@enrichlayer/mcp-server"],
+      "env": {
+        "ENRICH_LAYER_API_KEY": "YOUR_ENRICH_LAYER_API_KEY"
+      }
     }
   }
 }
@@ -193,7 +209,7 @@ Every skill follows built-in credit guards: check the balance, filter free and d
 ## Repository Structure
 
 ```text
-skills/<slug>/          SKILL.md, README.md, evals/evals.json (47 skills)
+skills/<slug>/          SKILL.md, README.md, evals/evals.json (51 skills)
 rules/enrichlayer.mdc   Cursor rule
 assets/                 Enrich Layer logo
 .mcp.json               MCP server config (.cursor-mcp.json for Cursor)
@@ -203,6 +219,8 @@ assets/                 Enrich Layer logo
 .cursor-plugin/  .grok-plugin/  .muse-plugin/
 package.json            Pi package manifest (pi.skills -> ./skills)
 scripts/validate.mjs    Repository validator
+scripts/test-snippets.mjs  Unit tests for TypeScript snippets (node --test)
+CONTRIBUTING.md         Contributor guide
 ```
 
 ## Validation
@@ -211,7 +229,7 @@ scripts/validate.mjs    Repository validator
 node scripts/validate.mjs
 ```
 
-Checks skill structure, tool names and MCP parameters, `enrich_employee_count` cache guards, manifests, `package.json`, TypeScript snippets (Node type stripping), README links, public safety, and bundled tests. Requires Node 22.18+ and Python 3.
+Checks skill structure, tool names and MCP parameters, `enrich_employee_count` cache guards, manifests, `package.json`, TypeScript snippets (Node type stripping), README links, public safety, and bundled tests (including `scripts/test-snippets.mjs`). Requires Node 22.18+ and Python 3. See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## License
 

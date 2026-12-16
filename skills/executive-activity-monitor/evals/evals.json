@@ -7,7 +7,9 @@
       "Quotes 2 credits per person and 2 per account before paid calls",
       "Calls enrich_person_profile and enrich_company_profile with use_cache=\"if-recent\"",
       "Parses updates[].posted_on as {day, month, year}",
-      "Every hook includes an exact activities[].link or updates[].article_link"
+      "Every hook includes an exact activities[].link or updates[].article_link",
+      "Labels person activities[] as undated (age unknown) without inventing dates",
+      "When min_likes is set, drops company updates below it and reports how many were filtered out"
     ]
   },
   {

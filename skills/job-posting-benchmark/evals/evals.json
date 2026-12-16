@@ -1,0 +1,37 @@
+[
+  {
+    "id": "job-posting-benchmark-data-engineer",
+    "prompt": "Benchmark our Senior Data Engineer role (acme.example) against globex.example, initech.example, and umbrella.example for the past month.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile", "enrich_job_search", "enrich_job_profile"],
+    "assertions": [
+      "Quotes the search + sampling credit estimate before spending",
+      "Reads search_id from enrich_company_profile with use_cache=\"if-present\"",
+      "Calls enrich_job_search with search_id, keyword, and when=\"past-month\", and reports 10+ when next_page_no is present",
+      "Does not use any job-count endpoint",
+      "Strips raw HTML tags (<br/>, <ul>, <li>, <strong>, <p>) from job_description before extracting requirements",
+      "Renders total_applicants == 200 as 200+",
+      "When a peer returns 0 postings, reports it as possibly recruiting off-LinkedIn and offers a when=\"anytime\" or broader keyword fallback if fewer than 2 companies have postings"
+    ]
+  },
+  {
+    "id": "job-posting-benchmark-applicant-competition",
+    "prompt": "How many applicants are competitors' Account Executive postings getting compared to ours?",
+    "expected_tools": ["enrich_job_search", "enrich_job_profile"],
+    "assertions": [
+      "Extracts total_applicants, seniority_level, employment_type, and job_description from enrich_job_profile",
+      "Does not rely on job_functions or apply_url",
+      "Parses list_date as an ISO YYYY-MM-DD string",
+      "Caps sampling at sample_per_company (default 2, max 5)"
+    ]
+  },
+  {
+    "id": "job-posting-benchmark-jd-differentiators",
+    "prompt": "Compare our Product Designer JD to 3 peers and tell me how to stand out.",
+    "expected_tools": ["enrich_company_profile", "enrich_job_search", "enrich_job_profile"],
+    "assertions": [
+      "Produces a Peer Hiring & Competition table, a Requirements & Skills Matrix, and Positioning & JD Differentiators",
+      "Only lists requirements actually present in the sampled job_description text",
+      "Retries enrich_job_search once on HTTP 503 and marks the company temporarily unavailable on a second failure"
+    ]
+  }
+]

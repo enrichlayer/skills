@@ -11,10 +11,10 @@ Expand a few proven buyers into a short, verified list of similar decision-maker
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `seeds` | Yes | — | 1–3 ideal buyers: profile URLs, X URLs, or first name + last name + company domain. |
+| `seeds` | Yes | — | 1–3 ideal buyers: profile URLs, X URLs, or first name + last name + company domain. Recommend 2–3 seeds: a single seed gives every candidate `overlap_count = 1`, so ranking by overlap is not meaningful. |
 | `target_titles` | No | Inferred from seeds | Title/function keywords, e.g. `CFO`, `VP Finance`, `Controller`. |
 | `exclude_companies` | No | — | Current customers or competitors (names or domains). |
-| `exclude_titles` | No | `intern`, `student`, `assistant` | Title keywords to drop. |
+| `exclude_titles` | No | `intern`, `student`, `assistant` | Title keywords to drop. When seeds are executives/founders, also add content/editorial titles (`content strategist`, `technical writer`, `UX writer`). |
 | `top_n` | No | 5 | Finalists to verify (max 15). |
 | `verify_companies` | No | `false` | Add firmographic ICP checks for finalists' employers. |
 
@@ -36,10 +36,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Workflow
 
-1. Cap seeds at 3. `enrich_credit_balance()`; quote the seed cost; confirm.
+1. Cap seeds at 3; with only 1 seed, note that every candidate will have `overlap_count = 1` and recommend 2–3 seeds. `enrich_credit_balance()`; quote the seed cost; confirm.
 2. Resolve name-only seeds with `enrich_person_lookup(first_name=<first>, last_name=<last>, company_domain=<domain>)`. Unresolved seeds are reported and skipped.
 3. **Harvest:** `enrich_person_profile(profile_url=<seed>, use_cache="if-present")` per seed. Collect `people_also_viewed[]` (`link`, `name`, `summary`, `location`; up to ~57 per profile). Record each seed's current title and function from `experiences[]` with `ends_at == null`.
-4. **Triage (0 credits):** normalize `link` (lowercase, strip query strings and trailing slashes), drop the seeds themselves, and merge duplicates across seeds into `overlap_count`. Parse the `"Title at Company"` snippet in `people_also_viewed[].summary`; drop candidates matching `exclude_companies` or `exclude_titles`.
+4. **Triage (0 credits):** normalize `link` (lowercase, strip query strings and trailing slashes), drop the seeds themselves, and deduplicate peers by normalized `link` only (never by display name — distinct LinkedIn URLs can share a name), merging duplicates across seeds into `overlap_count`. Parse the `"Title at Company"` snippet in `people_also_viewed[].summary`; drop candidates matching `exclude_companies` or `exclude_titles`.
 5. **Score:** `overlap_count` first (seen by ≥ 2 seeds ranks highest), then title/function keyword match to `target_titles` (or the seeds' seniority and function), then location match. Keep the top `top_n` (max 15). Quote `top_n × 1` (+ company checks) and confirm.
 6. **Verify finalists:** `enrich_person_profile(profile_url=<candidate>, use_cache="if-present")`. Confirm the current role from `experiences[]` with `ends_at == null` — `people_also_viewed[].summary` can be stale. Drop finalists whose verified role or employer fails the filters, and say so.
 7. **Company check** (optional): `enrich_company_profile(url=<employer url>, extra="include", use_cache="if-present")` once per unique employer; report industry and size against the ICP.

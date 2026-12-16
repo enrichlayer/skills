@@ -47,6 +47,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 4. **Optional pre-try (only if `try_role_lookup_first=true`):** `enrich_role_lookup(company_name=<name>, role=<role>, enrich_profile="enrich")`. Accept only if the returned profile's current `experiences` entry names this company and contains the role or a synonym; otherwise continue to step 5 (the 3 credits are spent either way).
 5. **Primary — employee list:**
    - Build `boolean_role_search` from role + synonyms with OR and quoted phrases, e.g. `"chief financial officer" OR CFO OR "VP Finance"`. Use only `OR`, `AND`, `NOT`, parentheses, and double quotes.
+   - Avoid ambiguous bare acronyms such as `CRO` (it can match "Conversion Rate Optimization"); prefer explicit quoted phrases such as `"Chief Revenue Officer"`.
    - `enrich_employee_list(url=<url>, coy_name_match="exclude", employment_status="current", boolean_role_search=<expr>, enrich_profiles="enrich", page_size="5", country=<country>)`.
    - Apply the strict `company_linkedin_profile_url` + `ends_at == null` post-filter.
    - Pick the most senior matching title (rank: Chief/C-level > President > SVP/EVP > VP > Head > Director > Manager); ties → mark `ambiguous` and list all.

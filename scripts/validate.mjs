@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = "scripts/validate.mjs";
 const MCP_URL = "https://mcp.enrichlayer.com/mcp";
-const EXPECTED_SKILL_COUNT = 47;
+const EXPECTED_SKILL_COUNT = 51;
 
 // Exact MCP parameter schema for the 23 skill-eligible tools on https://mcp.enrichlayer.com/mcp.
 // The job-count tool is intentionally absent: it is excluded from skills (see AGENTS.md).
@@ -249,9 +249,13 @@ const test = spawnSync("python3", ["-m", "unittest", "skills/deal-war-room/scrip
 });
 if (test.status !== 0) fail(`deal-war-room unittest failed (exit ${test.status}):\n${test.stderr || test.stdout}`);
 
+// 8. Snippet unit tests (mocked fetch, no credits).
+const snippetTests = spawnSync(process.execPath, ["--test", "scripts/test-snippets.mjs"], { cwd: ROOT, encoding: "utf8" });
+if (snippetTests.status !== 0) fail(`snippet tests failed (exit ${snippetTests.status}):\n${snippetTests.stdout}${snippetTests.stderr}`);
+
 if (errors.length) {
   console.error(`Validation failed with ${errors.length} error(s):`);
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log(`OK: ${slugs.length} skills, ${manifestFiles.length} manifests, package.json, snippet strip-types, README links, public-safety scan, and deal-war-room tests passed.`);
+console.log(`OK: ${slugs.length} skills, ${manifestFiles.length} manifests, package.json, snippet strip-types, snippet unit tests, README links, public-safety scan, and deal-war-room tests passed.`);

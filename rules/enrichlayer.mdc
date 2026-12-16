@@ -24,3 +24,6 @@ alwaysApply: false
 - Charge-on-null: `enrich_company_lookup`, `enrich_role_lookup`, `enrich_person_lookup` (unless `similarity_checks="skip"`), and `enrich_reverse_email` (unless `lookup_depth="superficial"`) bill even when no match is found.
 - `enrich_work_email` returns HTTP 202 async when uncached and deducts 3 credits up front even without `callback_url` (refunded if not found); report it as `pending (async)` rather than guessing.
 - Use `enrich_company_lookup` to resolve a known domain; `enrich_company_search` has no domain filter in MCP.
+- All 25 MCP tool parameters are typed `string`: pass quoted values (`page_size="5"`, `employee_count_min="11"`, `funding_amount_min`, `founded_after_year`, `follower_count_min`), never raw JSON integers.
+- `enrich_job_profile`: `job_description` is raw HTML (strip tags before parsing); `total_applicants` caps at 200 — render as "200+".
+- `funding_data[].investor_list[]`: strip invisible Unicode bidi control chars, deduplicate firm aliases within a round, and map `type` strictly (`organization` → firm, `person` → angel, `null` → unknown).

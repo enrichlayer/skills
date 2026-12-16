@@ -46,7 +46,7 @@ async function callApi<T>(path: string, params: Record<string, string | undefine
 
 function normalize(raw: string): { kind: "domain" | "name"; value: string } {
   const v = raw.trim().replace(/\s+/g, " ").toLowerCase();
-  const stripped = v.replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0];
+  const stripped = v.replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#]/)[0] ?? "";
   if (/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(stripped)) return { kind: "domain", value: stripped };
   return { kind: "name", value: v };
 }

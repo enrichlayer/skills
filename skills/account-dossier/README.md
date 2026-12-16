@@ -10,7 +10,7 @@ A one-page, dated brief on a single account: who they are, funding and M&A, head
 
 ## Credit estimate
 
-About 58 credits on Growth+ plans or 62 on other plans (lookup 2, full profile 6, current headcount 1 + `at_date` snapshot 2 / 6, five leaders via `boolean_role_search` with enriched profiles 45, job search 2). Headcount calls always pass `use_cache="if-present"` and `coy_name_match="exclude"`; leaders are post-filtered to people currently at the exact company URL. Total funding comes from `extra.total_funding_amount`, and empty acquisition data is shown as "no acquisition data on file". Add 3 for an opt-in work email (charged up front, refunded if not found; it is async, so it shows as `pending (async)`). You'll be asked to confirm before it runs.
+About 58 credits on Growth+ plans or 62 on other plans (lookup 2, full profile 6 (documented ceiling ≤ 6; live billing has been 5), current headcount 1 + `at_date` snapshot 2 / 6, five leaders via `boolean_role_search` with enriched profiles 45, job search 2). Headcount calls always pass `use_cache="if-present"` and `coy_name_match="exclude"`; leaders are post-filtered to people currently at the exact company URL. Total funding comes from `extra.total_funding_amount`, and empty acquisition data is shown as "no acquisition data on file". Add 3 for an opt-in work email (charged up front, refunded if not found; it is async, so it shows as `pending (async)`). You'll be asked to confirm before it runs.
 
 ## Output preview
 

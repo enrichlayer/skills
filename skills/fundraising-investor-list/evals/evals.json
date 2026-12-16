@@ -1,0 +1,38 @@
+[
+  {
+    "id": "fundraising-investor-list-seed-comparables",
+    "prompt": "We're raising a Seed round for AI sales tooling. Comparables: acme.example, globex.example, initech.example, umbrella.example. Who should we pitch?",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_company_profile"],
+    "assertions": [
+      "Quotes the startup-scan cost before spending credits",
+      "Calls enrich_company_profile with funding_data=\"include\", extra=\"include\", and use_cache=\"if-present\"",
+      "Aggregates funding_data[].investor_list[] instead of relying on VC exit_data",
+      "Ranks investors by comparables backed, then recent rounds, then stage alignment",
+      "Strips invisible Unicode control characters (e.g. U+200E/U+200F) from investor names",
+      "Normalizes firm aliases (e.g. GV / Google Ventures, Sequoia / Sequoia Capital) and deduplicates them within each round before counting",
+      "Sets Type strictly from investor_list[].type: organization as firm, person as angel, null as unknown, never guessed from the name",
+      "Counts rounds from returned funding_data[] entries, not extra.number_of_funding_rounds"
+    ]
+  },
+  {
+    "id": "fundraising-investor-list-partners-opt-in",
+    "prompt": "Take the top 3 firms from that list and find their current partners.",
+    "expected_tools": ["enrich_credit_balance", "enrich_company_lookup", "enrich_employee_list"],
+    "assertions": [
+      "Quotes about 45 credits per firm and asks for confirmation before partner discovery",
+      "Calls enrich_employee_list with coy_name_match=\"exclude\", employment_status=\"current\", a Partner/Principal boolean_role_search, enrich_profiles=\"enrich\", and page_size=\"5\"",
+      "Keeps only people whose experiences[] match the firm company_linkedin_profile_url with ends_at null",
+      "Does not quote a person summary verbatim"
+    ]
+  },
+  {
+    "id": "fundraising-investor-list-undisclosed",
+    "prompt": "Build a Series A investor list from these 5 comparable company profile URLs; some rounds may not list investors.",
+    "expected_tools": ["enrich_company_profile"],
+    "assertions": [
+      "Labels rounds with an empty investor_list[] as \"investor list undisclosed\"",
+      "Uses extra.total_funding_amount first and labels summed round totals \"partial (N undisclosed)\"",
+      "Never invents investors, check sizes, or theses not present in the response"
+    ]
+  }
+]

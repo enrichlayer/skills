@@ -168,7 +168,7 @@ function pickOwner(rules: Rules, segment: string, country: string | null): strin
   if (o.list.length === 0) return "unassigned";
   const i = rrCursor[segment] ?? 0;
   rrCursor[segment] = i + 1;
-  return o.list[i % o.list.length];
+  return o.list[i % o.list.length] ?? "unassigned";
 }
 
 export async function routeLeads(emails: string[], rules: Rules): Promise<Routed[]> {

@@ -47,7 +47,8 @@
       "Prices enrich_employee_list with boolean_role_search + sort_by + country for 3 employees as 10 + 50 + 3*(3 + 3 + 10 + 3) = 117 credits",
       "Adds 3 credits for enrich_profiles=\"enrich\" for a total of 120",
       "Recommends dropping sort_by when recency ordering is not essential and quantifies the saving",
-      "Prices each enrich_employee_count at_date snapshot (with use_cache=\"if-present\") at 2 credits on Growth+ plans and 6 on other plans"
+      "Prices each enrich_employee_count at_date snapshot (with use_cache=\"if-present\") at 2 credits on Growth+ plans and 6 on other plans",
+      "Includes the fixed per-call surcharges (+10 boolean_role_search, +50 sort_by) in the best case even when 0 employees return"
     ]
   },
   {

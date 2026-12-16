@@ -7,7 +7,9 @@
       "Calls enrich_person_profile on the seed with use_cache=\"if-present\" and reads people_also_viewed",
       "Quotes finalist cost before verifying top 5 finalists",
       "Verifies each finalist's current role from experiences with ends_at == null",
-      "Separates the Unenriched Graph Pool from Verified Finalists"
+      "Separates the Unenriched Graph Pool from Verified Finalists",
+      "Notes that a single seed gives every candidate overlap_count = 1 and recommends 2–3 seeds",
+      "Filters off-target roles via exclude_titles and deduplicates peers by normalized link, not display name"
     ]
   },
   {

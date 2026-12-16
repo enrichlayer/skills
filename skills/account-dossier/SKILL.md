@@ -12,7 +12,7 @@ Produce one comprehensive, source-dated brief on a target account so a seller ca
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `company` | Yes | — | Domain (preferred) or company name. |
-| `buyer_titles` | No | `"VP" OR "Head of" OR Director` | Boolean query for the leadership slice / target buyer. |
+| `buyer_titles` | No | `"Chief" OR CEO OR CTO OR Founder OR "Co-founder" OR "VP" OR "Head of" OR Director` | Boolean query for the leadership slice / target buyer. |
 | `headcount_lookback_months` | No | `12` | Compare today vs. this many months ago. |
 | `job_keyword` | No | — | Narrows the open-roles section. |
 | `include_contact` | No | `false` | Opt-in `enrich_work_email` for the chosen buyer. |
@@ -25,14 +25,14 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | `enrich_credit_balance` | 0 | Mandatory pre-flight. |
 | `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain/name → company `url`. |
-| `enrich_company_profile` | 1 base + 1 each for `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra` (= 6); `use_cache="if-recent"` adds 1 | Full profile incl. `updates[]` and `search_id`. |
+| `enrich_company_profile` | 1 base + 1 each for `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra` (= 6; estimate at this documented ceiling of ≤ 6, live billing has been 5); `use_cache="if-recent"` adds 1 | Full profile incl. `updates[]` and `search_id`. |
 | `enrich_employee_count` | Always `use_cache="if-present"` (omitting it returns HTTP 400 on `if-recent` accounts): 1 now + `at_date` snapshot 2 (Growth+) or 6 (other plans) = 3 or 7 | Headcount now vs. `at_date`. |
 | `enrich_employee_list` | 3/emp base + 10 base + 3/emp `boolean_role_search` + 1/emp `enrich_profiles` (single page; `page_size` ≤ 10 when enriched) | Leadership slice. |
 | `enrich_job_search` | 2 per request (single page) | Open roles in the past month. |
 | `enrich_company_picture` | 0 | Optional logo for the header. |
 | `enrich_work_email` | 3 deducted up front, refunded if not found | Opt-in only; always queues asynchronously (HTTP 202) — mark `pending (async)`; result arrives via `callback_url` or the dashboard Work Email Lookup Logs. |
 
-**Estimate:** 2 + 6 + 3 (Growth+; 7 on other plans) + 45 (5 leaders via `boolean_role_search` + `enrich_profiles="enrich"`: `10 + 5×(3 + 3 + 1)`) + 2 = **58 credits (Growth+) or 62 (other plans)**, +3 with contact. Always above 20, so confirmation is required.
+**Estimate:** 2 + 6 + 3 (Growth+; 7 on other plans) + 45 (5 leaders via `boolean_role_search` + `enrich_profiles="enrich"`: `10 + 5×(3 + 3 + 1)`) + 2 = **58 credits (Growth+) or 62 (other plans)**, +3 with contact. The profile is estimated at its documented ceiling (≤ 6; live billing has been 5), so actual spend may be 1 lower. Always above 20, so confirmation is required.
 
 Guardrails: `enrich_credit_balance` first; quote 58–65 credits and confirm; if `enrich_company_lookup` returns null, stop rather than spend more (the 2 credits are already charged); flag "first page only" for single-page list results.
 
@@ -46,7 +46,7 @@ Guardrails: `enrich_credit_balance` first; quote 58–65 credits and confirm; if
 4. **Headcount delta.** `enrich_employee_count(url=<url>, use_cache="if-present", coy_name_match="exclude")` and `enrich_employee_count(url=<url>, at_date=<run date − lookback months, YYYY-MM-DD>, use_cache="if-present", coy_name_match="exclude")`. Keep the same cache policy on both snapshots (never mix `if-present` and `if-recent`). Delta % = (now − then) / then × 100, one decimal. If `then` is 0 or missing, show "n/a".
 5. **Leadership slice.** `enrich_employee_list(url=<url>, coy_name_match="exclude", boolean_role_search=<buyer_titles>, employment_status="current", enrich_profiles="enrich", page_size="5")`. Strictly post-filter: keep a profile only if its `experiences[]` has an entry whose normalized `company_linkedin_profile_url` equals the target URL with `ends_at == null`; drop same-name companies, subsidiaries, and parents. Record name, `headline`, title, start date of current role, tenure in months. Never quote a person's `summary` verbatim (junk/placeholder text has been observed live); ground descriptions in `headline`, `experiences[]`, and `activities[]`.
 6. **Company updates.** From `updates[]`, take the 5 most recent with their `posted_on` dates; summarize each in ≤ 15 words. Do not paraphrase beyond the text.
-7. **Open roles.** `enrich_job_search(search_id=<search_id>, when="past-month"[, keyword=<job_keyword>])`. Group titles by function; list the 5 newest with posting dates.
+7. **Open roles.** `enrich_job_search(search_id=<search_id>, when="past-month"[, keyword=<job_keyword>])`. Group titles by function; list the 5 newest with posting dates. If it returns 0 postings (especially alongside positive headcount growth), write "0 LinkedIn postings returned as of <date> (company may recruit off-LinkedIn)" rather than implying no hiring.
 8. **Target buyer.** Pick the leader whose title best matches `buyer_titles` and the function with the most open roles; give a one-line reason.
 9. **Opt-in contact.** If `include_contact=true`: `enrich_work_email(profile_url=<buyer url>)`; the call always queues (HTTP 202, 3 credits up front, refunded if not found) → mark `pending (async)` and continue.
 10. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its API date (profile fetch date, round `announced_date`, update `posted_on`, job posting date).
@@ -109,7 +109,7 @@ Jane Doe, VP Engineering — 9 of 14 open roles are in engineering. Email: pendi
 | 429 | Back off and retry the same call (max 3 tries). |
 | 503 | Retry once; then render that section as "temporarily unavailable". |
 | Null lookup | Stop after the lookup; report that 2 credits were charged with no match. |
-| Empty section (no funding, no updates, no jobs) | Write "none returned as of <date>"; never fill gaps. |
+| Empty section (no funding, no updates, no jobs) | Write "none returned as of <date>"; never fill gaps. For 0 job postings write "0 LinkedIn postings returned as of <date> (company may recruit off-LinkedIn)". |
 | `enrich_work_email` HTTP 202 | Show "pending (async)"; mention `callback_url` / dashboard delivery; finish the dossier. |
 | `enrich_employee_count` HTTP 400 | `use_cache` was omitted — re-run with `use_cache="if-present"`. |
 | Leader fails company-URL post-filter | Drop it (same-name or subsidiary noise); note how many were dropped. |

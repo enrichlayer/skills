@@ -25,7 +25,7 @@ export interface AutofillResult {
   error?: string;
 }
 
-class EnrichLayerError extends Error {
+export class EnrichLayerError extends Error {
   status: number;
   constructor(status: number, message: string) {
     super(message);
@@ -94,7 +94,7 @@ export async function autofillFromEmail(rawEmail: string): Promise<AutofillResul
   }
 
   try {
-    const domain = email.split("@")[1];
+    const domain = email.split("@")[1] ?? ""; // non-empty: the regex above guarantees one "@"
 
     // 1. Free triage (0 credits): local fast-path + per-domain cache before the API.
     const triage = await triageEmail(email, domain);

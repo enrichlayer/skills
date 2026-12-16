@@ -3,7 +3,7 @@
   "name": "enrichlayer",
   "displayName": "Enrich Layer",
   "version": "1.0.0",
-  "description": "47 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "description": "51 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
   "compat": {
     "source": "native",
     "manifestDir": ".muse-plugin"
@@ -71,6 +71,11 @@
         "enabledDefault": true
       },
       {
+        "id": "conference-attendee-prep",
+        "path": "skills/conference-attendee-prep/SKILL.md",
+        "enabledDefault": true
+      },
+      {
         "id": "contact-job-changes",
         "path": "skills/contact-job-changes/SKILL.md",
         "enabledDefault": true
@@ -121,6 +126,11 @@
         "enabledDefault": true
       },
       {
+        "id": "fundraising-investor-list",
+        "path": "skills/fundraising-investor-list/SKILL.md",
+        "enabledDefault": true
+      },
+      {
         "id": "gtm-context-setup",
         "path": "skills/gtm-context-setup/SKILL.md",
         "enabledDefault": true
@@ -153,6 +163,11 @@
       {
         "id": "inbound-lead-router",
         "path": "skills/inbound-lead-router/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "job-posting-benchmark",
+        "path": "skills/job-posting-benchmark/SKILL.md",
         "enabledDefault": true
       },
       {
@@ -243,6 +258,11 @@
       {
         "id": "warm-intro-paths",
         "path": "skills/warm-intro-paths/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "work-email-webhook-handler",
+        "path": "skills/work-email-webhook-handler/SKILL.md",
         "enabledDefault": true
       }
     ],

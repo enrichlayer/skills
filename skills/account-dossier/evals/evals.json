@@ -10,6 +10,8 @@
       "Renders empty acquisitions.acquired as no acquisition data on file, not 0",
       "Computes headcount delta percentage correctly",
       "Uses search_id with when=\"past-month\" on enrich_job_search",
+      "Default buyer_titles includes C-suite and founders (Chief, CEO, CTO, Founder) as well as VP, Head of and Director",
+      "If enrich_job_search returns 0 postings, writes 0 LinkedIn postings returned as of the date and notes the company may recruit off-LinkedIn",
       "Quotes about 58–62 credits and asks for confirmation"
     ]
   },
