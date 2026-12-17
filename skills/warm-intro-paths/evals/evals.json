@@ -1,70 +1,61 @@
 [
   {
-    "id": "warm-intro-domain-mode",
-    "prompt": "Find warm intro paths from mycompany.com to finance leaders at globex.com.",
+    "id": "warm-intro-url-mode",
+    "prompt": "Here are 5 finance leaders at globex.example and my 5 teammates' profile URLs. Find warm intro paths.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_list",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos",
+      "get_person_profile"
     ],
     "assertions": [
-      "Pulls target leaders with enrich_employee_list using coy_name_match=\"exclude\", enrich_profiles=\"enrich\" and page_size no higher than 10",
-      "Does not pull an arbitrary 10-person team sample; instead runs enrich_person_search(current_company_profile_url=<team url>, past_company_profile_url=<leader past employer url>, page_size=\"3\") per leader employer",
-      "Confirms each search hit with enrich_person_profile(use_cache=\"if-present\") before claiming overlapping tenure",
-      "Quotes credit math as 84 base plus up to 12 per leader-employer pair, with empty searches costing 0",
-      "Keeps only leaders whose experiences[] match the target company_linkedin_profile_url with ends_at null",
-      "Only counts employer overlaps where date ranges intersect by at least 3 months",
-      "Shows overlap start, end and months for each route",
-      "Drafts double-opt-in asks for the top routes"
+      "Resolves globex.example to a company profile URL with search_company_logos(q=\"globex.example\") at 0 credits, keeping the match whose domain.resolved equals the domain",
+      "Calls get_person_profile(profile=<url>) once per leader and teammate with no sections requested",
+      "Quotes the stored-copy estimate as 10 credits and the live-fetch worst case as 100, and waits for confirmation",
+      "Keeps only leaders whose experience[] has an entry with no endDate and a normalized company.url equal to the target URL",
+      "Only counts employer overlaps where date ranges intersect by at least 3 months, and shows overlap start, end and months",
+      "Ranks undated overlaps below date-verified overlaps and labels year-only dates approx (year-only)",
+      "Drafts double-opt-in asks for the top routes and reports the actual total from summed creditCost"
     ]
   },
   {
-    "id": "warm-intro-url-mode",
-    "prompt": "These are my 5 teammates' profile URLs. Who can intro me to Acme's CRO?",
+    "id": "warm-intro-domain-only",
+    "prompt": "Find warm intro paths from our team at acme.example to finance leaders at globex.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_profile",
-      "enrich_company_lookup",
-      "enrich_employee_list"
+      "search_company_logos"
     ],
     "assertions": [
-      "Calls enrich_person_profile with use_cache=\"if-present\" once per teammate URL",
-      "Clamps future year-only ends_at dates to today before computing overlap months",
-      "Ranks undated overlaps below date-verified overlaps",
-      "Excludes the target company itself as a shared employer"
+      "Says plainly that leader search, employee lists and person search are not on v3 yet, so it cannot pull the target's leaders or search the team for shared past employers",
+      "Asks the user for profile URLs of the target leaders and teammates (or a CSV or CRM export) instead",
+      "Does not guess profile URLs, run lookups on invented names, or present inferred people as found",
+      "Spends no paid credits before the user supplies profile URLs"
     ]
   },
   {
     "id": "warm-intro-no-overlap-email",
-    "prompt": "Intro routes into initech.com and get the top leader's work email.",
+    "prompt": "Intro routes into initech.example from these leader and teammate profile URLs, and get the top leader's work email.",
     "expected_tools": [
-      "enrich_company_lookup",
-      "enrich_employee_list",
-      "enrich_work_email"
+      "search_company_logos",
+      "get_person_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Reports no date-verified overlaps honestly when none exist",
-      "Marks the work email pending (async)",
+      "Reports no date-verified overlaps among the supplied profiles honestly when none exist",
+      "Uses find_work_emails(full_name=<leader>, domain=\"initech.example\", limit=3) at 1 credit, 0 when not found",
+      "Presents only a candidate with validity valid as confirmed and labels catchall as unconfirmed",
       "Does not invent connections"
     ]
   },
   {
     "id": "warm-intro-customer-power-map",
-    "prompt": "Power map globex.com and find customer intro paths through our customers acme.com and initech.com.",
+    "prompt": "Power map globex.example from these leader profiles, and check whether these 4 contacts at our customers acme.example and initech.example used to work at Globex.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_list",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos",
+      "get_person_profile"
     ],
     "assertions": [
-      "Treats customer_domains as via_customer routes using enrich_person_search(current_company_profile_url=<customer url>, past_company_profile_url=<target url>)",
-      "Enriches each returned URL with enrich_person_profile(use_cache=\"if-present\") and checks tenure overlap with each target leader",
-      "Quotes about 2 lookup + 3 per returned URL + 1 profile per URL for each customer",
-      "Includes a 0-credit appendix of leader alliances, feeder companies and shared schools labelled inferred",
+      "Checks each supplied customer contact with get_person_profile at 1 credit, confirms the ongoing role matches the customer URL, and finds any ended role at the target URL",
+      "Runs the 3-month overlap check between each customer contact's target tenure and each leader's",
+      "States that v3 cannot search customers for ex-target employees, so only the supplied contacts are checked",
+      "Includes a 0-credit appendix of leader alliances, feeder companies and shared schools labelled inferred, with relatedProfiles used only as unscored adjacent context",
       "Does not compute or display an influence score"
     ]
   }

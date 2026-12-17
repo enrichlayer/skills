@@ -1,22 +1,24 @@
 # Breakout Startups
 
-Sourcing for investors and scouts: search young companies in a sector or city, keep only companies headquartered in your target country, measure verified 6-month headcount growth, and rank them — with an opt-in audit of the top movers for real recent hiring and open roles. Every run states how many companies it ranked out of the total matches.
+Sourcing for investors and scouts: give it a list of young companies (or a few seed startups to expand from), keep only companies headquartered in your target country and in your age and size range, measure dated 6-month headcount growth, and rank them — with open-job counts and funding recency shown as evidence. Every run states how many companies it ranked out of those supplied.
 
 ## Example prompts
 
-- "Find breakout climate-tech startups in Berlin founded after 2021."
-- "Fastest-growing fintech companies in the US with 20–200 employees."
-- "Build a sourcing list of rising healthtech startups in Singapore, audit the top 5."
+- "Rank these Berlin climate-tech startups by growth: gridleaf.example, voltbridge.example, …"
+- "Here's a CSV of 20 US fintechs with 20–200 employees. Which are breaking out?"
+- "Startups like acme.example in Singapore healthtech — find similar ones and rank them."
 
 ## Credit estimate
 
-~105 credits (Growth+) or ~165 (other plans) for a 15-company cohort: search 60 (with an `employee_count_min` floor of 11 to drop tiny shells) and headcounts 45 / 105 (both snapshots use `use_cache="if-present"` + `coy_name_match="exclude"`). Companies whose HQ is outside the target country are dropped for free before the headcount calls. The audit is opt-in at ~125 credits per company (sorted hire sample, funding check, job search); auditing the top 5 brings a run to ~730 / ~790. Confirmed before running.
+~30 credits for a 15-company cohort on stored copies: name and domain resolution is free, then 1 credit per company profile plus 1 when funding data comes back. Companies outside the target country or size range are dropped for free before any paid call. Seeds add 1 credit each. Worst case, if every profile must be fetched live, +9 per profile (~165 for 15). Quoted and confirmed before running; the actual total is reported at the end.
+
+**On v3:** ranking, HQ/age/size filters, headcount growth, funding and open-job counts work. Finding the companies needs your input (a list, CSV/CRM export, or seed startups), because filtered company search is not available yet; the recent-hire sample is not available.
 
 ## Output preview
 
-Ranked 12 of 340 matches (3 dropped: HQ outside DE)
+Ranked 12 of 15 supplied companies (3 dropped: HQ outside DE)
 
-| Rank | Company | Employees (6m ago → now) | 6m growth | Postings (audit) | Flags | Score | As of |
+| Rank | Company | Employees (then → now) | 6m growth | Open jobs | Flags | Score | As of |
 |---|---|---|---|---|---|---|---|
-| 1 | Gridleaf | 38 → 61 | +60.5% | — | — | 68 | 2026-12-15 |
-| 2 | Voltbridge | 22 → 31 | +40.9% | — | — | 53 | 2026-12-15 |
+| 1 | Gridleaf | 38 (2026-06) → 61 (2026-12) | +60.5% | 7 | — | 68 | 2026-12-15 |
+| 2 | Voltbridge | 22 (2026-06) → 31 (2026-12) | +40.9% | 0 | mismatch | 38 | 2026-12-15 |

@@ -1,24 +1,23 @@
 ---
 name: historical-headcount-audit
-description: Reconstruct a company's headcount at specific past dates and optionally audit recent departures with Enrich Layer. Use for "what was their headcount before the layoff", "did they shrink after the acquisition", "quarterly headcount trend", or "who left recently".
+description: Reconstruct a company's headcount around past milestones from its recorded employee-count history (companySize.employeeCountOverTime) and, on request, check a user-supplied list of profile URLs for recent departures. Use for "what was their headcount before the layoff", "did they shrink after the acquisition", "quarterly headcount trend", or "did these people leave".
 ---
 
 # Historical Headcount Audit
 
-Point-in-time headcount forensics: measure employee counts at chosen historical milestones and, on request, pair them with a recent-departures sample.
+Point-in-time headcount forensics: read the company's recorded headcount series, match each chosen milestone to the nearest recorded point, and flag contractions or growth around funding, M&A or suspected layoffs. Reduced scope on v3: counts come only from the dates in `companySize.employeeCountOverTime` (no count at an arbitrary date), and there is no employee list, so the departure audit only checks profile URLs the user supplies.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `company` | Yes | — | Company profile URL, or a domain/name to resolve. |
-| `milestones` | No | Last 8 quarter-ends + today | List of `YYYY-MM-DD` dates with labels (e.g. `pre-Series B`, `post-acquisition`, `suspected layoff`). |
-| `event_dates` | No | — | Known funding / M&A / restructuring dates; the skill derives −90/−30/+30/+90 day checkpoints. |
-| `include_departures` | No | `false` | Opt-in departure audit (`enrich_employee_list`, `employment_status="past"`). |
-| `max_events` | No | `6` | Cap on auto-derived anchor events (most recent first). |
-| `departure_sample` | No | `10` | Number of recent leavers to list (`page_size`). |
-| `departure_profiles` | No | `false` | If true, uses `enrich_profiles="enrich"` (caps `page_size` at 10). |
-| `country` | No | — | Optional country filter for the departure audit. |
+| `company` | Yes | — | Company profile URL, or a domain/name to resolve (free). |
+| `milestones` | No | Last 8 quarter-ends + latest point | List of `YYYY-MM-DD` dates with labels (e.g. `pre-Series B`, `post-acquisition`, `suspected layoff`). |
+| `event_dates` | No | — | Known funding / M&A / restructuring dates; the skill derives −90/−30/+30/+90/+180 day checkpoints. |
+| `max_events` | No | `6` | Cap on auto-derived anchor events shown (most recent first), for readability. |
+| `max_gap_days` | No | `45` | A milestone with no recorded point within this many days shows `n/a`. |
+| `include_departures` | No | `false` | Opt-in departure check on `departure_profiles`. |
+| `departure_profiles` | With `include_departures` | — | Profile URLs of suspected leavers (pasted list, CSV or CRM export). v3 has no employee list, so the skill cannot find leavers itself. |
 
 ## Tools & Credit Budget
 
@@ -26,61 +25,76 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight. |
-| `enrich_company_lookup` | 2 (charged on 200 even on null match) | Only if no profile URL is given. |
-| `enrich_company_profile` | 1 base with `use_cache="if-present"` (+1 per `funding_data`/`acquisitions`) | Current context, funding and acquisition dates to anchor milestones. |
-| `enrich_employee_count` | Always `use_cache="if-present"` + `coy_name_match="exclude"`: 1 for today; each `at_date` snapshot costs 2 (Growth+) or 6 (other plans), confirmed live. Omitting `use_cache` returns HTTP 400 on accounts defaulting to `if-recent`. | One call per milestone with `at_date`, plus one baseline call (1). |
-| `enrich_employee_list` | 3/employee + `sort_by` (`+50`/call, `+10`/employee — e.g. 64 for a single enriched leaver); `country` `+3`/employee; `enrich_profiles="enrich"` `+1`/employee | Opt-in departure audit (`include_departures=true`), one page per call. |
+| `search_company_logos` | 0 | Resolve a domain to the company profile URL. |
+| `search_companies` | 0 | Resolve a name when no domain is given. |
+| `get_company_profile` | 1 base; +1 `funding`, +1 `acquisitions` when non-empty; +9 if fetched live | One call returns `companySize.employeeCountOverTime[]`, `companySize.employeeCount`, `headcountGrowthMetrics`, funding round dates and acquisition dates. |
+| `get_more` | Same as `get_company_profile` | Only if `employeeCountOverTime` or `funding.rounds` is left out of the answer and named in `more`. |
+| `get_person_profile` | 1 base; +9 if fetched live | Opt-in departure check, one call per supplied profile URL. |
 
-Budget example (default, no departures): lookup (2) + profile with `funding_data` and `acquisitions` (3) + baseline count (1) + 9 `at_date` milestone counts (18 on Growth+, 54 on other plans) = **~24 credits (Growth+) or ~60 (other plans)**. Opt-in departures: 10 leavers without `sort_by` = 30 (filter `ends_at` locally); with `sort_by="recently-left"` `50 + 10×13` = 180. Adding `country` adds 30; `enrich_profiles="enrich"` adds 10.
+Every answer carries `creditCost`; sum it and report the actual total next to the estimate. 404s and errors are free.
+
+Budget example (default, no departures): resolution (0) + profile with `funding` and `acquisitions` (3) = **~3 credits** from the stored copy; worst case **12** if the profile has to be fetched live. Every milestone reads from the same series, so more milestones cost nothing extra. Opt-in departures on 10 supplied profiles: +10 (worst case +100 live) → **~13 credits**, worst case 112.
 
 Guardrails:
-- Run `enrich_credit_balance` first; confirm with the user if the estimate exceeds 20 credits.
-- `enrich_company_lookup` charges even when nothing matches — skip it when a URL is supplied.
-- **Single-page limit:** `enrich_employee_list` returns one page per MCP call; with `enrich_profiles="enrich"`, `page_size` is capped at 10. The departure list is a recent sample, not a full census.
+- There is no credit-balance tool. Quote the estimate (stored-copy price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits — in practice, before any departure check of 6+ profiles.
+- Resolve names and domains with the free search tools; never guess a profile URL.
+- Not available on v3 yet: headcount at an arbitrary past date and employee lists. The skill uses the nearest recorded point (shown with its own date, never interpolated) and only checks user-supplied profiles. It does not guess leavers or run extra paid calls to find them.
 - Counts are derived from public profile data and can lag real-world changes; treat them as directional.
 
 ## Workflow
 
-1. **Pre-flight.** `enrich_credit_balance`; estimate = profile + 1 baseline + (#milestones × 2 on Growth+ or × 6 on other plans) (+2 if lookup); only with `include_departures`: + departure_sample × 3 (or 50 + departure_sample × 13 with `sort_by`), `+3`/leaver with `country`, `+1`/leaver with `enrich_profiles="enrich"`. Confirm if > 20.
-2. **Resolve.** If only a name/domain: `enrich_company_lookup(company_domain=..., company_name=...)`. Stop if null.
-3. **Anchor events.** `enrich_company_profile(url=..., funding_data="include", acquisitions="include", use_cache="if-present")`. Collect announced funding round dates and acquisition dates from the response plus any user-supplied `event_dates`.
-4. **Build milestones.** Keep at most `max_events` (default 6) auto-derived events, most recent first. If `funding_data[]` has more than 6 rounds, list the extra rounds, re-quote the estimate with them included, and add them only after the user confirms. For each event date `E`, add `E−90d`, `E−30d`, `E+30d`, `E+90d`, `E+180d` (skip future dates). If no events, use the last 8 calendar quarter-ends plus today. Deduplicate and sort ascending; format as `YYYY-MM-DD`.
-5. **Measure.** For each milestone call `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", at_date="YYYY-MM-DD", employment_status="current")`. Also call `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", employment_status="current")` once without `at_date` for today's baseline. Keep the same cache policy for every point — never mix policies within one series.
-6. **Compute deltas.** For consecutive points: `delta = count_t − count_{t−1}`, `pct = delta / count_{t−1} × 100` (1 decimal). For each event: `pre = count(E−30d)`, `post = count(E+90d)`, `event_impact_pct = (post − pre)/pre × 100`.
-7. **Flag patterns.**
-   - `CONTRACTION`: any quarter-over-quarter drop ≤ −5% or any 90-day drop ≤ −8%.
+1. **Estimate.** Default run: 3 credits (worst case 12 live). With `include_departures`: + 1 per supplied profile (worst case +10 each). Quote it; confirm if more than five paid calls or above 20 credits.
+2. **Resolve.** URL given → use it. Domain → `search_company_logos(q="acme.example")`, keep the match whose `domain.resolved` equals the domain. Name only → `search_companies(q="Acme")`, pick by domain, location and size, and say when several match. Stop if nothing matches (free).
+3. **Fetch.** `get_company_profile(url="https://www.linkedin.com/company/acme-example", funding="include", acquisitions="include")`. Pass `maxAgeSeconds=604800` only if the user asks for this week's data (likely +9). If `more` names `employeeCountOverTime` or `funding.rounds`, re-quote and call `get_more(cursor=...)` once per needed cursor.
+4. **Anchor events.** Collect `funding.rounds[].announcedDate` (with `fundingType`), `acquisitions.acquired[].announcedDate`, `acquisitions.acquiredBy.announcedDate`, plus user `event_dates`. Year-only or month-only dates stay approximate: anchor on the first day of the period and mark the event `approx`.
+5. **Build milestones.** Show at most `max_events` auto-derived events, most recent first; list any extra rounds and add them if the user asks (no extra cost). For each event date `E`, add `E−90d`, `E−30d`, `E+30d`, `E+90d`, `E+180d` (skip future dates). If no events and no `milestones`, use the last 8 calendar quarter-ends plus the latest recorded point. Deduplicate, sort ascending, format `YYYY-MM-DD`.
+6. **Match to recorded points.** For each milestone take the `employeeCountOverTime[]` point with the nearest `date`; show that point's own date and the gap in days. Gap > `max_gap_days`, or milestone before the first point → `n/a`. Never interpolate between points. If two milestones map to the same point, keep both rows but note the shared point (the delta between them is not a measurement).
+7. **Compute deltas.** For consecutive distinct points: `delta = value_t − value_{t−1}`, `pct = delta / value_{t−1} × 100` (1 decimal). For each event: `pre` = point matched to `E−30d`, `post` = point matched to `E+90d`, `event_impact_pct = (post − pre)/pre × 100`; skip when either is `n/a` or both map to the same point.
+8. **Flag patterns.**
+   - `CONTRACTION`: any drop ≤ −5% between points ~a quarter apart, or ≤ −8% within 90 days.
    - `POST_EVENT_GROWTH`: event_impact_pct ≥ +10%.
    - `POST_MA_SHRINK`: event_impact_pct ≤ −5% after an acquisition.
    - `FLAT`: all deltas within ±2%.
-8. **Departure audit (opt-in, `include_departures=true`).** Default (low cost): `enrich_employee_list(url=..., coy_name_match="exclude", employment_status="past", page_size="<departure_sample>", enrich_profiles="skip"|"enrich", country=...)` and sort by `ends_at` locally. Add `sort_by="recently-left"` (`+50` per call, `+10` per employee) only if the user confirms the surcharge. Every row returned with `employment_status="past"` is a leaver: keep it even when its `ends_at` is a year-only `{day: 31, month: 12, year: YYYY}` placeholder — show the leave date as `"YYYY (year-only)"`. Year-only `ends_at` is only ignored when confirming *current* employment elsewhere, never as a reason to drop a past departure. Group leavers by title function (Eng, Sales, G&A, etc.) where titles are returned; note leave dates when present.
-9. **Report.** Stamp each count with its `at_date` and the retrieval date. Never fabricate signals or fields; if a count is null, show `n/a` and exclude it from deltas.
+   Also show `headcountGrowthMetrics` (`quarterlyGrowthRate`, `annualGrowthRate`, `trend`, `velocity`, `lastComputedAt`) when present, and `companySize.employeeCount` as today's listed employee profiles, labelled separately from the series.
+9. **Departure check (opt-in, `include_departures=true`).** Not available on v3 yet: finding leavers (employee list). Say so, and ask for `departure_profiles` if none were supplied; without them, skip this section. For each URL: `get_person_profile(profile="https://www.linkedin.com/in/example-cfo")`. Find `experience[]` entries whose `company.url` matches the company URL (normalize trailing slashes and `www.`; same-name companies are a different company). Classify: `left` (latest matching entry has `endDate`), `still current` (an entry with no `endDate`), `no match` (company not in history). Show `endDate` as given (`2026` → "2026 (year-only)"). Group leavers by `jobFunction`, else by `title`. Note the current employer from `currentCompanies[]`. This is a check of the supplied list, not a census.
+10. **Report.** Stamp each count with its recorded point date and the profile's `meta.updatedAt`. Report `creditCost` total vs estimate. Never fabricate points or fields; a missing series means "not on file".
 
 ## Output Format
 
 ```markdown
-## Headcount audit — Example Co (retrieved 2026-12-15 UTC)
-| Date | Label | Headcount | Δ | Δ % |
-|---|---|---|---|---|
-| 2025-12-31 | Q4-25 | 412 | — | — |
-| 2026-03-31 | Q1-26 | 398 | −14 | −3.4% |
-| 2026-06-30 | post-layoff +30d | 351 | −47 | −11.8% |
+## Headcount audit — Acme (profile updated 2026-12-10 UTC)
+| Milestone | Label | Point date | Gap | Headcount | Δ | Δ % |
+|---|---|---|---|---|---|---|
+| 2025-12-31 | Q4-25 | 2026-01-01 | 1d | 412 | — | — |
+| 2026-03-31 | Q1-26 | 2026-04-01 | 1d | 398 | −14 | −3.4% |
+| 2026-06-30 | post-layoff +30d | 2026-07-01 | 1d | 351 | −47 | −11.8% |
+| 2026-08-15 | board check-in | — | >45d | n/a | — | — |
 
+Current listed employee profiles: 344 · Growth metrics: annual −14.2%, trend declining (computed 2026-12-01)
 Flags: CONTRACTION (Q2-26)
-### Recent departures (opt-in; sample of 10, one page)
-| Name | Last title | Left | Function |
-|---|---|---|---|
+Points come from recorded history only; no counts at arbitrary dates.
+
+### Departure check (3 supplied profiles; not a full list)
+| Name | Last title | Left | Function | Now at |
+|---|---|---|---|---|
+| Example CFO | CFO | 2026-05 | Finance | Example Co |
+
+Credits: estimate 6 · actual 6 (sum of creditCost)
 ```
 
 ```json
 {
-  "company_url": "https://www.linkedin.com/company/example",
-  "retrieved_at": "2026-12-15",
-  "series": [{"date": "2026-03-31", "label": "Q1-26", "headcount": 398, "delta": -14, "delta_pct": -3.4}],
-  "events": [{"type": "funding", "date": "2026-02-10", "pre": 405, "post": 360, "impact_pct": -11.1}],
+  "company_url": "https://www.linkedin.com/company/acme-example",
+  "updated_at": "2026-12-10T08:00:00Z",
+  "series": [{"milestone": "2026-03-31", "label": "Q1-26", "point_date": "2026-04-01", "gap_days": 1, "headcount": 398, "delta": -14, "delta_pct": -3.4}],
+  "events": [{"type": "funding", "funding_type": "series_b", "date": "2026-02-10", "pre": 405, "post": 360, "impact_pct": -11.1}],
+  "employee_count_now": 344,
+  "headcount_growth_metrics": {"annualGrowthRate": -0.142, "trend": "declining", "lastComputedAt": "2026-12-01"},
   "flags": ["CONTRACTION"],
-  "departures": [{"profile_url": "...", "title": "Account Executive", "ended": "2026-05", "function": "Sales"}],
-  "credits_used_estimate": 54
+  "departures": [{"profile_url": "https://www.linkedin.com/in/example-cfo", "title": "CFO", "ended": "2026-05", "function": "Finance", "status": "left"}],
+  "not_available_on_v3": ["headcount at arbitrary dates", "employee list for departures"],
+  "credits_estimate": 6,
+  "credits_actual": 6
 }
 ```
 
@@ -88,10 +102,11 @@ Flags: CONTRACTION (Q2-26)
 
 | Condition | Action |
 |---|---|
-| 401 | Invalid API key — ask user to reconnect. |
-| 403 | Insufficient credits — stop and show balance. |
-| 404 | Company URL not found — ask for a corrected URL. |
-| 429 | Back off exponentially, retry up to 3 times, resume remaining milestones. |
-| 503 | Retry once; otherwise mark the milestone `retry_later`. |
-| Empty/null | Null count → `n/a`; empty departure list → "no recent leavers returned". Null lookup → stop (credits already spent; tell the user). |
-| Pending `enrich_work_email` | Not used by this skill. |
+| 400 | Bad parameter (e.g. malformed URL) — fix the input and retry once; not charged. |
+| 401 | Invalid API key — ask the user to reconnect. |
+| 403 | Out of credits or no access — stop and report what finished. |
+| 404 | Company or person not found (free) — ask for a corrected URL; mark that departure row `not found`. |
+| 409 | Fresh copy unavailable; stored copy older than `maxAgeSeconds`. Retry later or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds` and label the data's age. Not charged. |
+| 429 | Back off exponentially, retry up to 3 times, then resume remaining departure profiles. |
+| 5xx | Retry once; otherwise mark the row `retry_later`. Not charged. |
+| Empty series | No `employeeCountOverTime` → say "headcount history not on file"; show `companySize.employeeCount` and `companySize.range` only, no deltas. |

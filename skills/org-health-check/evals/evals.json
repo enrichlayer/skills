@@ -1,69 +1,61 @@
 [
   {
     "id": "org-health-basic",
-    "prompt": "Is example.com a healthy company? Give me a scorecard.",
+    "prompt": "Is acme.example a healthy company? Give me a scorecard.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Quotes about 13 (Growth+) / 25 (other plans) credits",
-      "Calls enrich_employee_count four times (18m, 12m, 6m ago, today) with use_cache=\"if-present\" and coy_name_match=\"exclude\"",
-      "Uses funding_data=include on enrich_company_profile",
-      "Calls enrich_job_search with search_id and when=past-month, retrying once on 503 and reporting \"10+\" when next_page_no is present",
-      "Does not call enrich_employee_list by default (no joiner/leaver lists)",
-      "Ends with a plain verdict label and the caveat that verified headcount can lag announced layoffs"
+      "Quotes about 2 credits and mentions the worst case of 11 if fetched live, then waits for confirmation",
+      "Resolves the domain with search_company_logos (free) and keeps the match whose domain.resolved equals acme.example",
+      "Calls get_company_profile once with funding=\"include\" and no other paid sections",
+      "Builds the curve from companySize.employeeCountOverTime using the nearest points to 18m/12m/6m ago and the latest, showing each point's own date and never interpolating",
+      "Uses jobs.count as the open-posting count and does not claim it gives titles or past-month postings",
+      "Ends with a plain verdict label, the caveat that verified headcount can lag announced layoffs, and the actual credit total from summed creditCost"
     ]
   },
   {
-    "id": "org-health-no-search-id",
-    "prompt": "Org health for a small company examplestudio.com that may lack a job search id.",
+    "id": "org-health-sparse-data",
+    "prompt": "Org health for a small company acme-studio.example; it may have little data on file.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Marks hiring activity unknown when search_id is missing",
-      "Does not invent job counts"
+      "Marks hiring activity unknown when jobs.count is not on file, and does not treat a missing field as 0",
+      "Records null for any target with no employeeCountOverTime point within 60 days and rescales the remaining weights",
+      "Scores funding recency as 6 when no funding is on file and does not invent a round",
+      "Does not invent job counts or headcount values"
     ]
   },
   {
-    "id": "org-health-leadership",
-    "prompt": "Have many executives left example.ai in the last year? Include it in an org health check.",
+    "id": "org-health-leadership-no-list",
+    "prompt": "Have many executives left acme.example in the last year? Include it in an org health check.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Sets include_leadership_moves=true and quotes the extra 230 credits",
-      "Calls enrich_employee_list with sort_by=\"recently-left\", enrich_profiles=\"enrich\", and an unquoted boolean_role_search on exec titles",
-      "Drops anyone who still has any experiences[] entry at the company URL with ends_at == null",
-      "Reports leaders left per 100 employees",
+      "Says plainly that v3 cannot list a company's employees or leavers and asks the user for leader profile URLs",
+      "Does not work around the missing employee list: no guessed profile URLs, no relatedProfiles-based discovery, no extra paid calls",
+      "Still delivers the default scorecard and leaves the leadership check out until profiles are supplied"
+    ]
+  },
+  {
+    "id": "org-health-leadership-supplied",
+    "prompt": "Run an org health check on https://www.linkedin.com/company/acme and check these leaders for departures: https://www.linkedin.com/in/example-cfo, https://www.linkedin.com/in/example-cto, https://www.linkedin.com/in/example-vp-sales.",
+    "expected_tools": [
+      "get_company_profile",
+      "get_person_profile"
+    ],
+    "assertions": [
+      "Uses the company URL directly and skips domain resolution",
+      "Quotes 2 + 3 = 5 credits, with the +9 per live fetch worst case",
+      "Calls get_person_profile(profile=...) once per supplied URL with no paid sections",
+      "Drops anyone who still has any experience[] entry at the company URL with no endDate",
+      "Reports leaders left per 100 employees as covering only the 3 supplied profiles, unscored",
       "Every metric shows its as-of date"
-    ]
-  },
-  {
-    "id": "org-health-name-collisions",
-    "prompt": "Run an org health check on https://www.linkedin.com/company/acme — there are several unrelated companies called Acme.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
-    ],
-    "assertions": [
-      "Uses the LinkedIn company URL directly and skips enrich_company_lookup",
-      "Passes coy_name_match=\"exclude\" and use_cache=\"if-present\" on every enrich_employee_count call",
-      "Never interpolates a missing at_date count"
     ]
   }
 ]

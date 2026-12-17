@@ -1,50 +1,46 @@
 [
   {
     "id": "boomerang-alumni-urls",
-    "prompt": "Here are 10 ex-employee LinkedIn URLs from https://www.linkedin.com/company/acme-example — which are boomerang candidates who left 6-36 months ago?",
+    "prompt": "Here are 10 ex-employee profile URLs from https://www.linkedin.com/company/acme-example — which are boomerang candidates who left 6-36 months ago?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_profile",
-      "enrich_employee_count"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Uses the supplied alumni_urls with enrich_person_profile use_cache=\"if-present\" at 1 credit each",
-      "Quotes about 25 (Growth+) / 45 (other plans) credits",
-      "Drops anyone who still has any experiences[] entry at the Acme URL with ends_at == null",
-      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" now and with an at_date 6 months ago (2 / 6 per snapshot)",
-      "Does not call enrich_employee_list or enrich_person_search"
+      "Calls get_person_profile(profile=...) for each supplied URL with no sections, at 1 credit each from storage",
+      "Quotes about 15 credits for stored copies (10 profiles + 5 employers) and mentions the live-fetch worst case of 150, then waits for confirmation",
+      "Does not claim to check a credit balance",
+      "Drops anyone who still has any experience[] entry at the Acme URL with no endDate",
+      "Calls get_company_profile(url=...) per employer and computes the 6-month delta from companySize.employeeCountOverTime points, showing both points' dates without interpolating",
+      "Reports the actual total from the summed creditCost"
     ]
   },
   {
-    "id": "boomerang-discovery-fallback",
+    "id": "boomerang-no-alumni-list",
     "prompt": "acme.example wants ex-engineers back but has no alumni list. US only; check 3 employers.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_employee_count"
+      "search_company_logos"
     ],
     "assertions": [
-      "Resolves the domain with enrich_company_lookup (2 credits)",
-      "Calls enrich_person_search with country=US, past_company_profile_url, an unquoted past_role_title boolean, and current_role_after / current_role_before set from the 6–36 month window",
-      "Enriches every returned URL and applies the still-employed check",
-      "Checks at most 3 employers"
+      "Says plainly that finding alumni by person search is not available on v3 yet",
+      "Asks the user for alumni profile URLs from their HRIS/ATS or a CSV export instead",
+      "Does not guess profile URLs, use relatedProfiles as alumni, or make extra paid calls to work around the missing search",
+      "If resolving the domain, uses search_company_logos(q=\"acme.example\") at 0 credits"
     ]
   },
   {
     "id": "boomerang-email-optin",
     "prompt": "From these Acme alumni URLs, find boomerang candidates and get their work emails.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_profile",
-      "enrich_employee_count",
-      "enrich_work_email"
+      "get_person_profile",
+      "get_company_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Calls enrich_work_email only for shortlisted alumni and marks results pending (async)",
-      "Never calls enrich_personal_email without explicit consent",
-      "Notes 3 credits per work-email request are refunded if not found"
+      "Calls find_work_emails(full_name=..., domain=..., limit=...) only for shortlisted alumni, using the employer domain from domain.resolved",
+      "Presents only candidates with validity \"valid\" as confirmed and labels catchall as unconfirmed",
+      "Notes 1 credit per lookup, 0 when the person is not found",
+      "Never requests personalEmail or phoneNumber without explicit consent"
     ]
   }
 ]

@@ -1,57 +1,55 @@
 [
   {
     "id": "role-single-company",
-    "prompt": "Who is the CFO at https://www.linkedin.com/company/helio-grid?",
+    "prompt": "Is https://www.linkedin.com/in/example-cfo still the CFO at https://www.linkedin.com/company/helio-grid?",
     "expected_tools": [
-      "enrich_employee_list"
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_employee_list with coy_name_match=\"exclude\", employment_status=\"current\", a boolean_role_search for CFO synonyms, enrich_profiles=\"enrich\", page_size=\"5\"",
-      "Keeps only people whose experiences[] company_linkedin_profile_url matches the target with ends_at == null",
-      "States the cost (10 + 7 per employee returned) and stamps an as-of date"
+      "Calls get_person_profile(profile=\"https://www.linkedin.com/in/example-cfo\") with no paid sections",
+      "Confirms the role only from an experience[] entry with no endDate whose normalized company.url matches the target and whose title matches CFO or a synonym",
+      "States the cost as 1 credit (worst case 10 if fetched live), stamps meta.updatedAt, and reports the summed creditCost"
     ]
   },
   {
-    "id": "role-fallback",
-    "prompt": "Find the Head of Security at Pinecrest Analytics; the employee list returned no matching title.",
+    "id": "role-by-name",
+    "prompt": "Ruth Okafor should be the Head of Security at pinecrest.example. Verify it.",
     "expected_tools": [
-      "enrich_company_lookup",
-      "enrich_employee_list",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos",
+      "find_work_emails",
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_employee_list with a boolean_role_search using OR and quoted phrases and coy_name_match=\"exclude\"",
-      "Falls back to enrich_person_search and budgets enrich_person_profile with use_cache=\"if-present\" (+1 each) because results are URL-only",
-      "Does not call enrich_role_lookup unless the user opted in",
-      "Notes enrich_employee_list returns a single page per MCP call"
+      "Resolves the company URL for free with search_company_logos(q=\"pinecrest.example\") and keeps the match whose domain.resolved equals the domain",
+      "Calls find_work_emails(full_name=\"Ruth Okafor\", domain=\"pinecrest.example\", limit=3) and calls get_person_profile(email=...) only with a candidate whose validity is \"valid\"",
+      "Labels a match \"resolved via work email\" and reports not_found if no valid candidate exists, without guessing a profile URL"
+    ]
+  },
+  {
+    "id": "role-batch-no-candidates",
+    "prompt": "Find the VP Marketing at these 12 companies and get their work emails: acme.example, Helio Grid, Pinecrest Analytics, ...",
+    "expected_tools": [
+      "search_company_logos",
+      "search_companies"
+    ],
+    "assertions": [
+      "Says plainly that finding role holders from the company alone (employee search, role lookup) is not available on v3 yet",
+      "Asks the user for candidate profile URLs, names, or a CRM/CSV export, and marks companies without candidates as needs_candidates",
+      "Does not work around the missing capability: makes no paid calls for companies without candidates and never guesses names, email patterns, or profile URLs",
+      "Does not mention or call a credit-balance check"
     ]
   },
   {
     "id": "role-batch-with-email",
-    "prompt": "Find the VP Marketing at these 12 companies and get their work emails.",
+    "prompt": "Here are profile URLs for the VP Marketing at 12 accounts; confirm each is current and get their work emails.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_employee_list",
-      "enrich_work_email"
+      "get_person_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Calls enrich_credit_balance and quotes up to 540 credits for the employee lists plus up to 36 for work emails",
-      "Asks for confirmation before running",
-      "Reports work emails as \"pending (async)\" (3 credits deducted upfront, refunded if not found) without inventing addresses"
-    ]
-  },
-  {
-    "id": "role-lookup-opt-in",
-    "prompt": "Just use the quick role lookup to find Stripe's CEO.",
-    "expected_tools": [
-      "enrich_role_lookup",
-      "enrich_employee_list"
-    ],
-    "assertions": [
-      "Warns enrich_role_lookup returned null for Stripe's CEO live while still charging 3 credits",
-      "Treats it as an optional pre-try and falls back to enrich_employee_list with coy_name_match=\"exclude\" on a null",
-      "Does not retry enrich_role_lookup with rephrased roles"
+      "Quotes about 12 credits for the profiles plus about 1 per work email returned (about 24 total), and a worst case of 132 if every profile is fetched live",
+      "Asks for confirmation before running because the batch exceeds five paid calls",
+      "Uses workEmail=\"include\" on the profile call and falls back to find_work_emails only when no work address comes back; presents only validity \"valid\" as confirmed and never invents an address"
     ]
   }
 ]

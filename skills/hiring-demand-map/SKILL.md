@@ -1,25 +1,26 @@
 ---
 name: hiring-demand-map
-description: Map live hiring demand for a role keyword across a region or a filter-built cohort of companies using Enrich Layer job listings and sampled job profiles (for side-by-side comparison of named peers, use job-posting-benchmark). Use when asked "who is hiring for X in Y", "map demand for data engineers in Berlin", or "which companies in this sector are hiring sales roles".
+description: Rank a user-supplied or seed-expanded cohort of companies by hiring activity using Enrich Layer company profiles (open posting count, headcount growth) and free post scans for role-keyword hiring mentions; keyword- and region-level job counts are not available on v3 yet. Use when asked "which of these companies are hiring", "map hiring activity across this list", or "who in this sector is growing and hiring data engineers" (for a side-by-side of a few named peers, use job-posting-benchmark).
 ---
 
 # Hiring Demand Map
 
-Quantify and list open roles for a keyword across a region (`geo_id`) or a cohort discovered from `country` / `city` / `industry` filters, using only Enrich Layer job data. To compare a named list of peer companies side by side (hiring, competition, requirements), use `job-posting-benchmark` — this skill does not duplicate that peer table.
+**Reduced scope on v3.** Job search, job listings and job profiles are not available on v3 yet, and neither is filtered company search. This skill therefore cannot count open roles for a keyword in a region, list postings, read applicant counts, or scan job descriptions for pay. What it does instead: for a cohort of companies the user supplies (or that is grown from seed companies via `similarCompanies[]`), it reads each company's total open postings (`jobs.count`, all roles, not filtered by keyword or location), headcount growth, and recent company posts that mention the role keyword alongside hiring language, and ranks the cohort by hiring activity.
+
+To compare a few named peers side by side, use `job-posting-benchmark`; this skill does not duplicate that peer table.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `keyword` | Yes | — | Role keyword, e.g. `data engineer`. Passed as `keyword`. |
-| `geo_id` | One of geo/cohort | — | **Numeric** location ID (e.g. `92000000` for worldwide). Text like "Berlin" is not accepted; ask the user for the numeric ID if unknown. |
-| Company cohort | One of geo/cohort | — | `country` / `city` / `industry` filters used with `enrich_company_search` (a named peer list → `job-posting-benchmark`). |
-| `cohort_size` | No | `10` | Max companies to resolve (caps search credits). |
-| `when` | No | `past-month` | Posting recency window: `yesterday`, `past-week`, `past-month`, `anytime`. |
-| `experience_level` | No | any | `internship`, `entry_level`, `associate`, `mid_senior_level`, `director`. |
-| `job_type` | No | `anything` | `full-time`, `part-time`, `contract`, `internship`, `temporary`, `volunteer`, `anything`. |
-| `flexibility` | No | any | `remote`, `on-site`, `hybrid`, `anything`. |
-| `scan_compensation` | No | `false` | If true, fetch up to N job descriptions to scan for pay text. |
+| Company cohort | One of cohort/seeds | — | Company profile URLs, domains, names, or a CSV/CRM export with one of those columns. Building a cohort from country/city/industry filters is not available on v3 yet. |
+| Seed companies | One of cohort/seeds | — | 1–3 company URLs or domains; the cohort is grown from their `similarCompanies[]`. |
+| `keyword` | No | — | Role keyword, e.g. `data engineer`. Used only to match company posts; it does not filter `jobs.count`. |
+| `region` | No | — | City or country text. Keeps companies whose `location` (HQ) or any `locations[]` entry matches. Does not filter `jobs.count` by location. |
+| `cohort_size` | No | `10` | Max companies profiled (caps paid calls). |
+| `scan_posts` | No | `true` | Free post scan with `get_company_posts`. |
+| `posts_lookback_days` | No | `90` | Only posts with a `publishedDate` inside this window count. |
+| `maxAgeSeconds` | No | `2592000` (30 days) | Lower only when the user asks for fresh data (`604800`); this can trigger live fetches. |
 
 ## Tools & Credit Budget
 
@@ -27,71 +28,83 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight before any multi-call batch. |
-| `enrich_company_search` | 3 per URL returned + 1 per result with `enrich_profiles="enrich"` | Build a cohort from `country`/`city`/`industry` with `employee_count_min="11"`. Cap with `page_size`. |
-| `enrich_company_profile` | 1 base | Read each company's `search_id` (the numeric company ID required by job tools). |
-| `enrich_company_id_lookup` | 0 | Optional: map a known numeric `id` back to a profile URL. |
-| `enrich_job_search` | 2 per page | One page of listings per call; demand = `len(job)`, or `"10+"` when `next_page_no` is present. |
-| `enrich_job_profile` | 2 | Sampled detail: `total_applicants` (competition signal), `seniority_level`, `employment_type`, `job_description` (compensation text). |
+| `search_company_logos` | 0 | Resolve a domain to a profile URL: keep the match whose `domain.resolved` equals the domain. |
+| `search_companies` | 0 | Resolve a company name to a profile URL; pick by domain, location and size, and ask when several match. |
+| `get_company_profile` | 1 base (no sections needed); +9 when fetched live | `jobs.count`, `companySize`, `headcountGrowthMetrics`, `location`, `locations[]`, `similarCompanies[]`, `meta.updatedAt`. |
+| `get_company_posts` | 0 | Recent posts (`title`, `url`, `publishedDate`) for keyword + hiring mentions. |
 
-Budget example: cohort of 10 via enriched search (40, with HQ and `search_id` on each profile) + up to 10 job searches (20) + 5 sampled job profiles (10) = **~70 credits**; geo-only mode = **2 credits** (1 search; a sample of ≤ 10 postings) + 2 per sampled job profile. Each extra filter slice (`geo_id` / `experience_level` / `keyword`) adds 2 per company.
+No sections (`funding`, `exits`, `acquisitions`, `extra`, `activities`) are requested: every field this skill reads is in the base profile.
 
-The job-count endpoint is excluded from this skill (live tests returned `0` / 503 while `enrich_job_search` worked); demand is measured from `enrich_job_search` pages only.
+Budget (stored copies): 1 credit per company profiled.
+- 10 supplied companies: 10 profiles = **~10 credits**; post scans and name/domain resolution are free.
+- 2 seeds grown to a 10-company cohort: 2 seed profiles + 10 candidate profiles = **~12 credits**.
+- Worst case: +9 per profile that must be fetched live (not looked up in the last 30 days, or a small `maxAgeSeconds`): 10 companies → up to 100 credits; 2 seeds + 10 → up to 120.
+- 404s and errors are free.
 
 Guardrails:
-- Call `enrich_credit_balance` first; if the estimate exceeds 20 credits, state the estimate and get explicit user confirmation before running.
-- **Single-page limit:** `enrich_job_search` returns one page per MCP call. Report `len(job)` as the open-role count, and `"10+"` (a lower bound) when the response includes `next_page_no`. To add resolution for busy companies, slice by `geo_id`, `experience_level`, or `keyword` variants only when the user budgets the extra 2 credits per slice.
-- **503 retry:** `enrich_job_search` occasionally returns 503 — retry once after a short pause before marking a row `retry_later`.
-- `geo_id` is numeric only. Never guess an ID from a city name.
-- Salary is **not** a structured field. Compensation can only be found as free text inside a job description from `enrich_job_profile`.
-- No `list_date` input exists in MCP; recency is controlled by `when` (default `past-month`). Each returned `job[].list_date` is an ISO `"YYYY-MM-DD"` string (not a `{day, month, year}` object) — parse it as such for "most recent listing".
-- Use `enrich_job_profile` fields `total_applicants`, `seniority_level`, `employment_type`, and `job_description`. Do not rely on `apply_url` or `job_functions` (unreliable live).
+- There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits.
+- Sum `creditCost` from every answer and report the actual total next to the estimate.
+- `jobs.count` is the number of open postings on the company profile, for all roles and all locations. Never present it as a count for the keyword or region, and never infer titles from it. 0 means none listed there; the company may recruit elsewhere.
+- Post mentions are posts, not job listings. Never present them as open roles.
+- Salary and applicant counts are not available on v3. Do not estimate them.
 
 ## Workflow
 
-1. **Pre-flight.** Call `enrich_credit_balance`. Compute the estimate from the table above and confirm with the user if > 20 credits.
-2. **Resolve the cohort.**
-   - Geo mode: skip to step 3 with `geo_id` only (no `search_id`). The result is a **sample of ≤ 10 postings** for the whole region (one page), not a market count — label it that way.
-   - Filter mode: call `enrich_company_search(country=..., city=..., industry=..., employee_count_min="11", enrich_profiles="enrich", page_size="<cohort_size>")` — the `11` floor drops 2–10 person shells. Read `search_id` from each enriched profile; if a profile lacks it, call `enrich_company_profile(url=..., use_cache="if-present")` (1 credit). **HQ check:** search `country` matches any office — drop companies whose enriched `hq.country` differs from `country` (list them as "HQ outside <country>").
-   - A named list of peer company URLs: point the user to `job-posting-benchmark` instead.
-   - Drop companies with no `search_id`; list them under "Unresolved".
-3. **Measure demand.** For each `search_id` (or the single `geo_id`), call `enrich_job_search(search_id=..., keyword=..., geo_id=..., when=<when, default "past-month">, experience_level=..., job_type=..., flexibility=...)`. Use identical filters for every call so results are comparable; retry once on 503. `open_roles = len(job)`, reported as `"10+"` when `next_page_no` is present. Optionally slice by `geo_id` / `experience_level` / `keyword` variants (2 credits each) when budgeted.
-4. **Keep the sample.** Keep the single returned page as the listing sample (title, URL, location, `list_date` parsed as `"YYYY-MM-DD"`); do not attempt further pages unless slicing was budgeted.
-5. **Sample job profiles.** Pick up to 5 listings across the top companies (confirm the 2-credit cost each) and call `enrich_job_profile(url=...)`. Record `total_applicants` (competition/demand signal), `seniority_level`, and `employment_type`. `total_applicants` caps at `200`: render it as `"200+"`. `job_description` arrives as raw HTML or Markdown — strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings) before scanning. If `scan_compensation=true`, search `job_description` for currency symbols, "salary", "per year", "OTE", or ranges like `90,000–120,000`; quote the exact snippet and mark everything else `not stated`.
-6. **Score demand.** For each company bucket `open_roles`: High (`"10+"`), Medium (5–9), Low (1–4), None (0). Sort by bucket, then by sampled `total_applicants` (lower applicants per role = less competition), then by most recent `list_date`.
-7. **Stamp and report.** Record the UTC run date on every row. Never fabricate listings, counts, IDs, or salary figures; anything not in an API response is reported as unknown.
+1. **Scope check.** If the user asks for job counts or listings by keyword or region with no company list ("who is hiring nurses in Manchester"), say plainly: job search and filtered company search are not available on v3 yet. Ask for a company list (URLs, domains, names, or a CSV export) or 1–3 seed companies. Do not guess companies and do not spend credits until the user supplies them. If the user asks for applicant counts, job descriptions or pay, say those are not available on v3 yet.
+2. **Resolve the cohort (free).** Domains → `search_company_logos(q="acme.example")`; names → `search_companies(q="Acme")`. List anything unresolved or ambiguous under "Unresolved" rather than picking a guess.
+3. **Grow from seeds (optional).** For each seed, `get_company_profile(url="https://www.linkedin.com/company/acme-example")`; collect `similarCompanies[].url`, drop duplicates and the seeds themselves, and keep the first candidates up to `cohort_size`. These are suggestions: each one is verified by its own profile call in step 5 before it is ranked.
+4. **Estimate and confirm.** 1 credit per company to profile (stored copy), worst case +9 each if fetched live. Quote both and wait for confirmation when over five paid calls or 20 credits.
+5. **Profile each company.** `get_company_profile(url=..., maxAgeSeconds=2592000)`. Record:
+   - `jobs.count` (missing → "not on file", never 0)
+   - `companySize.employeeCount`, `companySize.range`
+   - `headcountGrowthMetrics.annualGrowthRate`, `quarterlyGrowthRate`, `trend`, `lastComputedAt`
+   - from `companySize.employeeCountOverTime[]`: the latest point and the point nearest 12 months earlier, each with its own `date` (never interpolate)
+   - `location` (HQ), `locations[]`, `meta.updatedAt`
+   - If `region` is set, drop companies with no HQ or `locations[]` entry matching it and list them as "No office in <region>".
+6. **Scan posts (free).** If `scan_posts` and `keyword` are set: `get_company_posts(url=..., page=1, pageSize=50)`. Keep posts with a `publishedDate` inside `posts_lookback_days` whose `title` contains the keyword (case-insensitive) and a hiring term ("hiring", "join our team", "open role", "we're looking for", "apply"). Record count, newest `publishedDate`, `url`, and a snippet of at most 200 characters. Posts without a `publishedDate` are skipped.
+7. **Score.** Bucket `jobs.count`: High (≥ 20), Medium (5–19), Low (1–4), None listed (0), Not on file (missing). Also show postings per 100 employees (`jobs.count / companySize.employeeCount * 100`) when both are present. Sort by bucket, then postings per 100 employees, then `annualGrowthRate`, then keyword post mentions.
+8. **Stamp and report.** Show the run date (UTC) and each company's `meta.updatedAt`. Report the estimate and the actual credit total from summed `creditCost`. Never fabricate listings, counts, titles or salary figures; anything not in a response is "not on file".
 
 ## Output Format
 
 ```markdown
-## Hiring demand: "data engineer" — past-month (retrieved 2026-12-15 UTC)
-Cohort: 10 companies (country=DE, industry=Software, ≥ 11 employees); 2 dropped — HQ outside DE
-| Company | Open roles | Demand | Latest list_date |
-|---|---|---|---|
-| Example Co | 10+ | High | 2026-12-11 |
+## Hiring activity map — keyword "data engineer" (retrieved 2026-12-15 UTC)
+Cohort: 10 companies (user list; region filter: Berlin; 2 dropped — no office in Berlin)
+Not available on v3 yet: job counts by keyword or region, job listings, applicant counts, pay. `Open postings` is the company-wide total.
 
-Sampled listings: Senior Data Engineer @ Example Co — 48 applicants — "€85,000–€100,000" (JD text)
-For a side-by-side peer comparison of requirements and competition, run `job-posting-benchmark`.
+| Company | Open postings (all roles) | Demand | Per 100 employees | Annual headcount growth | Keyword hiring posts (90 days) | Profile updated |
+|---|---|---|---|---|---|---|
+| Acme Example | 42 | High | 6.1 | +18% (trend: growing) | 2 (latest 2026-12-09) | 2026-12-01 |
 
-(Geo mode prints "sample of ≤ 10 postings" instead of a company table.)
+Post mention: Acme Example, 2026-12-09 — "We're hiring data engineers in Berlin to build…" (url)
+Headcount: 690 on 2026-11 vs 584 on 2025-11 (employeeCountOverTime points)
+For a side-by-side peer comparison, run `job-posting-benchmark`.
+
+Credits: estimate 10 (worst case 100 if fetched live); actual 10.
 ```
 
 ```json
 {
   "keyword": "data engineer",
-  "mode": "filter | geo (sample of <= 10 postings)",
-  "filters": {"geo_id": null, "employee_count_min": "11", "when": "past-month", "experience_level": null, "job_type": "anything", "flexibility": null},
+  "cohort_source": "user_list | seeds",
+  "seeds": [],
+  "region": "Berlin",
   "retrieved_at": "2026-12-15",
+  "not_available_on_v3": ["job search by keyword or region", "job listings", "applicant counts", "compensation"],
   "companies": [
-    {"name": "Example Co", "profile_url": "https://www.linkedin.com/company/example", "search_id": "1234567",
-     "open_roles": "10+", "has_next_page": true, "demand": "High",
-     "sample_jobs": [{"title": "Senior Data Engineer", "url": "...", "location": "...", "list_date": "2026-12-11",
-                      "total_applicants": 48, "seniority_level": "Mid-Senior level", "employment_type": "Full-time"}],
-     "compensation_snippets": ["€85,000–€100,000"]}
+    {"name": "Acme Example", "url": "https://www.linkedin.com/company/acme-example",
+     "jobs_count": 42, "demand": "High", "postings_per_100_employees": 6.1,
+     "employee_count": 690, "size_range": [501, 1000],
+     "headcount_growth": {"annualGrowthRate": 0.18, "quarterlyGrowthRate": 0.04, "trend": "growing", "lastComputedAt": "2026-12-01"},
+     "employee_count_points": [{"date": "2025-11", "value": 584}, {"date": "2026-11", "value": 690}],
+     "keyword_hiring_posts": [{"publishedDate": "2026-12-09", "url": "...", "snippet": "We're hiring data engineers in Berlin…"}],
+     "updated_at": "2026-12-01T00:00:00Z"}
   ],
   "unresolved": [],
-  "dropped_hq_mismatch": [],
-  "credits_used_estimate": 70
+  "dropped_region_mismatch": [],
+  "credits_estimate": 10,
+  "credits_worst_case": 100,
+  "credits_actual": 10
 }
 ```
 
@@ -99,10 +112,11 @@ For a side-by-side peer comparison of requirements and competition, run `job-pos
 
 | Condition | Action |
 |---|---|
+| 400 | Bad parameter (e.g. malformed URL, `pageSize` out of range) — fix the call once; otherwise list the company under "Unresolved". |
 | 401 | API key missing/invalid — ask the user to reconnect the MCP server. |
-| 403 | Out of credits or plan restriction — stop, report balance from `enrich_credit_balance`. |
-| 404 | Company or job URL not found — list under "Unresolved", continue. |
-| 429 | Rate limited — back off (2s, 4s, 8s) and retry up to 3 times, then pause the batch. |
-| 503 | Common on `enrich_job_search` — retry once after a pause; otherwise mark row `retry_later` (never report it as 0 demand). |
-| Empty/null result | Report `0` or `no listings`, never infer demand. Missing `search_id` → unresolved. |
-| Pending `enrich_work_email` | Not used by this skill. |
+| 403 | Out of credits or no access — stop, report the companies finished and the credits used so far. |
+| 404 | Company not found (free) — list under "Unresolved", continue. |
+| 409 | Fresh copy unavailable; error gives `cachedProfileAgeSeconds`. Retry later, or repeat with `maxAgeSeconds` at least that age and label the row with its data age. Not charged. |
+| 429 | Rate limited — back off (2s, 4s, 8s), retry up to 3 times, then pause the batch. |
+| 5xx | Retry once after a pause; otherwise mark the row `retry_later` (never report it as 0 postings). |
+| Field missing | `jobs.count`, growth or posts absent → "not on file", never 0. |

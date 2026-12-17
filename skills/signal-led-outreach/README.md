@@ -4,15 +4,20 @@ Writes one short cold email anchored in a real, dated signal about your prospect
 
 ## Example prompts
 - "Write a cold email to https://www.linkedin.com/in/alex-buyer/ about our billing platform."
-- "Find a recent hook for Sam Lee at ledgerly.io and draft an email; also find their work email."
+- "Find a recent hook for Sam Lee at ledgerly.example and draft an email; also find their work email."
 - "Draft outreach to this VP Ops using only signals from the last 60 days."
 
 ## Credit estimate
-5–7 credits per prospect; +3 if you request a work email (charged up front, refunded when not found; the lookup is async, so it shows as `pending (async)`). Each `activities[]` post is dated for 0 credits by decoding its LinkedIn activity ID (`id >> 22` = epoch ms; for reshares this is the original post date) and must fall inside `signal_window_days`. In-window posts rank first, then dated company `updates[]` and `enrich_job_search` postings; activities that cannot be dated rank last, labelled `undated` and never called recent; the profile `summary` is never quoted and empty `articles[]` are skipped.
+2–3 credits per prospect from stored copies (person profile 1, company profile 1, +1 when the company has funding rounds; posts and activity are free). +1 for a work email (one returned on the profile, or one `find_work_emails` call; 0 when nobody is found). +1 when you give a name and domain instead of a profile URL. Worst case +9 per profile fetched live, so up to about 21–23 credits for one prospect. The actual total is reported from the summed `creditCost`.
+
+Hooks are posts dated by `publishedDate` (or a free activity-ID decode when it is missing) that fall inside `signal_window_days`. Person posts rank first, then company posts, a new role, a funding round, and articles; undated posts rank last and are never called recent. The profile `about` text is never quoted.
+
+**On v3:** person posts, company posts, role changes, funding and work emails all work. Job-listing hooks are not available yet (only an open-posting count, shown as context); a prospect given by name needs a company domain and is resolved only through a valid work email, otherwise supply the profile URL.
 
 ## Output preview
 
-> **Hook:** Company update posted 2026-12-02 on expanding to Germany
+> **Hook:** Company post published 2026-12-02 on expanding to Germany
 > **Subject:** Your Germany launch
-> **Body:** Saw the 2 Dec update on the Germany expansion — …
-> **Work email:** pending (async)
+> **Body:** Saw the 2 Dec post on the Germany expansion — …
+> **Work email:** found (valid)
+> **Credits:** estimate 3 / actual 3

@@ -1,17 +1,20 @@
 # Historical Headcount Audit
 
-Measures a company's headcount at chosen past dates with `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", at_date=...)`, computes deltas around funding, M&A, or suspected layoffs, and lists a sample of recent leavers.
+Reads a company's recorded headcount history from one `get_company_profile(url=..., funding="include", acquisitions="include")` call, matches each milestone (quarter-ends, funding rounds, acquisitions, suspected layoffs) to the nearest recorded point, and computes deltas and flags such as `CONTRACTION` or `POST_MA_SHRINK`. On request it checks a list of profile URLs you supply to see who left and when.
 
 ## Example prompts
-- "What was Example Co's headcount 90 days before and after its Series C?"
-- "Show me a quarterly headcount trend for the last two years for this company URL."
-- "Did they lay people off this summer? Show who left most recently."
+- "What was Acme's headcount 90 days before and after its Series C?"
+- "Show me a quarterly headcount trend for the last two years for acme.example."
+- "Did they lay people off this summer? Here are 10 profile URLs of people we think left — check them."
 
 ## Credit estimate
-Each `at_date` milestone costs 2 credits on Growth+ plans or 6 on other plans, plus 1 for the baseline count and 1–3 for the profile. Typical run (up to 6 auto-derived events, 9 milestones, no departures): **~24 credits on Growth+ or ~60 on other plans**. The departure list is opt-in: 3 per leaver with leave dates sorted locally, or `50 + 13` per leaver with the confirmed `sort_by="recently-left"` surcharge (`+3` each with `country`, `+1` each with enriched profiles). Every count call passes `use_cache="if-present"` and `coy_name_match="exclude"`; leaver lists are post-filtered by company URL.
+Name and domain resolution is free. The headcount series, funding and acquisition dates come from one profile call: 1 base + 1 for `funding` + 1 for `acquisitions` when they return data, so a typical run is **~3 credits**, worst case 12 if the profile has to be fetched live. Extra milestones cost nothing. The departure check is opt-in at 1 credit per supplied profile (worst case 10 live): 10 profiles bring the run to **~13 credits** (worst case 112). The skill quotes the estimate and waits for confirmation before more than five paid calls or 20 credits, then reports the actual total from `creditCost`.
+
+## On v3
+Works: headcount series, growth metrics, funding/M&A anchors and deltas. Needs input: counts only exist at recorded dates (nearest point shown, never interpolated), and leavers cannot be found automatically — supply the profile URLs to check.
 
 ## Output preview
-| Date | Label | Headcount | Δ % |
+| Milestone | Point date | Headcount | Δ % |
 |---|---|---|---|
-| 2026-03-31 | Q1-26 | 398 | −3.4% |
-| 2026-06-30 | post-layoff +30d | 351 | −11.8% |
+| 2026-03-31 | 2026-04-01 | 398 | −3.4% |
+| 2026-06-30 | 2026-07-01 | 351 | −11.8% |

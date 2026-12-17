@@ -1,18 +1,21 @@
 # Account Pulse
 
-A monthly check-in on up to 25 accounts: what verifiably changed in the last 30 days, who to contact, and an opener that cites the evidence.
+A monthly check-in on up to 25 accounts: what verifiably changed in the last 30 days (funding, company posts, role changes of buyers you supply), the current open-posting count, and an opener that cites the evidence.
 
 ## Example prompts
 - "Run an account pulse on these 10 accounts for the security buyer."
-- "What buying triggers happened at acme.com and ledgerly.io this month? We sell to finance."
-- "Pulse my top 25 accounts for RevOps, including recently-left departures."
+- "What buying triggers happened at acme.example this month? We sell to finance. Our contact there is https://www.linkedin.com/in/example-cfo/."
+- "Pulse my top 25 accounts from this CRM export for RevOps, with work emails for the buyers."
 
 ## Credit estimate
-About 4–6 credits per account by default: company profile with funding and dated `updates[]` 2 (`use_cache="if-present"`), `enrich_job_search` 2 (ISO `list_date`), plus 2 for a domain lookup when no LinkedIn URL is given. Only accounts that fire at least one trigger get a buyer lookup (≤ 31: `enrich_employee_list` with `boolean_role_search`, `page_size="3"`, `coy_name_match="exclude"`). New hires / departures are opt-in, up to 140 credits per sort (`sort_by="recently-joined"` / `"recently-left"`); otherwise they are reported as "not checked (opt-in)". Opt-in work emails show as `pending (async)` (3 credits up front, refunded if not found). Confirmation always required.
+About 1–2 credits per account from stored copies: company profile 1, +1 when funding data comes back; activities, the post archive and domain resolution are free. Each supplied buyer adds 1 (+1 per work email returned if you opt in, or 1 for `find_work_emails` when none is returned). Example: 10 accounts, 4 with funding data, 3 buyers → about 17 credits. Worst case adds +9 per profile fetched live (here up to 134), which is likely for accounts not looked up in the last 7 days. The estimate is quoted and confirmed before any paid call; the run reports the actual total.
+
+## On v3
+Funding, dated company posts, open-posting counts and supplied buyers' role changes work. Finding a buyer by role, recent joiners/departures across the company, and job postings by function or date are not available yet: supply buyer profile URLs (e.g. from your CRM) to get a Buyer column.
 
 ## Output preview
 
-| Account | Triggers | Buyer | Opener |
-|---|---|---|---|
-| Example Ledger | Series B (2026-11-20); 6 security jobs | Head of Security | "Congrats on the Series B announced 2026-11-20 …" |
-| Sample Freight | No verified trigger | — (not looked up) | — |
+| Account | Triggers | Open postings | Buyer | Opener |
+|---|---|---|---|---|
+| Example Ledger | Series B (2026-11-20) | 6 | Head of Security (supplied) | "Congrats on the Series B announced 2026-11-20 …" |
+| Sample Freight | No verified trigger | 0 | not supplied | — |

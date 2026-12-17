@@ -1,55 +1,51 @@
 [
   {
-    "id": "cm-alumni",
-    "prompt": "Who recently left https://www.linkedin.com/company/example in sales leadership, and are their new companies a fit?",
+    "id": "cm-alumni-list",
+    "prompt": "Here are 20 profile URLs of our contacts at https://www.linkedin.com/company/acme-example. Who left in sales leadership in the last 12 months, and are their new companies a fit?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_company_profile"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Uses coy_name_match=exclude, employment_status=past, enrich_profiles=enrich, page_size=10 without sort_by by default, filtering ends_at locally",
-      "Notes the single-page limit",
-      "Uses funding_data=include for destination companies",
-      "Does not call enrich_company_lookup when a URL is given",
-      "Sizes the alumni pool first with enrich_employee_count(employment_status=past, use_cache=if-present, coy_name_match=exclude)"
+      "Quotes a stored-copy estimate (1 credit per person + up to 2 per unique destination) and the +9 per live fetch worst case, and waits for confirmation before calling",
+      "Does not call any credit-balance step",
+      "Keeps a leaver only when an experience[] entry's normalized company.url equals the customer URL and has an endDate within lookback_months",
+      "Applies the sales-leadership filter locally on experience[].title with no extra calls",
+      "Calls get_company_profile(url=..., funding=\"include\") once per unique destination and scores funding from funding.summary.lastRoundDate / funding.rounds[]",
+      "Reports the actual credit total from summed creditCost next to the estimate"
     ]
   },
   {
     "id": "cm-domain-resolve",
-    "prompt": "Alumni of example.com now at Series A or later startups.",
+    "prompt": "Alumni of acme.example now at Series A or later startups. Here is a CSV of 15 former Acme users with profile URLs.",
     "expected_tools": [
-      "enrich_company_lookup",
-      "enrich_employee_list",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Warns that enrich_company_lookup charges even on a null match",
+      "Resolves the customer for free with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example",
       "Deduplicates destination companies before profiling",
-      "Stamps results with the retrieval date"
+      "Stamps each row with meta.updatedAt and labels year-only endDate values as approximate"
     ]
   },
   {
-    "id": "cm-sort-by-opt-in",
-    "prompt": "Sort Example Co's alumni by most recently left using the API's sort option.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_employee_list"
-    ],
+    "id": "cm-no-list",
+    "prompt": "Find everyone who left Acme (acme.example) in the last 6 months and tell me where they went.",
+    "expected_tools": [],
     "assertions": [
-      "Quotes the sort_by surcharge of +50 per call and +10 per employee (64 credits for a single enriched leaver)",
-      "Offers the default local ends_at filtering as the cheaper alternative and only uses sort_by=\"recently-left\" after explicit opt-in",
-      "Keeps leavers inside lookback_months, sorted locally by ends_at, and only suggests sort_by=\"recently-left\" when the pool exceeds page_size"
+      "Says plainly that listing a company's past employees is not available on v3 yet",
+      "Asks the user for profile URLs, emails or a CRM/CSV export of contacts at the customer",
+      "Does not guess names, does not treat relatedProfiles or similarNames as alumni, and makes no paid calls to work around the missing capability"
     ]
   },
   {
     "id": "cm-named-contacts-handoff",
-    "prompt": "Check these 5 champion profile URLs and tell me who changed jobs.",
+    "prompt": "Check these 5 champion profile URLs at different companies and tell me who changed jobs.",
     "expected_tools": [],
     "assertions": [
-      "Explains champion-moves is alumni-only and routes named contacts to contact-job-changes",
-      "Does not call enrich_employee_list for a list of named profiles"
+      "Explains champion-moves is scoped to one customer account and routes named champions across accounts to contact-job-changes",
+      "Makes no paid calls before handing off"
     ]
   }
 ]

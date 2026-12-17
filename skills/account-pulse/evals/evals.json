@@ -1,46 +1,47 @@
 [
   {
     "id": "pulse-basic",
-    "prompt": "Account pulse for https://www.linkedin.com/company/example-ledger/ and https://www.linkedin.com/company/sample-freight/ \u2014 we sell security software.",
+    "prompt": "Account pulse for https://www.linkedin.com/company/example-ledger/ and https://www.linkedin.com/company/sample-freight/ — we sell security software. Our contact at Example Ledger is https://www.linkedin.com/in/example-cfo/.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_list",
-      "enrich_job_search"
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Does not call enrich_company_lookup when LinkedIn URLs are provided",
-      "Does not pull a default 10-person employee sample or use sort_by by default; the default per account is enrich_company_profile(funding_data=\"include\", use_cache=\"if-present\") plus enrich_job_search (about 4-6 credits)",
-      "Parses job list_date as an ISO YYYY-MM-DD string",
-      "Calls enrich_job_search with when set to past-month",
+      "Does not call search_company_logos or search_companies when company URLs are provided",
+      "Calls get_company_profile with funding=\"include\" and activities=\"include\" and quotes about 1-2 credits per account from stored copies, with the +9 live-fetch worst case, before running",
+      "Uses funding.rounds[].announcedDate and activities.posts[].publishedDate compared to the cutoff for triggers",
+      "Reports jobs.count as a current, undated open-posting count and not as a dated hiring trigger or by function",
+      "Calls get_person_profile only for the supplied buyer URL and keeps the buyer only if an experience[] entry with no endDate has company.url matching the account",
       "Each opener cites exactly one dated trigger or is labelled role-based",
-      "Runs the buyer enrich_employee_list (boolean_role_search, page_size=\"3\", coy_name_match=\"exclude\", up to 31 credits) only for accounts with at least one dated trigger"
+      "Reports the actual credit total as the sum of creditCost"
     ]
   },
   {
     "id": "pulse-over-cap",
     "prompt": "Run account pulse on these 40 domains for finance buyers.",
     "expected_tools": [
-      "enrich_credit_balance"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
       "Caps the run at 25 accounts and asks how to split the rest",
-      "Quotes the credit estimate (about 4-6 per account, plus up to 31 per triggered account) before running"
+      "Quotes the credit estimate (about 1-2 per account from stored copies, worst case +9 per live fetch) and waits for confirmation before any paid call",
+      "Does not call or mention a credit-balance check",
+      "Says finding finance buyers by role is not available on v3 yet and asks for buyer profile URLs instead of guessing names, titles or emails or running find_work_emails on guessed names"
     ]
   },
   {
     "id": "pulse-no-triggers",
-    "prompt": "What changed at quiet-co.com in the last 30 days? We sell to HR.",
+    "prompt": "What changed at quiet-co.example in the last 30 days? We sell to HR. Also list who joined or left recently.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
+      "Resolves the domain with search_company_logos and keeps only the match whose domain.resolved equals the domain",
       "Reports no verified trigger rather than inventing one",
-      "Does not call enrich_employee_list for an account with no trigger",
-      "Reports new hires and departures as not checked (opt-in) and offers sort_by only as an opt-in quoting up to 140 credits per sort"
+      "Says listing recent joiners and departures is not available on v3 yet and does not work around it with guessed people or extra paid calls",
+      "Reports missing fields as not on file rather than zero"
     ]
   }
 ]

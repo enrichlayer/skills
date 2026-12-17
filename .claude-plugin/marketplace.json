@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.schemastore.org/claude-code-marketplace.json",
   "name": "enrichlayer-skills",
-  "description": "Official Enrich Layer skills & MCP connector for sales, recruiting, VC/M&A diligence, RevOps, and developer workflows.",
+  "description": "Official Enrich Layer skills & MCP connector (v3 tools) for sales, recruiting, VC/M&A diligence, RevOps, and developer workflows.",
   "owner": {
     "name": "Enrich Layer",
     "email": "support@enrichlayer.com"
@@ -10,7 +10,7 @@
     {
       "name": "enrichlayer",
       "source": "./",
-      "description": "57 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup via https://mcp.enrichlayer.com/mcp."
+      "description": "57 skills for B2B enrichment, account research, prospect qualification, org mapping, hiring signals, and contact lookup on the Enrich Layer v3 tools via https://mcp.enrichlayer.com/mcp."
     }
   ]
 }

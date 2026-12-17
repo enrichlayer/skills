@@ -1,29 +1,30 @@
 ---
 name: talent-shortlist
-description: Turn a job description or role brief into a ranked, experience-verified candidate shortlist using Enrich Layer person search and profile enrichment, with optional school/alumni sourcing and an Advisory / Fractional preset for ex-operators from a feeder company. Use when asked to "source candidates for", "build a shortlist", "find engineers/designers/PMs who", "who should we reach out to for this role", "alumni from university X", or "fractional CFO / advisor from feeder company".
+description: Rank a user-supplied list of candidate profile URLs (or a CSV/ATS export) against a job description or role brief, verifying career progression, tenure, skills, school and feeder-company history with Enrich Layer profile enrichment, with an Advisory / Fractional preset for ex-operators of a feeder company. Candidate discovery by search is not available on v3 yet. Use when asked to "rank these candidates", "build a shortlist from this list", "which of these engineers/designers/PMs fit this role", "verify these alumni", or "which of these are fractional CFO / advisor candidates from feeder company X".
 ---
 
 # Talent Shortlist
 
-Convert a role brief into a capped, credit-budgeted shortlist of candidates ranked by verified career progression, tenure, and skills, with a CSV tracker and opt-in outreach. The same chain covers alumni sourcing (school filters) and the Advisory / Fractional preset (ex-operators of a feeder company who now hold active advisory or board roles).
+Convert a role brief plus a candidate list into a capped, credit-budgeted shortlist ranked by verified career progression, tenure, and skills, with a CSV tracker and opt-in outreach. The same chain covers alumni verification (school match from `education[]`) and the Advisory / Fractional preset (ex-operators of a feeder company who now hold active advisory or board roles).
+
+**Reduced scope on v3:** v3 has no person search, employee list, or school profile tool, so this skill cannot discover candidates. The user supplies the candidate pool (profile URLs or usernames, a CSV/ATS export, referrals); the skill enriches, verifies, and ranks it. Optional expansion uses `relatedProfiles[]` from the enriched profiles as unverified suggestions.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `role_brief` | Yes | — | Job description, role title, or free-text brief |
-| `country` | Yes | — | ISO 3166-1 alpha-2 (e.g. `US`, `DE`); required by `enrich_person_search` |
-| `city` / `region` | No | none | Narrows location |
-| `must_have_skills` | No | parsed from brief | Up to 5 skills used in `skills` filter |
-| `target_companies` | No | none | Used as `past_company_name` / `current_company_name` boolean |
-| `school_filter` | No | none | `education_school_name` or `education_field_of_study` |
-| `education_school_profile_url` | No | none | LinkedIn school URL for exact alumni matching (preferred over `education_school_name`) |
-| `education_degree_name` | No | none | e.g. `MBA`, `(Master OR MSc)` |
-| `school_context` | No | `false` | Opt-in `enrich_school_profile` for school name/size context (1 credit) |
-| `past_company_profile_url` | No | none | Feeder company LinkedIn URL (required by the Advisory / Fractional preset; resolve a domain with `enrich_company_lookup`) |
-| `past_role_title` | No | none | Boolean on prior titles; the Advisory / Fractional preset defaults it to `VP OR Chief OR Head OR Director` |
+| `candidates` | Yes | — | Profile URLs or usernames, or a CSV/ATS/CRM export with a profile URL column. Replaces search, which v3 does not have |
+| `country` / `city` | No | none | Checked locally against `location.country` / `location.city`; not a search filter |
+| `must_have_skills` | No | parsed from brief | Up to 5 skills matched against `careerInsight.skills` |
+| `target_companies` | No | none | Company profile URLs or domains; matched against `experience[].company.url` |
+| `school_filter` | No | none | School profile URL (preferred) or school name; matched against `education[].school.url` / `school.name` |
+| `education_degree_name` | No | none | e.g. `MBA`; matched against `education[].degreeName` |
+| `feeder_company` | No | none | Feeder company URL or domain (required by the Advisory / Fractional preset); resolve a domain with `search_company_logos` (free) |
+| `past_role_title` | No | none | Prior-title filter; the Advisory / Fractional preset defaults it to VP / Chief / Head / Director |
 | `preset` | No | `none` | `none` / `advisory` (Advisory / Fractional Preset below) |
-| `shortlist_size` | No | `10` | Used as both search `page_size` and the number of profiles enriched — every URL paid for is opened |
+| `shortlist_size` | No | `10` | Max profiles enriched from the supplied list, in the user's order |
+| `expand_related` | No | `false` | Offer `relatedProfiles[]` from enriched candidates as extra suggestions; each one verified costs a profile call |
 | `contact_opt_in` | No | `none` | `none` / `work` / `work+personal` |
 | `drafts_opt_in` | No | `false` | Generate outreach drafts |
 
@@ -33,80 +34,85 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight before any multi-call batch |
-| `enrich_person_search` | 3 per URL returned | Candidate discovery — **returns URLs only in MCP** (`results[].profile` is `null`) |
-| `enrich_person_profile` | 1 with `use_cache="if-present"`, `skills="include"` +0 (+1 more under `if-recent`) | Mandatory follow-up for every shortlisted URL — search returns no profile data |
-| `enrich_company_lookup` | 2 (charged even on null) | Only when a feeder company is given as a domain |
-| `enrich_school_profile` | 1 | Opt-in `school_context=true` only |
-| `enrich_work_email` | 3 deducted upfront on HTTP 202 (refunded if not found) | Opt-in only; **async-only** — delivered via `callback_url` or dashboard logs |
-| `enrich_personal_email` | 1 per email returned (`email_validation="precise"` +1 per email) | Opt-in only (`work+personal`) |
-| `enrich_disposable_email` | 0 | Filter disposable/free addresses before outreach |
+| `get_person_profile` | 1 base, +1 `careerInsight` (skills, tenure), `activities` 0; +9 per profile fetched live | Enrich every candidate in the capped list |
+| `search_company_logos` | 0 | Resolve a feeder or target company domain to its profile URL |
+| `search_companies` | 0 | Resolve a feeder or target company given by name |
+| `find_work_emails` | 1 (0 when the person is not found) | Opt-in `work` contact for confirmed top N |
+| `get_person_profile` with `personalEmail="include"` | 1 base + 1 per personal email returned | Opt-in `work+personal` only |
+| `get_more` | Same as the lookup that produced the cursor | Only if a list the scoring needs (e.g. `experience[]`) was left out of the answer |
 
-Estimate (defaults, `shortlist_size=10`): search 10 × 3 = 30, enrich 10 × 1 = 10 → **~40 credits** (+10 if profiles must be refreshed under `if-recent`). Feeder domain lookup +2, `school_context` +1. Work email opt-in adds up to 10 × 3 = 30.
+Estimate (defaults, `shortlist_size=10`): 10 profiles × (1 base + 1 `careerInsight`) = **20 credits** from stored copies. Worst case if every profile must be fetched live: +9 each → **110 credits**. Company resolution is free. `expand_related`: +2 per suggestion verified (+9 each if live). Work-email opt-in: up to +1 per confirmed candidate. Personal-email opt-in: 1 + 1 per email returned per candidate.
 
 Rules:
-- Call `enrich_credit_balance` first; abort if balance < estimate.
-- Quote the estimate and get explicit user confirmation for any batch > 20 credits.
-- `enrich_person_search` returns profile URLs only; never rank on search output alone — enrich the capped subset.
-- Do not request contact data unless `contact_opt_in` is set. Never call `enrich_personal_contact` in this skill.
+- There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for explicit confirmation before more than five paid calls or above 20 credits.
+- Use the default `maxAgeSeconds` (30 days); lower it only if the user asks for fresh data.
+- Sum `creditCost` from every answer and report the actual total next to the estimate.
+- Do not request contact sections unless `contact_opt_in` is set. Never include `phoneNumber` in this skill.
 
 ## Workflow
 
-1. **Parse the brief** into: `current_role_title` (unquoted grouped boolean of title variants, e.g. `(staff AND engineer) OR (senior AND software AND engineer)`), `skills` (top must-haves), seniority, location, and optional company/school constraints. Show the parsed filters to the user.
-2. **Pre-flight**: `enrich_credit_balance`; compute estimate; confirm if > 20 credits.
-3. **Search**: `enrich_person_search(country=<country>, current_role_title=<boolean>, page_size="<shortlist_size>")` plus any provided optional filters: `city`, `region`, `skills`, `past_company_name`, `current_company_name`, `past_company_profile_url`, `past_role_title`, `education_school_profile_url` (or `education_school_name`), `education_degree_name`, `education_field_of_study`. Omit filters that were not provided. Boolean rules: never wrap multi-word phrases in quotes (quoted phrases silently undercount live — 24 vs 307); group words with `AND` inside parentheses, e.g. `(staff AND engineer) OR (principal AND engineer)`; use uppercase `OR`/`AND`/`NOT`; keep each field under ~5 terms. Report `total_result_count` as the full matching pool. If 0 results, drop the narrowest filter (school → skills → city) one at a time and re-run with user approval.
-   - **School sourcing:** prefer `education_school_profile_url` for exact matching; with only a name, use `education_school_name` and say matching is by name text. Opt-in `school_context=true`: `enrich_school_profile(url=<school url>)` for name, location, and size context.
-4. **Dedupe** the returned URLs (search `page_size` equals `shortlist_size`, so every URL paid for is enriched).
-5. **Enrich**: for each URL, `enrich_person_profile(profile_url=..., skills="include", use_cache="if-present")` (1 each, budgeted explicitly). Record the response date as `api_date` (today, ISO `YYYY-MM-DD`). Determine the **current role** from `experiences[]` entries with `ends_at == null` (most recent `starts_at` first) — never assume `experiences[0]` is current. For school sourcing, confirm `education[]` contains the school (`VERIFIED`) or mark `UNCONFIRMED`. Record the response date as `api_date` (today, ISO `YYYY-MM-DD`).
+1. **Parse the brief** into: target title variants, seniority, `must_have_skills`, location, and optional company/school/degree constraints. Show the parsed criteria to the user.
+2. **Load the candidate pool** from `candidates`. Normalize URLs (lowercase, strip protocol, `www.`, query, trailing slash), dedupe, and cap at `shortlist_size` in the user's order. If no list is supplied, say plainly: "v3 has no person search yet, so this skill cannot find candidates. Paste profile URLs or a CSV/ATS export." Do not guess names or URLs.
+3. **Resolve companies (free)**: for a feeder or target company given as a domain, `search_company_logos(q="acme.example")` and keep the match whose `domain.resolved` equals the domain; by name, `search_companies(q="Acme")` and say when several match. Use the match's `linkedinUrl` for `company.url` comparisons.
+4. **Quote the estimate** (stored copy + live worst case) and wait for confirmation.
+5. **Enrich**: for each URL, `get_person_profile(profile="<url>", careerInsight="include", activities="include")`. Record `meta.updatedAt` as the data date. Determine the **current role** from `experience[]` entries with no `endDate` (most recent `startDate` first); never assume `experience[0]` is current. If `meta.experienceRestrictedOn` is set, mark the work history as hidden. Drop or flag candidates outside `country` / `city` from `location`.
+   - **School match:** v3 has no school profiles or alumni lists. Mark `VERIFIED` when `education[].school.url` matches the supplied school URL (or `school.name` matches a supplied name, labelled "by name"), and `education_degree_name` matches `degreeName` if given; otherwise `UNCONFIRMED`.
 6. **Score (0–100)** each candidate using only returned fields:
-   - Role match (0–25): current role title (the `experiences[]` entry with `ends_at == null`) vs brief title/seniority.
-   - Skills overlap (0–20): `skills` ∩ `must_have_skills`, 4 pts each.
-   - Career progression (0–25): verified `experiences[]` show rising seniority (e.g. Engineer → Senior → Staff/Lead → Manager+) in the brief's function — 25 for two or more step-ups, 15 for one, 5 for flat but relevant.
-   - Prior employer caliber (0–10): prior `experiences[]` employers match the brief's named target/feeder companies or industry — 10 for two or more, 5 for one.
-   - Activities (0–10): relevant `activities[]` (posts, shares) and `accomplishment_projects` on topic — 2 each, max 10.
-   - Tenure fit (0–10): months in current role = (today − `starts_at`) in months; 18–48 months → 10, 12–17 or 49–72 → 5, else 0. Clamp a future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) to today and label it `"approx (year-only)"`.
-   - **No weight, bonus only:** `accomplishment_publications`, `accomplishment_patents`, and `certifications` are consistently empty/null live. Show them as `"bonus"` when populated, otherwise `"not on file"` — never penalize their absence.
-   - **Never quote the person `summary` verbatim** (it can contain junk/placeholder text); rely on `headline`, `experiences[]`, and `activities[]`.
+   - Role match (0–25): current role `title` and `seniority` / `jobFunction` vs brief title and seniority.
+   - Skills overlap (0–20): `careerInsight.skills` ∩ `must_have_skills`, 4 pts each.
+   - Career progression (0–25): `experience[]` shows rising seniority (e.g. Engineer → Senior → Staff/Lead → Manager+) in the brief's function — 25 for two or more step-ups, 15 for one, 5 for flat but relevant.
+   - Prior employer caliber (0–10): prior `experience[].company.url` matches the resolved target/feeder companies, or industry matches the brief — 10 for two or more, 5 for one.
+   - Activities (0–10): on-topic `activities.posts[]`, `activities.articles[]`, and `accomplishments.projects[]` — 2 each, max 10.
+   - Tenure fit (0–10): months in current role from its `startDate` to today (or `careerInsight.seniority.currentTenureYears`); 18–48 months → 10, 12–17 or 49–72 → 5, else 0. A year-only `startDate` is approximate; label it `approx (year-only)`.
+   - **No weight, bonus only:** `accomplishments.publications`, `accomplishments.patents`, and `certifications` are often missing. Show them as `"bonus"` when present, otherwise `"not on file"`; never penalize their absence.
+   - **Never quote the person `about` text verbatim**; rely on `headline`, `experience[]`, and `activities.posts[]`.
 7. **Rank** descending; ties broken by the career-progression subscore.
+8. **Optional expansion** (`expand_related=true`): list `relatedProfiles[]` (`name`, `headline`, `location`, `url`) from the enriched candidates, deduped against the pool, as unverified suggestions. They are not ranked. Enrich only those the user picks, after quoting +2 each (+9 if live).
 
 ### Advisory / Fractional Preset (`preset=advisory`)
 
-For "fractional CFO / advisor from feeder company" requests. Requires `past_company_profile_url` (the feeder; resolve a domain via `enrich_company_lookup(company_domain=<domain>, enrich_profile="skip")`).
+For "fractional CFO / advisor from feeder company" requests. Requires `feeder_company` and a supplied candidate list (v3 cannot search for past employees of a company). Resolve a feeder domain with `search_company_logos(q="acme.example")`.
 
-- Search: `enrich_person_search(country=<country>, past_company_profile_url=<feeder url>, past_role_title="VP OR Chief OR Head OR Director", current_role_title="(Advisor OR Fractional OR Board) NOT (Financial OR Wealth OR Customer)", page_size="<shortlist_size>")` — override `past_role_title` only if the user supplies one (e.g. `CFO OR (Finance AND Director)`).
-- After enrichment keep a candidate only if BOTH hold (normalize URLs: lowercase, strip protocol, `www.`, query, trailing slash):
-  - (a) **Real prior operator:** an `experiences[]` entry at the feeder URL with `ends_at != null` whose title is VP / Chief / Head / Director level (or matches the supplied `past_role_title`).
-  - (b) **Active advisory work:** at least one `experiences[]` entry with `ends_at == null` (clamp a future year-only `ends_at` to today, `approx (year-only)`) whose title contains Advisor, Fractional, or Board — excluding `Financial Advisor`, `Wealth Advisor`, and `Customer Advisor` titles.
-- Report the count of concurrent active (`ends_at == null`) advisory/board roles: several → established fractional practice; one plus a full-time operating job → limited availability.
+- Keep a candidate only if BOTH hold (normalize URLs as above):
+  - (a) **Real prior operator:** an `experience[]` entry whose `company.url` matches the feeder, with an `endDate`, whose `title` is VP / Chief / Head / Director level (or matches the supplied `past_role_title`).
+  - (b) **Active advisory work:** at least one `experience[]` entry with no `endDate` whose `title` contains Advisor, Fractional, or Board — excluding `Financial Advisor`, `Wealth Advisor`, and `Customer Advisor` titles.
+- Report the count of concurrent active (no `endDate`) advisory/board roles: several → established fractional practice; one plus a full-time operating job → limited availability.
 - Score with the standard rubric, replacing Tenure fit with Operator seniority at the feeder (10 for Chief/VP, 5 for Head/Director).
-8. **Opt-in contact** (only if requested, top N confirmed by user): `enrich_work_email(profile_url=...)`; if pending, mark `email_status="pending (async)"` (3 credits already deducted, refunded if not found) and do not retry in a tight batch. If `work+personal`, `enrich_personal_email(profile_url=..., email_validation="precise", page_size="1")` (2 credits per email returned). Run `enrich_disposable_email` on every address and drop disposable ones.
-9. **Opt-in drafts**: 3–4 sentence messages citing one concrete, returned item (e.g. a specific role step-up or an on-topic activity). No invented achievements.
 
-Never fabricate signals or fields; if a field is absent, record `null`. Stamp every claim with its `api_date`.
+9. **Opt-in contact** (only if requested, top N confirmed by user):
+   - `work`: get the current employer's domain from `experience[].company.websiteUrl` or `search_company_logos(q=<company name>)`, then `find_work_emails(full_name="<fullName>", domain="acme.example", limit=3)`. Only `validity: "valid"` is confirmed; label `catchall` as unconfirmed. Not found costs 0.
+   - `work+personal`: also `get_person_profile(profile="<url>", personalEmail="include")` (1 base + 1 per email returned). Use addresses from `contactInformation.emails[]` with `type: "personal"`; drop any with `isDisposable: true`.
+10. **Opt-in drafts**: 3–4 sentence messages citing one concrete, returned item (e.g. a specific role step-up or an on-topic post). No invented achievements.
+
+Never fabricate signals or fields; if a field is missing, record `"not on file"`. Stamp every claim with `meta.updatedAt` or the item's own date.
 
 ## Output Format
 
 Markdown table:
 
-| Rank | Name | Current Title @ Company | Score | Evidence (progression / tenure) | Skills Match | Profile URL | API Date |
+| Rank | Name | Current Title @ Company | Score | Evidence (progression / tenure) | Skills Match | Profile URL | Data Date |
 |---|---|---|---|---|---|---|---|
 
+Footer: candidates supplied, enriched, filtered out (location / preset), not found; estimate vs actual credits (summed `creditCost`).
+
 CSV tracker columns:
-`rank,name,profile_url,current_title,current_company,score,role_match,skills_match,progression,employer_caliber,activities,tenure_fit,school_match,active_advisory_roles,bonus_not_on_file,work_email,email_status,api_date,stage`
+`rank,fullName,profile_url,current_title,current_company,score,role_match,skills_match,progression,employer_caliber,activities,tenure_fit,school_match,active_advisory_roles,bonus_not_on_file,work_email,email_validity,updated_at,stage`
 
 JSON per candidate:
 ```json
-{"rank":1,"name":"","profile_url":"","score":0,"subscores":{"role":0,"skills":0,"progression":0,"employer_caliber":0,"activities":0,"tenure":0},"evidence":[{"field":"experiences","value":""}],"school_match":"VERIFIED|UNCONFIRMED|n/a","active_advisory_roles":null,"bonus":{"publications":"not on file","patents":"not on file","certifications":"not on file"},"work_email":null,"email_status":"not_requested","api_date":"YYYY-MM-DD"}
+{"rank":1,"fullName":"","profile_url":"","score":0,"subscores":{"role":0,"skills":0,"progression":0,"employer_caliber":0,"activities":0,"tenure":0},"evidence":[{"field":"experience","value":""}],"school_match":"VERIFIED|UNCONFIRMED|n/a","active_advisory_roles":null,"bonus":{"publications":"not on file","patents":"not on file","certifications":"not on file"},"work_email":null,"email_validity":"not_requested","updated_at":"YYYY-MM-DD"}
 ```
 
 ## Error Handling
 
+- **No candidate list**: say v3 has no person search yet and ask for profile URLs or a CSV/ATS export; do not invent candidates or guess URLs.
+- **400**: bad parameter (e.g. malformed URL) — fix the input or skip that row and log it.
 - **401**: invalid/missing API key — stop and ask the user to reconnect the MCP server.
-- **403**: insufficient credits or plan — report balance from `enrich_credit_balance`, reduce caps.
-- **404**: profile not found — skip candidate, log URL as `not_found`.
-- **429**: rate limited — back off (2s, 4s, 8s), then continue the batch in smaller iterations.
-- **503**: upstream unavailable — retry once after 10s; otherwise return partial results labelled as partial.
-- **Advisory preset without a feeder**: ask for the feeder company URL or domain; do not search on `current_role_title` alone.
-- **School given by name only**: search by `education_school_name` and label matches `UNCONFIRMED` until `education[]` confirms them.
-- **Empty search**: relax filters stepwise with user approval; never pad with invented candidates.
-- **Pending `enrich_work_email`**: report as `pending (async)` (3 credits deducted upfront, refunded if not found); suggest re-checking later or supplying a `callback_url`.
+- **403**: out of credits or no access — stop, report what finished and the credits spent so far.
+- **404**: profile not found (free) — skip candidate, log URL as `not_found`.
+- **409**: fresh copy unavailable — retry later or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds`, and label the data with its age.
+- **429**: rate limited — back off (2s, 4s, 8s), then continue in smaller batches.
+- **5xx**: upstream unavailable — retry once after 10s; otherwise return partial results labelled as partial.
+- **Advisory preset without a feeder**: ask for the feeder company URL or domain; do not filter on current titles alone.
+- **School given by name only**: match on `education[].school.name` and label matches "by name".
+- **Work email `catchall` or not found**: report as unconfirmed / not found; never present it as deliverable.

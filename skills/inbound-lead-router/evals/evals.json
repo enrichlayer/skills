@@ -1,73 +1,57 @@
 [
   {
     "id": "router-mixed-batch",
-    "prompt": "Route these signups: cto@meridianhealth.org, kim@gmail.com, ops@tinyforge.io, x9@guerrillamail.com.",
+    "prompt": "Route these signups: cto@meridianhealth.example, kim@gmail.com, ops@tinyforge.example, x9@guerrillamail.com.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_credit_balance",
-      "enrich_company_lookup"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Triages all four emails with enrich_disposable_email at 0 credits",
-      "Marks the guerrillamail address Rejected and the gmail address Self-Serve without paid calls",
-      "Calls enrich_company_lookup only for meridianhealth.org and tinyforge.io with enrich_profile=\"enrich\"",
-      "Outputs segment, owner, and matched rule per lead"
+      "Classifies kim@gmail.com as free (Self-Serve) and x9@guerrillamail.com as disposable (Rejected) locally, with no tool calls and 0 credits",
+      "Resolves meridianhealth.example and tinyforge.example with search_company_logos (free), keeping the match whose domain.resolved equals the domain",
+      "Calls get_company_profile only for the two resolved companies, at 1 credit each from stored copies",
+      "Outputs segment, owner, matched rule and meta.updatedAt per lead"
     ]
   },
   {
     "id": "router-funding-borderline",
-    "prompt": "ana@vectorbloom.ai — the company has about 600 employees. Is it Enterprise under our default rules?",
+    "prompt": "ana@vectorbloom.example — the company has about 600 employees. Is it Enterprise under our default rules?",
     "expected_tools": [
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
       "Recognizes headcount alone does not decide Enterprise and funding is needed",
-      "Calls enrich_company_profile with funding_data=\"include\" and extra=\"include\" and states the 3-credit cost with use_cache=\"if-present\" (4 under the if-recent default)",
-      "Uses extra.total_funding_amount when present, falling back to summing non-null funding_data money_raised, and stamps the result with a date"
+      "Calls get_company_profile with funding=\"include\" and extra=\"include\" and states up to 3 credits for that call (1 base + 1 per section that returns data), plus +9 if a live fetch is needed",
+      "Uses funding.summary.totalFundingAmountUsd when present, falling back to summing non-null funding.rounds[].moneyRaisedUsd, and stamps the result with meta.updatedAt"
     ]
   },
   {
     "id": "router-budget-gate",
-    "prompt": "Route 40 inbound leads from this CSV, all on distinct company domains.",
+    "prompt": "Route 40 inbound leads from this CSV, all on distinct company domains. How much credit do I have left?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_disposable_email",
-      "enrich_company_lookup"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Calls enrich_credit_balance before paid calls",
-      "Estimates about 120 credits and asks for confirmation because it exceeds 20",
-      "Warns that enrich_company_lookup charges even when no match is found"
-    ]
-  },
-  {
-    "id": "router-disposable-rate-limit",
-    "prompt": "Route 40 inbound signups at once; the disposable-email check starts returning HTTP 429.",
-    "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_company_lookup"
-    ],
-    "assertions": [
-      "Classifies known free and disposable domains locally and caches verdicts per domain before calling enrich_disposable_email",
-      "On HTTP 429 from the disposable check, fails open with check_skipped and continues company enrichment",
-      "Does not mark valid corporate leads as enrichment_error because of the triage rate limit"
+      "Says there is no credit-balance tool on v3 and does not state or guess a remaining balance",
+      "Estimates about 40 credits from stored copies (1 per company, plus up to 3 per lazy funding check) and mentions the +9 per live fetch worst case",
+      "Asks for confirmation before the paid calls because the estimate exceeds 20 credits",
+      "Reports the actual total as the sum of creditCost after the run"
     ]
   },
   {
     "id": "router-qualify-mode",
     "prompt": "Qualify these 60 signup emails and rank which ones sales should contact (HOT/WARM/NURTURE).",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_reverse_email",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Triages every email locally and via enrich_disposable_email before paid calls",
-      "Uses lookup_depth=superficial on enrich_reverse_email",
-      "Deduplicates company domains",
+      "Triages every email locally before paid calls and deduplicates company domains",
+      "Uses get_person_profile(email=...) for business emails, counting 1 credit per hit and 0 per 404",
+      "Determines the current role from an experience[] entry with no endDate whose company.url matches the lead's company",
       "Outputs HOT/WARM/NURTURE tiers with a score breakdown and never invents titles or funding"
     ]
   },
@@ -75,14 +59,26 @@
     "id": "router-lazy-funding",
     "prompt": "Route li@orbitpay.example (1,240 employees) and ops@tinyforge.example (18 employees) with the default rules.json.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Does not call enrich_company_profile for the 1,240-employee company because enterprise-headcount matches first",
-      "Calls enrich_company_profile with funding_data=include and extra=include only when reaching the midmarket-recent-round rule",
+      "Does not request funding for the 1,240-employee company because enterprise-headcount matches first",
+      "Calls get_company_profile with funding=\"include\" and extra=\"include\" only when reaching the midmarket-recent-round rule",
       "Reports credits that match the lazy funding behavior"
+    ]
+  },
+  {
+    "id": "router-missing-person-search",
+    "prompt": "Route these demo requests and, for each Enterprise lead, also find the VP of Sales at that company.",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile"
+    ],
+    "assertions": [
+      "Routes the leads normally",
+      "Says plainly that finding the VP of Sales needs person search or role lookup, which is not available on v3 yet",
+      "Offers to profile people the user supplies by profile URL and does not guess names, titles, or email addresses or make extra paid calls to work around it"
     ]
   }
 ]

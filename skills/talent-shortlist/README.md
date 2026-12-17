@@ -1,21 +1,24 @@
 # Talent Shortlist
 
-Paste a job description and get a ranked shortlist of real candidates, scored on verified career progression, tenure, prior employers, skills, and activities via Enrich Layer. Publications, patents, and certifications are usually empty, so they appear only as a bonus when on file. It also sources alumni of a school (by LinkedIn school URL, optional degree) and has an Advisory / Fractional preset that finds ex-VP/Chief/Head/Director operators of a feeder company who now hold active advisory or board roles — excluding financial, wealth, and customer advisors.
+Paste a job description plus a list of candidate profile URLs (or a CSV/ATS export) and get a ranked shortlist, scored on verified career progression, tenure, prior employers, skills, and activities via Enrich Layer. Publications, patents, and certifications are often missing, so they appear only as a bonus when on file. It also verifies school and degree from each profile's education history, and has an Advisory / Fractional preset that keeps ex-VP/Chief/Head/Director operators of a feeder company who now hold active advisory or board roles — excluding financial, wealth, and customer advisors.
 
 ## Example prompts
-- "Build a shortlist of 10 senior Rust engineers in Berlin for this JD: …"
-- "Source ML researchers in the US with published papers who used to work at large AI labs."
-- "Find product designers in London with fintech experience and draft outreach for the top 5."
-- "Alumni from university X (MBA) now working as product managers in New York."
-- "Find a fractional CFO / advisor from feeder company stripe.com in the US."
+- "Rank these 10 profile URLs for this senior Rust engineer JD: …"
+- "Here's our ATS export of ML researchers — shortlist the top 8 and flag anyone with publications."
+- "Which of these product designers in London have fintech experience? Draft outreach for the top 5."
+- "Check which of these candidates have an MBA from https://www.linkedin.com/school/example-university and now work as product managers."
+- "From this list, who is a fractional CFO / advisor candidate from feeder company acme.example?"
 
 ## Credit estimate
-Defaults (10 search results, all 10 enriched): ~40 credits (30 search + 10 profiles; +10 if profiles need a refresh) — search returns URLs only, so every returned URL gets one `enrich_person_profile(..., use_cache="if-present")` follow-up and none are paid for and discarded. Feeder domain lookup +2; school context +1. Work-email opt-in: up to +30. Always confirmed before running.
+Defaults (10 supplied candidates, all enriched with skills and tenure): ~20 credits (10 profiles × 2) from stored copies; worst case 110 if every profile has to be fetched live (+9 each). Company domain resolution is free. Work-email opt-in: up to +1 per confirmed candidate. The estimate is quoted and confirmed before running, and the actual total is reported afterwards.
+
+## On v3
+Enrichment, verification, scoring, school/degree checks, the advisory preset, and work-email lookup all work. Candidate discovery does not: v3 has no person search or school profiles yet, so you supply the candidate list; related profiles can be offered as unverified extra suggestions.
 
 ## Output preview
 
-| Rank | Name | Current Title @ Company | Score | Evidence | API Date |
+| Rank | Name | Current Title @ Company | Score | Evidence | Data Date |
 |---|---|---|---|---|---|
-| 1 | J. Doe | Staff Engineer @ ExampleCo | 84 | Engineer → Senior → Staff in 6 yrs; Rust in skills | 2026-12-15 |
+| 1 | J. Doe | Staff Engineer @ Acme | 84 | Engineer → Senior → Staff in 6 yrs; Rust in skills | 2026-12-15 |
 
 Plus a CSV tracker and optional outreach drafts.

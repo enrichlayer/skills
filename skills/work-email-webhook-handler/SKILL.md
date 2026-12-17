@@ -1,47 +1,43 @@
 ---
 name: work-email-webhook-handler
-description: Integrates Enrich Layer's async work-email lookup into a backend with a zero-dependency TypeScript reference handler — deduped requests, signed callback URLs, idempotent webhook finalization, and stale-job expiry. Use when asked to "set up the work email webhook", "handle callback_url results", "integrate enrich_work_email in our app", or "why is my work email lookup pending".
+description: Integrates Enrich Layer work-email lookups into a backend on the v3 MCP tools — synchronous lookups via get_person_profile(workEmail="include") with a find_work_emails fallback, deduped by canonical profile URL, with per-person credit logging. v3 has no async callback, so no webhook is needed or offered. Use when asked to "set up the work email webhook", "handle callback_url results", "integrate work email lookup in our app", or "why is my work email lookup pending".
 ---
 
 # Work Email Webhook Handler
 
-Ship a correct integration for the async work-email lookup. Uncached lookups always answer HTTP 202 (queued), hold 3 credits up front, and deliver the result later to your `callback_url` (or the dashboard's Work Email Lookup Logs); not-found lookups are refunded. The reference handler in `snippets/work-email-webhook.ts` makes that flow safe to retry and safe to expose.
+Reduced scope on v3: the v3 tools have no async work-email lookup and no `callback_url`, so there is nothing for a webhook to receive. Work email comes back in the same answer from `get_person_profile(profile=..., workEmail="include")`, with `find_work_emails` as a fallback. This skill now ships a synchronous integration that keeps the useful parts of the reference handler (canonical profile URL, dedup, idempotent store, no double charges) and explains why a lookup that used to sit at "pending" no longer does.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `runtime` | No | Node 22.18+ | Any Fetch-API runtime with `node:crypto` (Node, Bun, Deno with node compat). |
-| `callback_base_url` | Yes | — | Public HTTPS endpoint that will receive results, e.g. `https://hooks.acme.example/work-email`. |
-| `store` | No | in-memory | Persistence for jobs (Redis/DB in multi-instance deployments). |
-| `webhook_secret` | No | `ENRICHLAYER_WEBHOOK_SECRET` | Enables HMAC-SHA256 signing of callback URLs. |
-| `profile_urls` | No | — | Person profile URLs to test the flow with (MCP mode). |
+| `runtime` | No | Node 22.18+ | Any runtime that can call the MCP server and keep a job store. |
+| `profile_urls` | Yes (MCP mode) | — | Person profile URLs to look up, e.g. `https://www.linkedin.com/in/example-founder`. Person search is not available on v3; the user supplies the URLs (CRM/CSV export). |
+| `company_domains` | No | — | Current-employer domain per person (from the CRM). Used for the `find_work_emails` fallback; otherwise resolved free with `search_company_logos`. Snippet: `companyDomain` |
+| `store` | No | in-memory | Persistence for results (Redis/DB in multi-instance deployments). Snippet: any object with `get`, `set`, `list` (`InMemoryWorkEmailStore` by default). |
 
 ## Tools & Credit Budget
 
-The skill authors code and, when asked, exercises the flow through `https://mcp.enrichlayer.com/mcp`.
-
-| Tool / endpoint | Cost | Used for |
+| Tool | Cost | Used for |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Pre-flight before test lookups (lags 5–30s behind charges). |
-| `enrich_work_email` (`GET /api/v2/profile/email`) | 3 held up front; refunded if not found | One lookup per unique profile URL; params `profile_url`, `callback_url`. |
+| `get_person_profile(profile=<url>, workEmail="include")` | 1 base + 1 per work email returned; +9 if fetched live; 404 free | Primary lookup. Work addresses are `contactInformation.emails[]` with `type: "work"`. |
+| `search_company_logos(q=<company name>)` | 0 | Resolve the current employer's domain (`domain.resolved`) when the CRM has none. |
+| `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` | 1 (0 when the person is not found) | Fallback when the profile returns no work email. Candidates carry `validity`. |
+| `validate_email(email=<address>)` | 1 | Optional re-check of an address already stored in the CRM before reuse. |
 
-**Typical budget:** 3 credits per unique profile URL; repeat requests for a pending or found profile cost **0** because the handler dedupes them. A 20-profile test batch holds at most 60 credits.
+**Typical budget (stored copy):** about 2 credits per unique person — 1 base + 1 for the work email, or 1 base + 1 `find_work_emails` when the profile has none. A 20-profile batch is about 40 credits. **Worst case:** +9 per profile fetched live (not looked up in the last 30 days), so up to 220 credits for 20 profiles. Repeat requests for a person already `found` in the store cost **0**. There is no credit-balance tool: quote the estimate and wait for confirmation before more than five paid calls or above 20 credits.
 
 ## Workflow
 
-1. **Pre-flight.** If running live test lookups, call `enrich_credit_balance()` and quote `3 × unique profiles`; confirm before spending.
-2. **Install the snippet.** Copy `snippets/work-email-webhook.ts` into the backend. It uses only Fetch `Request`/`Response` and `node:crypto` / `node:url`, and runs on Node 22.18+ (runs .ts directly; Node 26 also accepts --strip-types) and under `tsc --strict`.
-3. **Configure secrets.** Set `ENRICHLAYER_API_KEY` (fallback `ENRICH_LAYER_API_KEY`) and `ENRICHLAYER_WEBHOOK_SECRET`. **Always configure `ENRICHLAYER_WEBHOOK_SECRET` in production**: without it callbacks are unsigned and only an exact `correlation_id` match is accepted. A missing API key throws `ConfigurationError` — never swallow it.
-4. **Request lookups.** Call `requestWorkEmail({ profileUrl, callbackUrl, store })`:
-   - The profile URL is canonicalized before in-flight dedup and store lookup: `https://www.linkedin.com/in/<lowercase slug>` (any scheme, `www.`/country subdomains such as `uk.linkedin.com`, query, hash, and trailing slash collapse to one key), so URL variants share one 3-credit hold.
-   - If the store already has a `pending` job, or a `found` job with a non-null email, for it, the existing job is returned with `deduplicated: true` and no credits are spent. Concurrent calls for the same profile share one in-flight HTTP request (3 credits, never 6).
-   - Otherwise the handler generates a `correlation_id`, signs the callback URL (`sig` = HMAC-SHA256 of the correlation ID when a secret is set), and calls `GET /api/v2/profile/email?profile_url=...&callback_url=...`.
-   - HTTP 202 (`{ "email_queue_count": 1 }`) → job `pending` (`creditsHeld: 3`, `creditsFinal: null`). HTTP 200 is finalized immediately with the same `status` rules as step 6. HTTP 401/403 → thrown. HTTP 400/404 → thrown, nothing stored. HTTP 429/5xx → bounded retry, then thrown.
-   - In MCP mode, the equivalent call is `enrich_work_email(profile_url=<url>, callback_url=<signed callback url>)`; report the result as `pending (async)`.
-5. **Mount the webhook.** Route `POST <callback path>` to `handleWorkEmailWebhook(req, { store })`. It returns `405` for non-POST, `401` for a missing/invalid `sig` when a secret is set (checked on the URL **before** the raw body is read or parsed), `400` for invalid JSON, `404` for an unknown `correlation_id`, and `409` when a body `profile_url` does not match the job's canonical URL. Jobs are matched **only** by the callback URL's `correlation_id`; the body `profile_url` is never used for lookup, so a stale valid signature plus a forged `profile_url` cannot overwrite another user's job. Email is read from `email` (fallback `work_email` when `email` is missing or empty).
-6. **Finalize idempotently.** The callback payload is `{ "email": string, "status": "email_found" | "email_not_found", "profile_url": string }` (all optional). `status` wins: `email_not_found` → `not_found` (`email: null`, `creditsFinal: 0`, the 3 held credits are refunded) even if another field is non-empty; `email_found` → `found` (`creditsFinal: 3`, `email` may be `null` if omitted). Only when `status` is missing or unrecognized, infer from `email ?? work_email`: non-empty → `found`, empty/null → `not_found`. A late webhook for an expired job finalizes that job but never replaces a newer job for the same profile. Duplicate deliveries for a finalized job return `200 { ok: true, idempotent: true }` without mutating it. The acknowledgment is always `{ ok, idempotent, status, correlationId }` — it never echoes the email (read it from your store).
-7. **Expire stale jobs.** Run `expireStaleJobs(maxAgeMs)` on a schedule (e.g. every hour with a 24h max age). Expired jobs tell callers to stop waiting and check the dashboard's Work Email Lookup Logs; a late webhook can still finalize them.
+1. **Estimate.** Count unique canonical profile URLs not already `found` in the store. Quote `~2 × unique` credits (stored copy) and the live-fetch worst case `+9 × unique`; wait for confirmation.
+2. **Canonicalize and dedupe.** Canonicalize each URL to `https://www.linkedin.com/in/<lowercase slug>` (scheme, `www.`/country subdomains such as `uk.linkedin.com`, query, hash and trailing slash collapse to one key). Skip any person with a `found` record; share one in-flight call for concurrent requests on the same key (2 credits, never 4).
+3. **Look up synchronously.** Call `get_person_profile(profile=<canonical url>, workEmail="include")`. Keep the default `maxAgeSeconds` (30 days); lower it only when the user asks for fresh data, and warn that a live fetch costs +9 and can take minutes.
+   - Take addresses with `type: "work"` from `contactInformation.emails[]`. Note `isDomainCatchall` and `validatedAt` per address.
+   - Record `firstName`, `lastName`, `fullName` and the current role: the `experience[]` entry with no `endDate` (`company.name`, `company.url`).
+4. **Fallback when no work email comes back.** Get the employer domain from `company_domains`, or `search_company_logos(q=<company.name>)` and keep the match whose `linkedinUrl` equals the current `company.url` (say so when several match or none does). Then `find_work_emails(full_name=<fullName>, domain=<domain>, limit=3)`. Store only candidates whose `validity` is `valid` as `found`; keep `catchall` as `unconfirmed` and never present it as deliverable. No domain → record `not_found` with reason "no employer domain"; do not guess a domain.
+5. **Finalize idempotently.** Write one record per canonical URL: `found`, `unconfirmed` or `not_found`, with `email`, `source` (`profile` or `find_work_emails`), `creditCost` (sum of the calls for that person) and `requestId`s. A second request for a `found` record returns it unchanged with `deduplicated: true` and makes no call; `unconfirmed` and `not_found` records are reused the same way for 24 h, then looked up again (or at once with `refresh: true`).
+6. **No webhook on v3.** Async lookup with `callback_url` is not available on v3, so there is no `pending` state, no hold, no refund, no callback signature and no job expiry: an answer either has the email or it does not. `snippets/work-email-webhook.ts` implements steps 2–5 on the v3 REST API (`requestWorkEmail`: `GET /v3/person?profile=<url>&workEmail=include`, then `GET /v3/company/logo` and `GET /v3/email/prospect`; credits from the `X-EnrichLayer-Credit-Cost` header, request ids from `X-Request-Id`; 429 and 5xx retried). It ships no callback route; do not build a callback flow on top of the v3 tools.
+7. **Report.** Sum `creditCost` across all answers and show it next to the estimate. Stamp each result with `meta.updatedAt` and the email's `validatedAt`.
 8. **Verify.** Run `node --test scripts/test-snippets.mjs` from the repository root.
 
 ## Output Format
@@ -49,34 +45,35 @@ The skill authors code and, when asked, exercises the flow through `https://mcp.
 Deliver the integration as:
 
 ```markdown
-## Work Email Webhook Integration — <service>
-- Files: `src/enrichlayer/work-email-webhook.ts` (from snippet), route `POST /webhooks/work-email`
-- Env: ENRICHLAYER_API_KEY, ENRICHLAYER_WEBHOOK_SECRET
-- Store: <in-memory | Redis | Postgres table work_email_jobs>
-- Expiry: expireStaleJobs(24h) hourly
+## Work Email Integration — <service>
+- Lookup: get_person_profile(workEmail="include"), fallback find_work_emails
+- Store: <in-memory | Redis | Postgres table work_email_jobs>, keyed by canonical profile URL
+- Webhook: none on v3 (async callback not available)
+- Credits: estimate ~<2 × n> (worst case <11 × n> if fetched live) · actual <sum of creditCost>
 
-| Profile | Status | Email | Credits held | Credits final |
-|---|---|---|---|---|
-| https://www.linkedin.com/in/example-founder | pending (async) | — | 3 | — |
+| Profile | Status | Email | Source | Validity | Updated | Credits |
+|---|---|---|---|---|---|---|
+| https://www.linkedin.com/in/example-founder | found | jane@acme.example | profile | valid | 2026-11-30 | 2 |
+| https://www.linkedin.com/in/example-cfo | unconfirmed | j.doe@acme.example | find_work_emails | catchall | 2026-12-02 | 2 |
 ```
 
 Job record shape:
 
 ```json
-{"correlationId": "uuid", "profileUrl": "https://www.linkedin.com/in/example-founder", "status": "pending|found|not_found|expired", "email": null, "creditsHeld": 3, "creditsFinal": null, "createdAt": 0, "updatedAt": 0}
+{"profileUrl": "https://www.linkedin.com/in/example-founder", "status": "found|unconfirmed|not_found", "email": "jane@acme.example", "source": "profile|find_work_emails", "validity": "valid", "isDomainCatchall": false, "validatedAt": "2026-11-30T09:12:00Z", "candidates": [{"email": "jane@acme.example", "validity": "valid", "isDomainCatchall": false, "validatedAt": "2026-11-30T09:12:00Z"}], "fullName": "Jane Doe", "company": {"name": "Acme", "url": "https://www.linkedin.com/company/acme", "domain": "acme.example"}, "reason": null, "profileUpdatedAt": "2026-11-30T08:00:00Z", "creditCost": 2, "requestIds": ["..."], "createdAt": 0, "updatedAt": 0}
 ```
 
 ## Error Handling
 
 | Case | Action |
 |---|---|
-| Missing API key | `ConfigurationError` is thrown on every outbound request — fix the deployment; never fail open. |
-| 401 / 403 | Thrown as `WorkEmailRequestError`; stop the batch and check the key, plan, and credits. |
-| 400 / 404 | Thrown; nothing is stored, so no phantom pending hold is tracked. |
-| 429 / 5xx | Retried up to 3 attempts with exponential backoff, then thrown. Each request aborts after 30 s. |
-| HTTP 202 | Normal: record `pending (async)` — never report it as a miss. |
-| Webhook with bad or missing `sig` | Respond `401`; do not touch the store. |
-| Unknown `correlation_id` | Respond `404` (lets you spot misrouted or forged deliveries). |
-| Body `profile_url` ≠ job's profile | Respond `409`; do not touch the store. |
-| Duplicate webhook delivery | Respond `200` with `idempotent: true`; do not change credits or timestamps. |
-| No webhook after `maxAgeMs` | Job becomes `expired`; check Work Email Lookup Logs in the dashboard. |
+| 400 | Bad parameter (malformed profile URL, missing domain). Fix the input; nothing is stored, nothing charged. |
+| 401 | MCP server not authorized or key invalid. Stop and ask the user to reconnect. |
+| 403 | Out of credits or no access. Stop the batch, report finished rows and the actual `creditCost` total so far. |
+| 404 | Profile or person not found (free). Record `not_found`; do not retry with guessed URLs or names. |
+| 409 | Fresh copy unavailable and stored one older than `maxAgeSeconds`. Retry later, or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds` and label the result with its age. Not charged. |
+| 429 | Back off exponentially (up to 3 attempts), then report the remaining rows as not run. |
+| 5xx | Retry once after a pause; then record the row as failed, not as `not_found`. |
+| No work email and no domain | Record `not_found` (reason "no employer domain"); never guess a domain. |
+| Only `catchall` / unverified candidates | Store as `unconfirmed`; never report as a confirmed address. |
+| Request for async lookup or `callback_url` | Say that async callback is not available on v3 and the lookup is synchronous; do not simulate a webhook. |

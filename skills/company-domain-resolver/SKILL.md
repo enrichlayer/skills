@@ -1,21 +1,22 @@
 ---
 name: company-domain-resolver
-description: Resolve a typed company name or domain to a verified Enrich Layer company profile, logo, and canonical domain on form blur or submit. Use when asked to "resolve a company from a form field", "match company name to domain", "normalize company names in signup", or "build a company picker backend".
+description: Resolve a typed company name or domain to a verified company (name, canonical domain, profile URL, logo) on form blur or submit, using the free Enrich Layer name and logo search, with an optional paid profile check. Use when asked to "resolve a company from a form field", "match company name to domain", "normalize company names in signup", or "build a company picker backend".
 ---
 
 # Company Domain Resolver
 
-Resolve what a user typed into a company field into one verified company (name, domain, profile URL, logo) at blur/submit time — never per keystroke.
+Resolve what a user typed into a company field into one verified company (name, domain, profile URL, logo) at blur/submit time — never per keystroke. Resolution itself is free; only the optional profile check costs credits.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `query` | Yes | — | Raw text from the company field: a name ("Acme Robotics") or domain ("acmerobotics.com"). |
+| `query` | Yes | — | Raw text from the company field: a name ("Acme Robotics") or domain ("acme.example"). |
 | `email_domain` | No | — | Domain from the user's email; strong tie-breaker if corporate. |
-| `country` | No | — | ISO 3166-1 alpha-2; passed as `company_location` (lookup) or `country` (search). |
+| `country` | No | — | ISO 3166-1 alpha-2. Compared locally with each match's `location.country`; the search tools take no country filter. |
 | `mode` | No | `submit` | `blur` (single best match) or `submit` (best match + up to 5 candidates). |
-| `allow_search_fallback` | No | `true` | Use `enrich_company_search` when the lookup returns no match. |
+| `allow_search_fallback` | No | `true` | Return scored candidates when no match reaches 80. |
+| `verify` | No | `false` | Confirm the chosen match with `get_company_profile` (paid). Use for batch cleanup, not interactive forms. |
 
 ## Tools & Credit Budget
 
@@ -23,58 +24,58 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|
-| Primary resolve | `enrich_company_lookup` (`company_domain` or `company_name`, `company_location`, `enrich_profile="enrich"`) | 3 (2 + 1 for `enrich_profile="enrich"`; charged on 200 even with no match) |
-| Logo | `enrich_company_picture` (`company_profile_url`) | 0 |
-| Candidate fallback | `enrich_company_search` (`name`, `country`, `page_size="5"`) | 3 per URL returned → up to 15 |
-| Balance (batch) | `enrich_credit_balance` | 0 |
+| Domain resolve | `search_company_logos(q=<domain>)` | 0 |
+| Name resolve | `search_companies(q=<name>)` (up to 10 matches) | 0 |
+| Name fallback when no name match | `search_company_logos(q=<name>)` | 0 |
+| Optional verify | `get_company_profile(url=<linkedinUrl>, maxAgeSeconds=2592000)` | 1 (stored copy); +9 if fetched live; 404 free |
 
-- **Typical cost:** 3 credits per resolve; worst case 18 (`3 + 3×5`: enriched lookup miss + 5 search candidates).
-- **Never call on unthrottled keystrokes.** A per-keystroke typeahead would burn 3+ credits per character. Trigger only on `blur` or `submit`, require ≥ 3 characters, and serve repeats from a server-side cache.
-- **Pre-flight:** for batch cleanup of a list (e.g. CRM import), call `enrich_credit_balance` and confirm when the estimate exceeds 20 credits.
-- **Charge-on-null guard:** the lookup charges even on null, so normalize and cache by query key; never resolve the same key twice within the cache TTL.
-- `enrich_company_search` has no domain filter in MCP; use `enrich_company_lookup(company_domain=...)` for anything that looks like a domain.
+- **Typical cost:** 0 credits per resolve. With `verify=true`: 1 credit per resolved company from the stored copy, worst case 10 when the profile must be fetched live.
+- **Batch example:** 200-row CRM import → 0 credits to resolve. Verifying the ~150 resolved rows costs ~150 credits (stored copies), worst case 1,500 if every profile is fetched live. Quote this and wait for confirmation before any verify batch above 20 credits or five calls. There is no balance tool; report the actual total from the summed `creditCost`.
+- **Never call on unthrottled keystrokes.** Free calls still count against rate limits (429) and add latency. Trigger only on `blur` or `submit`, require ≥ 3 characters, and serve repeats from a server-side cache.
+- **Country filter is not available on v3 yet.** `search_companies` takes a name only and returns at most 10 matches. The skill applies `country` locally as a scoring signal; it does not run extra searches with guessed name variants to find a company outside those 10.
 
 ## Workflow
 
 1. **Gate the trigger.** Accept only `blur`/`submit` events with `query.length ≥ 3`. Reject anything else with `status="not_triggered"`.
 2. **Normalize:** trim, collapse whitespace, lowercase; strip `http(s)://`, `www.`, paths. If the result matches `^[a-z0-9-]+(\.[a-z0-9-]+)+$` treat it as a domain, else a name. Cache key = `kind:value:country`.
-3. **Cache check** (TTL 30 days). Hit → return cached result with its original `as_of`.
+3. **Cache check** (TTL 30 days; 24 h for `no_match`). Hit → return the cached result with its original `as_of`.
 4. **Lookup:**
-   - Domain → `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")`.
-   - Name → `enrich_company_lookup(company_name=<name>, company_domain=<email_domain if corporate>, company_location=<country>, enrich_profile="enrich")`.
-5. **Logo:** take `profile.profile_pic_url`; if null, call `enrich_company_picture(company_profile_url=<url>)` and flag `logo_is_temporary=true`. If the free picture call fails, fall back to `logo: null` — never fail a paid resolve over a logo. `tmp_profile_pic_url` links (on `assets.enrichlayer.com`, 0 credits) are temporary — download and mirror the image to your own storage/CDN before persisting or rendering it long-term; never store the temporary link as the canonical logo.
-6. **Fallback (name only, no match, `allow_search_fallback=true`):** `enrich_company_search(name=<name>, country=<country>, page_size="5")`. Return the URLs as candidates for the user to pick (the low-score lookup hit first, with its enriched name in `candidate_details`); do not auto-select. Optionally fetch logos with `enrich_company_picture` (0 credits).
-7. **Match score** (0–100, capped; identical to `snippets/resolve-company.ts`):
+   - Domain → `search_company_logos(q=<domain>)`. Keep matches whose `domain.resolved` host equals the domain or is a subdomain of it (`host === d || host.endsWith("." + d)`).
+   - Name → `search_companies(q=<name>)`. Score every match (step 7). If it returns nothing, try `search_company_logos(q=<name>)` once.
+5. **Fields from the match:** `companyName` → name, `domain.resolved` → domain, `linkedinUrl` → profile URL, `logoUrl` → logo, `location.country` → country. A missing `logoUrl` returns `logo: null`; never fail a resolve over a logo. Mirror logos to your own storage/CDN before rendering them long-term.
+6. **Fallback (no match ≥ 80, `allow_search_fallback=true`):** return up to 5 matches ordered by score as candidates for the user to pick, with `companyName`, `domain.resolved`, `location` and `employeeCount` in `candidate_details`; do not auto-select. When several matches tie, say so.
+7. **Match score** (0–100, capped; same weights as `snippets/resolve-company.ts`):
 
    | Signal | Applies to | Points |
    |---|---|---|
-   | Enriched `profile` returned | all | +10 |
-   | Resolved website host equals the queried domain or is a subdomain of it (`news.acme.example` → `acme.example`) | domain queries | +80 |
-   | Resolved website host equals the corporate `email_domain` or is a subdomain of it | name queries | +50 |
-   | Exact case-insensitive name match | name queries | +40 |
-   | HQ country equals `country` | all | +10 |
+   | Match has a `linkedinUrl` | all | +10 |
+   | `domain.resolved` host equals the queried domain or is a subdomain of it (`news.acme.example` → `acme.example`) | domain queries | +80 |
+   | `domain.resolved` host equals the corporate `email_domain` or is a subdomain of it | name queries | +50 |
+   | Exact case-insensitive `companyName` match | name queries | +40 |
+   | `location.country` equals `country` | all | +10 |
 
-   ≥ 80 → `resolved`; 50–79 → `needs_confirmation`; < 50 → `no_match`. Examples: exact domain + profile = 90 → `resolved`; name-only exact match + profile = 50 → `needs_confirmation` (e.g. "Linear" with no email domain/country); email domain + exact name + profile = 100 → `resolved`.
-   **Invariant:** `status="no_match"` always returns `match: null`. For name queries scoring < 50, fall through to step 6 (search candidates) instead of returning an empty candidate list.
-8. **Cache and emit.** Never fabricate signals or fields; stamp every claim with its API date (`last_updated`, else call date).
+   ≥ 80 → `resolved`; 50–79 → `needs_confirmation`; < 50 → `no_match`. Examples: exact domain + profile URL = 90 → `resolved`; name-only exact match + profile URL = 50 → `needs_confirmation` (e.g. "Acme" with no email domain/country); email domain + exact name + profile URL = 100 → `resolved`.
+   **Invariant:** `status="no_match"` always returns `match: null`. For name queries scoring < 50, fall through to step 6 (candidates) instead of returning an empty candidate list.
+8. **Optional verify (`verify=true`):** `get_company_profile(url=<linkedinUrl>, maxAgeSeconds=2592000)`. Confirm `websiteUrl` host matches `domain.resolved`; if not, downgrade to `needs_confirmation`. Use `profileImageUrl.linkedin` when the search gave no logo, and `meta.updatedAt` as `as_of`. Ask for no sections.
+9. **Cache and emit.** Never fabricate signals or fields. `as_of` is `meta.updatedAt` when verified, else the call date.
 
 ## Output Format
 
 | Query | Status | Company | Domain | Profile URL | Logo | Score | As of |
 |---|---|---|---|---|---|---|---|
-| acme robotics | resolved | Acme Robotics | acmerobotics.com | https://www.linkedin.com/company/acme-robotics | ✓ | 100 | 2026-12-02 |
+| acme robotics | resolved | Acme Robotics | acme.example | https://www.linkedin.com/company/acme-robotics | ✓ | 100 | 2026-12-02 |
 | zentrix | candidates | — | — | 5 candidates | — | — | 2026-12-15 |
 
 ```json
 {
   "query": "acme robotics",
   "status": "resolved",
-  "match": { "name": "Acme Robotics", "domain": "acmerobotics.com", "profile_url": "https://www.linkedin.com/company/acme-robotics", "logo": "https://...", "logo_is_temporary": false, "score": 100 },
+  "match": { "name": "Acme Robotics", "domain": "acme.example", "profile_url": "https://www.linkedin.com/company/acme-robotics", "logo": "https://...", "country": "DE", "score": 100, "verified": false },
   "candidates": [],
   "candidate_details": [],
   "cached": false,
   "as_of": "2026-12-02",
-  "credits_spent": 3
+  "credits_spent": 0
 }
 ```
 
@@ -85,13 +86,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Condition | Action |
 |---|---|
 | Missing key | Throw `ConfigurationError` before any cache or network access (deployment bug). |
-| 401 | Bad key — the snippet rethrows `ResolveError` (status 401); log server-side, never leak the key to the client. |
-| 403 | Out of credits — the snippet rethrows `ResolveError` (status 403); the form handler accepts the typed value as free text. |
-| Other transient errors / invalid JSON | `status="error"` with `reason` (not cached); every request aborts after 30 s. |
-| 404 | Treat as `no_match`; cache the negative result for 24h to avoid repeat charges. |
+| 400 | Bad input (empty or over-long `q`, malformed URL): return `status="error"` with `reason`; do not retry. |
+| 401 | Bad key — log server-side, never leak the key to the client; the form accepts the typed value as free text. |
+| 403 | Out of credits or no access — stop verify calls, report what finished; the form accepts the typed value as free text. |
+| 404 (verify only, free) | Profile URL no longer resolves: drop `verified`, downgrade to `needs_confirmation`. Search tools return an empty list instead of 404 → `no_match` or candidates; cache negatives for 24 h. |
+| 409 (verify only, free) | Stored profile older than `maxAgeSeconds`: keep the unverified result, or retry with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds` and label `as_of` with that age. |
 | 429 | Back off 1s/2s/4s; for interactive forms give up after 1 retry and accept free text. |
-| 503 | Retry once after 5s server-side; otherwise accept free text and re-resolve asynchronously. |
-| Empty/null match | Never invent a domain; return `no_match` or search candidates. |
-| Pending `enrich_work_email` | Not used in this skill. |
-
-`snippets/resolve-company.ts` runs directly on Node 26 with `node --strip-types` (no constructor parameter properties, enums, or namespaces) and has no import-time side effects. Its result cache is capped at 1,000 entries (oldest evicted first).
+| 5xx | Retry once after 5s server-side; otherwise accept free text and re-resolve asynchronously. Every request aborts after 30 s; errors are not cached. |
+| Empty/null match | Never invent a domain; return `no_match` or candidates. |

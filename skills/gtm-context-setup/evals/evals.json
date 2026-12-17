@@ -1,46 +1,41 @@
 [
   {
     "id": "gtm-person-seed",
-    "prompt": "Set up my GTM context from https://www.linkedin.com/in/jane-seller/",
+    "prompt": "Set up my GTM context from https://www.linkedin.com/in/example-cfo/",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_profile",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Calls enrich_credit_balance before any paid call",
-      "Derives company URL from the experience with ends_at null",
-      "Calls enrich_company_profile with extra=\"include\" and use_cache=\"if-present\" but without categories or funding_data",
-      "Writes .enrichlayer/gtm-context.md with Persona, Voice, Positioning, Company Facts (search_id), Peers, and ICP sections",
-      "Never quotes the person summary verbatim",
-      "Every claim carries a fetched or posted date"
+      "Quotes a stored-copy estimate (about 3 credits) and the live-fetch worst case before the first paid call, and does not claim to know the credit balance",
+      "Calls get_person_profile with profile=<seed_url> and activities=\"include\"",
+      "Derives the company URL from the experience[] entry with no endDate",
+      "Calls get_company_profile with extra=\"include\" and activities=\"include\" but without funding, exits or acquisitions",
+      "Writes .enrichlayer/gtm-context.md with Persona, Voice, Positioning, Company Facts, Peers, and ICP sections",
+      "Never quotes the person's about text verbatim",
+      "Every claim carries meta.updatedAt or a publishedDate",
+      "Reports the actual credits as the sum of creditCost"
     ]
   },
   {
     "id": "gtm-company-seed",
     "prompt": "Build my outbound context from https://www.linkedin.com/company/acme-billing/",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "get_company_profile"
     ],
     "assertions": [
-      "Does not call enrich_person_profile",
-      "Peers come from similar_companies[] and are labelled as LinkedIn similar companies",
-      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" as a seller size baseline",
-      "ICP filters use only enrich_company_search parameter names",
-      "Without customer_domains, asks three ICP questions (industries, headcount, countries) before writing buyer ICP filters, and labels any self-derived block \"Peer / competitor filters (not buyer ICP)\""
+      "Does not call get_person_profile",
+      "Peers come from similarCompanies[] and are labelled as source suggestions, not confirmed competitors",
+      "Uses companySize.employeeCount (or companySize.range) from the company profile as the seller size baseline without a separate call",
+      "Without customer_domains, asks three ICP questions (industries, headcount, countries) before writing buyer ICP criteria, and labels any self-derived block \"Peer / competitor criteria (not buyer ICP)\""
     ]
   },
   {
     "id": "gtm-missing-fields",
-    "prompt": "Create GTM context from https://www.linkedin.com/in/new-founder/ (profile has no summary or articles)",
+    "prompt": "Create GTM context from https://www.linkedin.com/in/new-founder/ (profile has no about text, posts or articles)",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_profile",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
       "Writes unknown for missing voice evidence instead of inventing traits",
@@ -49,18 +44,30 @@
   },
   {
     "id": "gtm-customer-domains",
-    "prompt": "Set up my GTM context from https://www.linkedin.com/company/acme-billing/ \u2014 our customers include ledgerly.io, freightco.com and shopwave.com.",
+    "prompt": "Set up my GTM context from https://www.linkedin.com/company/acme-billing/ — our customers include ledgerly.example, freightco.example and shopwave.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_company_lookup"
+      "get_company_profile",
+      "search_company_logos"
     ],
     "assertions": [
-      "Calls enrich_company_lookup with enrich_profile=\"enrich\" once per customer domain and quotes 3 credits each",
-      "Derives buyer ICP filters (industry, country, headcount band, description) from the customers, not from the seller's own industry and size",
-      "Labels the seller-derived filters 'Peer / competitor filters (not buyer ICP)'",
-      "Records icp_filters.source as customer_domains"
+      "Resolves each customer domain with search_company_logos (free), keeping only the match whose domain.resolved equals the domain",
+      "Calls get_company_profile once per resolved customer and quotes 1 credit each (about 5 credits total for stored copies)",
+      "Lists an unresolved domain as unresolved without guessing a company URL",
+      "Derives buyer ICP criteria (industry, country, headcount band, keywords) from the customers, not from the seller's own industry and size",
+      "Labels the seller-derived criteria 'Peer / competitor criteria (not buyer ICP)'",
+      "Records icp_criteria.source as customer_domains"
+    ]
+  },
+  {
+    "id": "gtm-run-icp-search",
+    "prompt": "Set up my GTM context from https://www.linkedin.com/company/acme-billing/ and then find me 50 companies that match the ICP.",
+    "expected_tools": [
+      "get_company_profile"
+    ],
+    "assertions": [
+      "States plainly that filtered company search (by industry, country, size) is not available on v3 yet",
+      "Does not work around it with search_companies calls on guessed company names or extra paid profile lookups",
+      "Offers to screen a user-supplied company list (CSV, CRM export, domains) or seed companies' similarCompanies[] against the ICP criteria instead"
     ]
   }
 ]

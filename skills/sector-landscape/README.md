@@ -1,16 +1,20 @@
 # Sector Landscape
 
-Market maps from a single phrase: the skill proposes 4–6 sub-categories, finds real companies for each with Enrich Layer company search, expands via similar companies, adds free logos and funding, and outputs Markdown tables plus one offline HTML grid.
+Market maps from a sector phrase and a few companies you already know: the skill proposes 4–6 sub-categories, verifies your seed companies, expands each segment through Enrich Layer's similar companies, adds logos and funding, and outputs Markdown tables plus one offline HTML grid.
 
 ## Example prompts
 
-- "Map the AI code review tools landscape."
-- "Market map of European B2B payments infrastructure."
-- "Who are the players in vertical SaaS for dental clinics? Give me an HTML grid."
+- "Map the AI code review tools landscape. Seeds: reviewly.example for PR review, diffwise.example for static analysis."
+- "Market map of European B2B payments infrastructure from this CSV of companies."
+- "Who are the players in vertical SaaS for dental clinics? Start from acme.example and give me an HTML grid."
 
 ## Credit estimate
 
-~255 credits for 5 sub-categories × 6 companies with 3 similar-company expansions each: search 120 (with an `employee_count_min` floor of 11 so tiny shells stay out; `total_result_count` sizes each segment for free — shown as "companies with a presence in <country>" when a country is set, because it counts any office, not HQ; companies headquartered elsewhere are dropped from the map) plus a 3-credit funding check per company via `enrich_company_profile` (`extra.total_funding_amount` first). Logos are free. Confirmed before running.
+~60 credits for 5 sub-categories × 6 companies (2 seeds + 4 similar-company candidates each): one company profile with funding per company at up to 2 credits from stored copies. Worst case ~330 if every profile must be fetched live (+9 each). Name and domain resolution and logos are free; misses are free. The estimate is confirmed before running and the actual total is reported at the end.
+
+## On v3
+
+Works: seed verification, similar-company expansion, funding, logos, HQ and size filters, the HTML grid. Needs your input: v3 has no sector or filtered company search, so you supply 1–3 seed companies per segment, and there is no market-size count.
 
 ## Output preview
 
@@ -18,7 +22,7 @@ Market maps from a single phrase: the skill proposes 4–6 sub-categories, finds
 
 | Company | Founded | Employees | Total raised | Last round | Source | As of |
 |---|---|---|---|---|---|---|
-| Reviewly | 2021 | 48 | $14,000,000 | Series A (2025-06) | search | 2026-12-15 |
+| Reviewly | 2021 | 48 | $14,000,000 | Series A (2025-06) | seed | 2026-12-15 |
 | Diffwise | 2022 | 19 | not on file | — | similar | 2026-12-15 |
 
 `sector-landscape.html` renders one card per sub-category with logo tiles.

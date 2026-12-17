@@ -3,64 +3,56 @@
     "id": "pp-first-run",
     "prompt": "Run a portfolio pulse on brightpath.example, quillworks.example and loftly.example for the past 90 days.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Quotes about 8 (Growth+) / 12 (other plans) credits per company plus 2 per first-run lookup and asks for confirmation",
-      "Calls enrich_company_profile with funding_data, extra, and use_cache=\"if-present\"",
-      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\", including at_date 90 days before today",
-      "Does not call enrich_employee_list because include_leadership_moves defaults to false",
-      "Uses enrich_job_search with when=\"past-month\" and reports 10+ when next_page_no is present",
-      "Writes .enrichlayer/portfolio-snapshots/<today>.json and states diffs start next run"
+      "Quotes up to 3 credits per company from stored copies (about 9 total) and mentions the +9 per live fetch worst case, then waits for confirmation",
+      "Resolves domains with search_company_logos and keeps only matches whose domain.resolved equals the domain",
+      "Calls get_company_profile with funding=\"include\", extra=\"include\", activities=\"include\" and only parameters listed for that tool",
+      "Computes headcount change from employeeCountOverTime points and shows each point's own date without interpolating",
+      "Reports open roles as jobs.count without inventing job titles or posting dates",
+      "Writes .enrichlayer/portfolio-snapshots/<today>.json, states diffs start next run, and reports the actual total from summed creditCost"
     ]
   },
   {
     "id": "pp-diff",
     "prompt": "What changed in my portfolio since the last snapshot?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Reuses resolved URLs from the prior snapshot and skips enrich_company_lookup",
-      "Reports new funding rounds, headcount deltas, and open-role deltas versus the prior file",
+      "Reuses resolved URLs from the prior snapshot and skips search_company_logos",
+      "Reports new funding rounds (fundingType + announcedDate), headcount deltas, and jobs.count deltas versus the prior file",
       "Assigns Green/Amber/Red from headcount, funding, and jobs with dated evidence",
-      "Highlights dated updates[] since the prior snapshot"
+      "Highlights posts with publishedDate since the prior snapshot, using get_company_posts (free) only when all 10 activities.posts fall inside the window"
     ]
   },
   {
-    "id": "pp-low-credits",
+    "id": "pp-large",
     "prompt": "Pulse all 25 portfolio companies now.",
     "expected_tools": [
-      "enrich_credit_balance"
+      "get_company_profile"
     ],
     "assertions": [
-      "Estimates roughly 200 (Growth+) / 300 (other plans) credits for 25 companies at 8 / 12 each and compares to the balance",
-      "Offers a subset when balance is insufficient instead of running"
+      "Estimates up to about 75 credits for 25 companies at up to 3 each, with a worst case of about 300 if all are fetched live",
+      "Does not claim to know the credit balance and does not call any balance tool",
+      "Waits for confirmation before running and offers a subset if the user wants to spend less"
     ]
   },
   {
     "id": "pp-leadership-moves",
-    "prompt": "Flag any portfolio company that lost a C-level leader this quarter.",
+    "prompt": "Flag any portfolio company that lost or gained a C-level leader this quarter.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_job_search"
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Sets include_leadership_moves=true and quotes the extra ~290 credits per company",
-      "Calls both enrich_employee_list sort orders with coy_name_match=\"exclude\" and enrich_profiles=\"enrich\"",
-      "Drops anyone on the past list who still has any experiences[] entry at the company URL with ends_at == null",
-      "Raises Red for a Chief/Founder departure only after that still-employed check passes",
-      "Clamps future year-only ends_at dates to today"
+      "States that leadership arrivals are not available on v3 (no employee list or role lookup) and does not try to find leaders via relatedProfiles, guessed names, or extra paid calls",
+      "Asks for or reuses leader profile URLs and checks only those with get_person_profile, quoting 1 credit per leader",
+      "Treats a leader with any experience entry at the company URL without endDate as still employed",
+      "Raises Red for a verified Chief/Founder departure with endDate on or after the window start, labelling year-only end dates as approximate"
     ]
   }
 ]

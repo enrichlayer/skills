@@ -1,68 +1,63 @@
 [
   {
     "id": "displacement-new-leader",
-    "prompt": "Which of acme.com and globex.com hired a new head of security in the last 90 days? We compete with sentinelcorp.com.",
+    "prompt": "Which of acme.example and globex.example hired a new head of security in the last 90 days? We compete with sentinelcorp.example. Here are the security contacts from our CRM: https://www.linkedin.com/in/example-ciso, https://www.linkedin.com/in/example-secops.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_list"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_employee_list unsorted (no sort_by by default) with a boolean_role_search and enrich_profiles=\"enrich\", filtering starts_at locally",
-      "Keeps page_size at 10 or below",
-      "Passes coy_name_match=\"exclude\" and keeps only leaders whose experiences[] match the account company_linkedin_profile_url",
-      "Computes days in role from starts_at and the run date",
-      "Offers sort_by=\"recently-joined\" only as an opt-in re-run when the unsorted page fills, quoting +100 per account"
+      "Resolves domains with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
+      "Calls get_person_profile(profile=<url>) only for the supplied URLs, with no use_cache or other unlisted parameters",
+      "Keeps only leaders whose experience[] entry with no endDate has a company.url matching the account URL",
+      "Computes days in role from experience[].startDate and the run date, marking month or year precision",
+      "Quotes the stored-copy estimate and the +9 per profile live-fetch worst case, and does not call a credit-balance tool"
     ]
   },
   {
-    "id": "displacement-competitor-alumni",
-    "prompt": "Find ex-sentinelcorp.com employees at any of my 5 target accounts.",
+    "id": "displacement-competitor-alumni-no-contacts",
+    "prompt": "Find ex-sentinelcorp.example employees at any of my 5 target accounts.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos"
     ],
     "assertions": [
-      "Calls enrich_person_search once per account x competitor with past_company_profile_url=<competitor url>, current_company_profile_url=<account url> and page_size=\"3\" (no global alumni search)",
-      "Verifies current employer through enrich_person_profile with use_cache=\"if-present\" (budgeted +1 per URL-only search result) before counting a match",
-      "Quotes the estimate and asks for confirmation above 20 credits",
-      "Notes that empty searches cost 0 credits"
+      "Says plainly that person search is not available on v3 yet, so it cannot find alumni across the accounts on its own",
+      "Asks for contact profile URLs (CRM or CSV export) instead of guessing names, URLs or emails, and makes no paid calls to work around the gap",
+      "Explains that with supplied profiles it checks experience[] for a sentinelcorp.example company.url ending before the current role's startDate",
+      "Quotes 1 credit per supplied profile plus 1 per account profile, with the live-fetch worst case"
     ]
   },
   {
     "id": "displacement-migration-posts",
-    "prompt": "Do any of my accounts have job posts about migrating off their current SIEM?",
+    "prompt": "Do any of my accounts (acme.example, globex.example) show signs of migrating off their current SIEM?",
     "expected_tools": [
-      "enrich_company_lookup",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Uses search_id with a migration keyword on enrich_job_search",
-      "Confirms wording from enrich_job_profile job_description and quotes it with the posting date",
-      "Does not rely on job_functions or apply_url; records seniority_level and total_applicants",
-      "Retries enrich_job_search once on HTTP 503",
-      "Distinguishes confirmed description matches from title-only matches"
+      "States that job postings are not available on v3 yet and reports jobs.count only as an open-posting count, never as titles or migration evidence",
+      "Reads posts with get_company_posts(url=..., page=1, pageSize=50) or less, free, within the lookback window",
+      "Quotes matching post wording (20 words or fewer) with its publishedDate and url",
+      "Checks products.items[] and technologies.items[] for the incumbent and reports absence as 'not on file'"
     ]
   },
   {
     "id": "displacement-full-ranking",
-    "prompt": "Rank acme.com, globex.com and initech.com for a competitive takeout against sentinelcorp.com.",
+    "prompt": "Rank acme.example, globex.example and initech.example for a competitive takeout against sentinelcorp.example. Contacts CSV attached with 5 profile URLs per account.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_list",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts",
+      "get_person_profile"
     ],
     "assertions": [
       "Applies the documented 0-100 score and Open now / Opening / Monitor windows",
-      "Every signal cites a date",
-      "Marks unavailable signals separately from absent signals",
-      "Quotes roughly 55-65 credits per account with one competitor, not ~152-192"
+      "Every signal cites a date (startDate, publishedDate or meta.updatedAt)",
+      "Marks unavailable or not-checked signals separately from absent signals",
+      "Quotes about 18 credits for 3 accounts x 5 contacts from stored copies, with a live-fetch worst case of 180, and waits for confirmation",
+      "Reports the actual total as the summed creditCost"
     ]
   }
 ]

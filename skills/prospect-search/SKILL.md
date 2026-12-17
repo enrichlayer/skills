@@ -1,58 +1,59 @@
 ---
 name: prospect-search
-description: Finds B2B prospects person-first with Enrich Layer — searches by title, location, and keywords, relaxes empty filters transparently, verifies each person's current role, scores their deduplicated current employers against an ICP, and queues opt-in work emails for top scorers only. Use when the user says "find me VPs of Sales in Austin", "person-first prospect list", or "search people by title and score their companies".
+description: Qualifies a person-first B2B prospect list with Enrich Layer — takes profile URLs the user supplies (CSV or CRM export, saved list), verifies each person's current role and location, scores their deduplicated current employers against an ICP, and finds opt-in work emails for top scorers only. Person search by title is not available on v3 yet. Use when the user says "qualify these VPs of Sales", "person-first prospect list from my export", or "verify these people and score their companies".
 ---
 
 # Prospect Search
 
-Start from the person (title + location + keywords), verify they still hold the role, then score their current employer against your ICP. Complements `icp-account-list`, which starts company-first.
+**Reduced scope on v3:** Enrich Layer v3 has no person search yet, so this skill cannot find people by title, location or keywords. It starts from profile URLs the user supplies (a CSV or CRM export, a saved search, a list pasted into chat), verifies that each person still holds the target role, scores their current employer against your ICP, and finds work emails for the top scorers on request. Complements `icp-account-list`, which starts company-first.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `current_role_title` | Yes | — | e.g. `VP Sales`, `Head of RevOps`. |
-| `country` | No | — | ISO alpha-2, e.g. `US`, `GB`. |
-| `region` | No | — | State / region name. |
-| `city` | No | — | City name. Quote multi-word values inside the string, e.g. `city="\"San Francisco\""`; if a city returns 0 results, relax to `region`. |
-| `skills` / `industries` / `current_job_description` | No | — | Optional keyword filters. |
+| `profile_urls` | Yes | — | Person profile URLs or usernames, pasted or from a CSV/CRM export column. This replaces the search step v3 does not have. |
+| `current_role_title` | Yes | — | Target role used to verify, e.g. `VP Sales`, `Head of RevOps`. Synonyms (`Head of Sales`, `Sales Director`) are accepted when the user lists them. |
+| `country` / `region` / `city` | No | — | Optional filter applied locally to `location.country` / `location.state` / `location.city` of the fetched profiles. Not a search. |
 | `target_icp` | No | from `.enrichlayer/gtm-context.md` | Size / funding / industry / HQ criteria used to score employers. |
-| `max_people` | No | `"10"` | Search `page_size`; max `"25"`. |
+| `max_people` | No | 10 | Profiles verified per run; max 25. Remaining URLs are offered as a next batch. |
 | `find_email` | No | `false` | Opt-in work emails. |
-| `top_n_emails` | No | 5 | Emails queued only for the top N ICP-qualified prospects. |
+| `top_n_emails` | No | 5 | Emails looked up only for the top N ICP-qualified prospects. |
+| `suggest_related` | No | `false` | List `relatedProfiles[]` of verified prospects as unverified suggestions for a next batch. |
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`. Every parameter value is passed as a string.
+All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, sections as `"include"`.
 
-| Step | Tool | Credits |
+| Step | Tool | Credits (stored copy) |
 |---|---|---|
-| 1 | `enrich_credit_balance` | 0 (balance lags 5–30s) |
-| 2 | `enrich_person_search` | 3 per URL returned (0 results = 0 credits). Returns profile URLs only in MCP. |
-| 3 | `enrich_person_profile(use_cache="if-present")` | 1 per person |
-| 4 | `enrich_company_profile(funding_data="include", extra="include", use_cache="if-present")` | 3 per unique company |
-| 5 | `enrich_work_email` (opt-in) | 3 per prospect deducted up front, refunded if not found; async (HTTP 202) |
+| 1 | — (person search) | Not available on v3; user supplies `profile_urls` |
+| 2 | `get_person_profile(profile=...)` | 1 per person |
+| 3 | `get_company_profile(url=..., funding="include", extra="include")` | 1 base + 1 `funding` + 1 `extra` when each returns data = up to 3 per unique company |
+| 4 | `find_work_emails(full_name=..., domain=..., limit=3)` (opt-in) | 1 per prospect; 0 when the person is not found |
 
-- Example: 10 people, 10 unique employers, no email = `30 + 10 + 30` = **≤ 70 credits** (+3 per email for the top N if opted in). Fewer unique employers lowers Step 4.
-- Confirm with the user before running whenever worst case > 20 credits.
+- Live-fetch worst case: +9 per profile (person or company) not refreshed in the last 30 days.
+- 404s and errors are free.
+- Example: 10 people, 10 unique employers, no email = `10 + 30` = **≤ 40 credits** on stored copies; worst case if all 20 profiles are fetched live = **≤ 220 credits**. Emails for the top 3 add ≤ 3. Fewer unique employers lowers Step 3; companies with no funding data cost 1–2 instead of 3.
+- There is no credit-balance tool. Quote the estimate and wait for confirmation before running (always when more than five paid calls or above 20 credits). Report the actual total as the sum of `creditCost` across all answers.
 
 ## Workflow
 
-1. **Pre-flight:** `enrich_credit_balance()`. Quote best case (all employers shared) and worst case (all unique, plus emails if opted in); confirm when worst case > 20.
-2. **Search:** `enrich_person_search(current_role_title="<title>", city="<city>", region="<region>", country="<country>", skills="<skills>", industries="<industries>", current_job_description="<keywords>", page_size="<max_people>")`. Only pass filters the user supplied. The MCP search returns URLs only — there is no profile enrichment or company-firmographic filter on this tool, so never assume one.
-   - **Empty-search relaxation ladder** (0 results cost 0 credits; tell the user each fallback before or alongside the rerun):
-     1. Drop optional `skills` / `current_job_description`.
-     2. Widen location: `city` → `region` → `country`.
-     3. Broaden `current_role_title` to synonyms (e.g. `VP Sales` → `"Head of Sales"`, `"Sales Director"`).
-   - Stop after the ladder is exhausted and report "no prospects found" with the filters tried.
-3. **Verify people:** `enrich_person_profile(profile_url="<url>", use_cache="if-present")` per URL. Keep a person only if `experiences[]` has a current entry (`ends_at == null`; a future year-only `ends_at` such as `{day: 31, month: 12}` is clamped to today and labelled `approx (year-only)`) whose title matches the target role. Never quote `summary` verbatim; label any `activities[]` as `undated (age unknown)`.
-4. **Deduplicate & score employers:** collect unique normalized `company_linkedin_profile_url` values (lowercase, strip trailing `/` and query string) from Step 3. Per unique company: `enrich_company_profile(url="<company_url>", funding_data="include", extra="include", use_cache="if-present")`. Score against `target_icp` using industry, size, `hq`, and `extra.total_funding_amount` (read first; else sum disclosed `funding_data[]` rounds labelled `partial`). Show each criterion as pass/fail so the score is transparent (e.g. 4 criteria → score 0–4). For size, prefer `company_size_on_linkedin` (or a verified employee count when one is on hand) over the `company_size` bucket, which was stale live (201–500 listed for a ~1,000-person company); record which field was used.
-5. **Opt-in emails (`find_email=true` only):** pick the top `top_n_emails` prospects by employer score and call `enrich_work_email(profile_url="<url>")`. Record `pending (async)` (HTTP 202) until delivered via `callback_url` or dashboard logs. Never guess addresses.
-6. Stamp every claim with the API date; never fabricate fields.
+1. **Inputs:** if the user asks to "find" or "search" people, say plainly: "Person search by title and location is not available on v3 yet. Send profile URLs (a CSV or CRM export column works) and I'll verify and score them." Do not guess profile URLs, build them from names, or look people up through other paid calls. Normalize the supplied URLs (lowercase, strip trailing `/` and query string), drop duplicates, and take the first `max_people`.
+2. **Estimate:** quote the stored-copy estimate (people + up to 3 per company, assuming all employers unique, plus emails if opted in), the best case (shared employers) and the live-fetch worst case (+9 per profile). Wait for confirmation.
+3. **Verify people:** `get_person_profile(profile="<url>")` per URL. Keep a person only if `experience[]` has an entry with no `endDate` whose `title` matches the target role (or a synonym the user listed). A year-only `endDate` in the current or a future year is ambiguous: keep the person and label the role `approx (year-only)`. If a location filter was given, drop people whose `location` does not match, with the reason. Never quote `about` verbatim; summarize from `headline` and `experience[]`. Stamp each person with `meta.updatedAt`.
+4. **Deduplicate & score employers:** take `company.url` from each kept person's current `experience[]` entry, normalize (lowercase, strip trailing `/`, `www.` and query string) and deduplicate. Per unique company: `get_company_profile(url="<company_url>", funding="include", extra="include")`. Score against `target_icp`, one pass/fail per criterion (e.g. 4 criteria → score 0–4):
+   - Industry: `industries[]` (`primary: true` first), `categories[]`.
+   - Size: prefer `companySize.employeeCount` (employee profiles listed) over the `companySize.range` band, which can lag; record which field was used.
+   - HQ: `location` (`type: "hq"`), country and city.
+   - Funding: stage from `funding.summary.lastRoundType` / `funding.rounds[].fundingType`; amount from `funding.summary.totalFundingAmountUsd`. If only rounds are on file, sum `moneyRaisedUsd` of disclosed rounds and label it `partial`. Missing funding is "not on file", not 0 — mark that criterion `unknown`.
+   - Stamp each company with `meta.updatedAt`.
+5. **Opt-in emails (`find_email=true` only):** for the top `top_n_emails` prospects by employer score, call `find_work_emails(full_name="<fullName>", domain="<domain.resolved of the employer>", limit=3)`. Only a `validity` of `valid` is `found`; `catchall` is reported as `catchall (unconfirmed)`; no candidates is `not_found` (0 credits). Never guess or pattern-build addresses.
+6. **Related suggestions (`suggest_related=true` only):** list `relatedProfiles[]` (`url`, `name`, `headline`, `location`) from verified prospects as unverified suggestions. Do not present them as prospects; verify them only if the user sends them back as a next batch (1 credit each).
+7. Report the actual credits (summed `creditCost`) next to the estimate. Never fabricate fields.
 
 ## Output Format
 
-Filters used (including any relaxation steps), then:
+Source of the list (user-supplied, count received, count verified) and any location filter applied, then:
 
 | Rank | Name | Current title | Company | ICP score | Criteria met | Email status |
 |---|---|---|---|---|---|---|
@@ -60,19 +61,21 @@ Filters used (including any relaxation steps), then:
 JSON:
 
 ```json
-{"filters": {"applied": {}, "relaxations": []}, "prospects": [{"name": "", "profile_url": "", "current_title": "", "company": {"name": "", "linkedin_url": "", "industry": "", "company_size": "", "company_size_on_linkedin": null, "size_source": "company_size_on_linkedin | company_size", "hq_country": "", "total_funding_amount": null}, "icp_score": 0, "criteria": {"industry": true, "size": true, "funding": false, "hq": true}, "work_email": {"status": "not_requested|pending (async)|found|not_found", "value": null}, "as_of": "YYYY-MM-DD"}], "dropped": [{"profile_url": "", "reason": "no current matching role"}], "credits_used": 0}
+{"source": {"type": "user_supplied", "received": 0, "verified": 0, "location_filter": {}}, "prospects": [{"name": "", "profile_url": "", "current_title": "", "role_date_note": null, "company": {"name": "", "url": "", "domain": "", "industry": "", "employee_count": null, "size_range": [null, null], "size_source": "companySize.employeeCount | companySize.range", "hq_country": "", "last_round_type": null, "total_funding_usd": null, "funding_note": null, "as_of": "YYYY-MM-DD"}, "icp_score": 0, "criteria": {"industry": true, "size": true, "funding": "unknown", "hq": true}, "work_email": {"status": "not_requested|found|catchall (unconfirmed)|not_found", "value": null}, "as_of": "YYYY-MM-DD"}], "dropped": [{"profile_url": "", "reason": "no current matching role"}], "related_suggestions": [], "not_available_on_v3": ["person search"], "credits": {"estimate": 0, "worst_case": 0, "actual": 0}}
 ```
 
 ## Error Handling
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter (malformed URL or username) — fix the input or drop the row and note it; not charged. |
 | 401 | Invalid key — reconnect; nothing spent. |
-| 403 | Out of credits — stop and return verified prospects so far. |
-| 404 | Profile or company missing — drop row, note it. |
+| 403 | Out of credits or no access — stop and return verified prospects so far with the credits used. |
+| 404 | Profile or company not found — free; drop the row and note it. |
+| 409 | Fresh copy unavailable; stored copy older than `maxAgeSeconds` — retry later, or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the data with its age. Not charged. |
 | 429 | Back off 2s/4s/8s, max 3 retries. |
-| 503 | Retry once; then skip and flag. |
-| 0 search results | Walk the relaxation ladder, reporting each step; stop when exhausted. |
+| 5xx | Retry once; then skip and flag. |
+| No profile URLs supplied | Say person search is not available on v3 yet and ask for URLs or an export; make no paid calls. |
 | No current matching role | Drop the person and list them under `dropped`. |
-| Missing `company_linkedin_profile_url` | Keep prospect, mark ICP score `unknown`. |
-| `enrich_work_email` HTTP 202 | `pending (async)`; 3 credits refunded if not found. |
+| Current entry has no `company.url` | Keep prospect, mark ICP score `unknown`. |
+| No employer domain for email | Mark `not_found (no domain)`; do not guess one. |

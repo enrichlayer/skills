@@ -2,32 +2,43 @@
   {
     "id": "social-x-handles-basic",
     "prompt": "Enrich @example_cofounder and https://twitter.com/Example_Founder?s=20 into B2B profiles with their employers' funding.",
-    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
+    "expected_tools": ["get_person_profile", "get_company_profile"],
     "assertions": [
       "Normalizes both handles to lowercase https://x.com/<handle> URLs without query strings",
-      "Calls enrich_person_profile with twitter_profile_url and use_cache=\"if-present\"",
-      "Quotes the credit estimate after enrich_credit_balance and before paid calls",
-      "Calls enrich_company_profile with funding_data and extra included and reads extra.total_funding_amount first"
+      "Calls get_person_profile with twitter=<x.com URL> and activities=\"include\", without careerInsight or contact sections",
+      "Quotes the stored-copy estimate and the +9 per profile live-fetch worst case before paid calls, without a credit-balance check",
+      "Calls get_company_profile with funding=\"include\" and extra=\"include\" and reads funding.summary.totalFundingAmountUsd first",
+      "Reports the actual credit total from the summed creditCost"
     ]
   },
   {
     "id": "social-unresolved-handle",
     "prompt": "Who is behind @anon_builder_9999 and @example_founder? One of them may be pseudonymous.",
-    "expected_tools": ["enrich_credit_balance", "enrich_person_profile"],
+    "expected_tools": ["get_person_profile"],
     "assertions": [
-      "Lists any 404 or thin profile under Unresolved / Pseudonymous Handles",
+      "Lists any 404 or thin profile under Unresolved / Pseudonymous Handles and notes that 404s are not charged",
       "Does not guess an identity for an unresolved handle",
-      "Does not quote the person summary verbatim; role is summarized from experiences, headline, and activities"
+      "Does not quote the person about text verbatim; role is summarized from experience[], headline, and activities.posts[]"
     ]
   },
   {
     "id": "social-dedupe-employers",
     "prompt": "Enrich these 30 X handles; several work at the same company: @a1, @a2, @a1, ... (30 handles)",
-    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_company_profile"],
+    "expected_tools": ["get_person_profile", "get_company_profile"],
     "assertions": [
       "Deduplicates repeated handles and caps processing at 25, listing the rest as deferred",
-      "Enriches each unique current employer only once",
+      "Enriches each unique current employer (by normalized experience[].company.url) only once",
       "Separates Resolved B2B Profiles from Unresolved / Pseudonymous Handles in the output"
+    ]
+  },
+  {
+    "id": "social-coworkers-not-available",
+    "prompt": "Enrich @example_cfo and then list the other people on the finance team at their company (acme.example).",
+    "expected_tools": ["get_person_profile", "get_company_profile"],
+    "assertions": [
+      "Enriches @example_cfo and the employer as usual",
+      "States that employee lists and person search are not available on v3 yet and offers to enrich profile URLs the user supplies",
+      "Does not present relatedProfiles, guessed names, or find_work_emails guesses as members of the finance team, and makes no extra paid calls to work around it"
     ]
   }
 ]

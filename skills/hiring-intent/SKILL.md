@@ -1,23 +1,23 @@
 ---
 name: hiring-intent
-description: Finds accounts whose open roles show they are building the team that buys your product, then names the likely hiring manager. Use when asked for "hiring intent", "who is hiring for X", "accounts staffing up a buyer team", or "job-posting buying signals" for an ICP or a domain list.
+description: Scores a supplied list of accounts for hiring intent from the open-posting count on the company profile, dated hiring posts that name your buyer team, and headcount growth, then checks hiring-manager profiles you supply. Use when asked for "hiring intent", "who is hiring for X", "accounts staffing up a buyer team", or "job-posting buying signals" for a domain or company list.
 ---
 
 # Hiring Intent
 
-Turn live job postings into dated buying signals by matching what you sell to the team that would buy it, then surface the person most likely to own that hire.
+Reduced scope: job search and job postings are not available on v3 yet, so this skill cannot list which roles an account has open or read their titles. It scores each account from three real signals instead: `jobs.count` (all open postings on the company profile, not filtered by team), company posts in the window that announce hiring for your buyer team, and headcount growth. Finding the hiring manager needs employee lists or role lookup, which v3 does not have; the skill verifies manager profile URLs you supply instead.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `product` | Yes | — | What you sell, in one line (e.g. "SOC 2 compliance automation"). |
-| `accounts` | One of | — | List of company domains or company profile URLs. |
-| `icp` | One of | — | ICP filters mapped to `enrich_company_search` params (`country`, `industry`, `employee_count_min`, `employee_count_max`, …). |
-| `max_accounts` | No | `10` | Hard cap on accounts scanned. |
-| `window` | No | `past-month` | Value for `when` on job tools (`past-week`, `past-month`, `anytime`). |
-| `find_hiring_manager` | No | `true` | Run step 6. |
-| `include_work_email` | No | `false` | Opt-in only. |
+| `accounts` | One of | — | Company domains or company profile URLs, or a CSV/CRM export with either column. |
+| `seed_companies` | One of | — | 1–3 company URLs or domains like your ICP; candidates come from their `similarCompanies[]`. Replaces ICP filter search, which v3 does not have. |
+| `max_accounts` | No | `10` | Hard cap on accounts scored. |
+| `window` | No | `past-month` | Age limit for hiring posts: `past-week` (7 days), `past-month` (30 days), `anytime`. |
+| `manager_profiles` | No | — | Profile URLs of people you think own the hire, per account. Without them the manager column reads "not supplied". |
+| `include_work_email` | No | `false` | Opt-in only; needs `manager_profiles`. |
 
 ## Tools & Credit Budget
 
@@ -25,68 +25,72 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight before any batch. |
-| `enrich_company_search` | 3 per URL returned, +1 per result with `enrich_profiles="enrich"` | ICP mode: find accounts and their `search_id`. |
-| `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null match) | Domain mode: resolve domain → profile with `enrich_profile="enrich"`. |
-| `enrich_job_search` | 2 per request, up to 10 jobs (single page in MCP; retry once on 503) | Count and pull the matching postings in one call. |
-| `enrich_job_profile` | 2 | Optional: read one posting's `job_description`, `seniority_level`, `total_applicants`. |
-| `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee) = `10 + 7N` | Find the hiring manager (`page_size` ≤ 10 with `enrich_profiles="enrich"`; single page). |
-| `enrich_role_lookup` | 3, charged even on `null` (the `+1` enrich surcharge is not charged on null) | Optional fast try only — never the primary path (returned `null` twice for a known CEO live). |
-| `enrich_work_email` | 3 deducted up front, refunded if not found | Opt-in only. Always async (HTTP 202) — mark `pending (async)`; delivered via `callback_url` or dashboard logs. |
+| `search_company_logos` | 0 | Domain → company profile URL (`linkedinUrl`); keep the match whose `domain.resolved` equals the domain. |
+| `search_companies` | 0 | Name → company profile URL when the user gives names; say when several match. |
+| `get_company_profile` | 1 base (+9 when fetched live); no paid sections requested | `jobs.count`, `companySize`, `headcountGrowthMetrics`, `similarCompanies[]` (seed mode), `meta.updatedAt`. |
+| `get_company_posts` | 0 | Hiring posts with `publishedDate`, newest first. |
+| `get_person_profile` | 1 base (+9 live); `workEmail="include"` +1 per work email returned | Verify a supplied manager's current role and title. |
+| `find_work_emails` | 1 (0 when not found) | Fallback when the profile returns no work email. |
+| `get_more` | Same as the original lookup (0 for post pages) | Only if a needed list is left out of `data`. |
 
-**Typical budget per account:** lookup 3 + job search 2 + manager list ≤ 31 (3 profiles: `10 + 3×7`, only when postings > 0) ≈ **36 credits**; 10 accounts ≈ 360 credits at most (accounts with 0 postings stop at 5). Optional `enrich_job_profile` +2; optional `enrich_role_lookup` fast try +3 (charged even on null). ICP mode with 10 enriched results adds 40.
+**Typical budget (stored copies):** 1 credit per account; posts and resolution are free. 10 accounts = **10 credits**. Each supplied manager profile adds 1, plus 1 per work email returned (or 1 for the `find_work_emails` fallback). 10 accounts with 3 managers and work emails ≈ 10 + 3 + 3 = **16 credits**. Seed mode adds 1 per seed profile. Worst case: +9 for every profile fetched live (not looked up in the last 30 days), so the 16-credit run can reach 16 + 13×9 = 133. 404s and errors are free.
 
 Guardrails:
-- Call `enrich_credit_balance` first; stop if the balance is below the estimate.
-- Quote the estimate and get explicit user confirmation for any batch over 20 credits.
-- Charge-on-null: `enrich_company_lookup` (and the optional `enrich_role_lookup`) bill even on no match — dedupe domains and do not retry the same null input.
-- `enrich_job_search` and `enrich_employee_list` return one page per call; report "first page only" when the result looks truncated.
+- There is no credit-balance tool. Quote the estimate (stored price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits.
+- Keep the default `maxAgeSeconds` (30 days). Offer `maxAgeSeconds=604800` only if the user wants this week's posting count, and quote +9 per account for it.
+- Sum `creditCost` from every answer and report the actual total next to the estimate.
+- Dedupe domains and URLs before any paid call.
 
 ## Workflow
 
-1. **Map product → buyer team.** Write 3–6 job keywords for the team that owns the purchase, plus the manager titles above it. Example for compliance automation: keywords `GRC`, `compliance analyst`, `security engineer`; manager titles `"Head of Security" OR "CISO" OR "Director of Compliance"`. Show the mapping to the user before spending credits.
-2. **Pre-flight.** `enrich_credit_balance`; compute and quote the estimate; confirm if > 20 credits.
-3. **Resolve accounts and `search_id`.**
-   - Domain mode: `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")`. Take `search_id` and `url` from the returned profile.
-   - ICP mode: `enrich_company_search(<icp filters>, page_size="<max_accounts>", enrich_profiles="enrich")`. Take `search_id` from each profile. Post-filter on `hq.country == country`: drop rows headquartered elsewhere and report `"dropped N rows: HQ outside <country>"`.
-   - Drop accounts with no `search_id` and list them as "not scannable".
-4. **Search openings.** For each account, one `enrich_job_search(search_id=<id>, keyword=<top keyword>, when=<window>)`; retry once on HTTP 503. Matching openings = `len(job)` when `< 10` and no `next_page_no`, otherwise `"10+"` (MCP exposes no cursor; slice further by `keyword`/`experience_level` if needed). Accounts with 0 jobs get no further spend but stay in the output, labelled `"0 LinkedIn postings (may recruit off-LinkedIn)"` — never silently dropped or called "not hiring". Keep title, location, `list_date` (an ISO `"YYYY-MM-DD"` string), and job URL.
-5. **Read the best posting (optional).** `enrich_job_profile(url=<job url>)` on the single best posting: use `job_description` to confirm team/scope, `seniority_level`, and `total_applicants` (demand context). Ignore `job_functions` (often `[]`) and `apply_url` (often `null`).
-6. **Identify the hiring manager.** `enrich_employee_list(url=<company url>, coy_name_match="exclude", boolean_role_search=<manager titles>, employment_status="current", enrich_profiles="enrich", page_size="3")` (≤ 31 credits). Do not pass `sort_by` (it adds `+50`/call and `+10`/employee and is not needed to find the manager). Strictly post-filter: keep a profile only if `experiences[]` has an entry whose normalized `company_linkedin_profile_url` equals the account URL with `ends_at == null` (drops same-name companies and subsidiaries). Pick the most senior title within the team. If none survive, report "no manager found"; `enrich_role_lookup(company_name=<name>, role=<single manager title>)` may be offered only as an optional fast try (3 credits even on null).
-7. **Opt-in contact.** Only if `include_work_email=true`: `enrich_work_email(profile_url=<manager url>)`. It always queues (HTTP 202): mark `email_status: "pending (async)"` and continue.
+1. **Map product → buyer team.** Write 3–6 team keywords plus the manager titles above them. Example for compliance automation: keywords `GRC`, `compliance`, `security engineer`; manager titles Head of Security, CISO, Director of Compliance. Show the mapping before spending credits, and state up front: "Job search is not available on v3 yet: open roles are counted, not listed, and team matching comes from the company's own hiring posts."
+2. **Build the account list.**
+   - Accounts mode: for each domain, `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names, `search_companies(q=<name>)`. Unresolved inputs are listed as "not resolved", never guessed.
+   - Seed mode: `get_company_profile(url=<seed url>)` per seed, take `similarCompanies[].url` up to `max_accounts`. These are suggestions; they are verified by the profile call in step 4.
+   - ICP filters (country, industry, size): filtered company search is not available on v3 yet. Ask for a domain list or seeds; do not guess companies from the filters.
+3. **Estimate and confirm.** 1 credit per account + 1 per supplied manager (+1 per work email), +9 live worst case each. Wait for confirmation.
+4. **Read the account.** `get_company_profile(url=<company url>)`. Keep `jobs.count`, `companySize.employeeCount`, `headcountGrowthMetrics` (`annualGrowthRate`, `quarterlyGrowthRate`, `trend`, `lastComputedAt`) and `meta.updatedAt`. A missing `jobs.count` is "not on file"; `0` is "0 postings on profile (may recruit elsewhere)", never "not hiring". In seed mode, drop candidates whose profile does not fit the user's ICP and say how many were dropped.
+5. **Find hiring posts.** `get_company_posts(url=<company url>, page=1, pageSize=50)` (free). Keep posts whose `title` names a team keyword and a hiring cue ("hiring", "join our team", "open role", "we're looking for") and whose `publishedDate` is inside the window. Fetch `page=2` only if the 50th post is still inside the window. Keep `title` (short excerpt), `url`, `publishedDate`. These posts are announcements, not job postings: never present them as a list of open roles.
+6. **Check the hiring manager (only with `manager_profiles`).** Employee lists and role lookup are not available on v3 yet, so the skill does not search for a manager. For each supplied URL: `get_person_profile(profile=<url>)`, adding `workEmail="include"` when `include_work_email=true`. Keep the person only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the account URL; note whether `title` matches the manager titles. Otherwise report "supplied profile not current at account".
+7. **Opt-in contact.** Work email from `contactInformation.emails[]` with `type: "work"`. If none came back: `find_work_emails(full_name=<fullName>, domain=<account domain>, limit=3)`. Only `valid` is confirmed; label `catchall` as "domain accepts any address"; otherwise "not found".
 8. **Score each account (0–100):**
-   - Openings matching keywords: 1 → 20, 2–3 → 35, 4+ (or `"10+"`) → 50.
-   - Most recent posting age: ≤ 7 days → 25, ≤ 30 days → 15, older → 5.
-   - Seniority of a posted role (`seniority_level` from `enrich_job_profile`, else title) is manager or above: +15.
-   - Hiring manager identified: +10.
+   - `jobs.count`: 0 or not on file → 0, 1–5 → 10, 6–20 → 20, 21+ → 25.
+   - Hiring posts naming the buyer team in the window: 1 → 20, 2+ → 35.
+   - Newest such post: ≤ 7 days → 15, ≤ 30 days → 10, older → 0.
+   - `headcountGrowthMetrics.annualGrowthRate`: ≥ 10% → 15, > 0 → 8, else or not on file → 0.
+   - Supplied manager verified current at the account with a matching title: +10.
    Tier: ≥ 70 Hot, 40–69 Warm, < 40 Watch.
-9. **Date math and evidence.** Posting age = run date − posting date, in days. Never fabricate signals or fields; stamp every claim with its API date (posting date for jobs, run date for search results and profiles). If a field is missing, write "not returned".
+9. **Date math and evidence.** Post age = run date − `publishedDate`, in days (a `YYYY-MM` date is approximate; say so). Stamp `jobs.count` and growth with the profile's `meta.updatedAt`, and growth also with `lastComputedAt`. Never invent roles, titles, posting dates or managers. Missing fields are "not on file".
 
 ## Output Format
 
 ```markdown
 ## Hiring Intent — <product> — run 2026-12-15
-| Rank | Account | Score | Tier | Matching openings | Newest posting (age) | Hiring manager | Email |
-|---|---|---|---|---|---|---|---|
-| 1 | Acme Corp | 80 | Hot | 4 (keyword: GRC) | Security Compliance Lead, 2026-12-10 (5d) | Jane Doe, Head of Security | pending (async) |
-| 5 | Initech | 0 | Watch | 0 LinkedIn postings (may recruit off-LinkedIn) | — | not looked up | — |
+Job search and employee lists are not available on v3 yet: open postings are counted, not listed; managers are only checked when supplied.
+
+| Rank | Account | Score | Tier | Open postings (profile as of) | Team hiring posts (newest, age) | Headcount growth (annual) | Hiring manager | Email |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Acme Corp | 80 | Hot | 24 (2026-12-09) | 2 — "We're hiring GRC analysts…", 2026-12-10 (5d) | +14% | Jane Doe, Head of Security (supplied, verified) | valid |
+| 5 | Initech | 0 | Watch | 0 postings on profile (may recruit elsewhere) | none in window | not on file | not supplied | — |
 ```
 
 Per-account JSON:
 
 ```json
 {
-  "account": "acme.com",
-  "search_id": "1234567",
+  "account": "acme.example",
+  "company_url": "https://www.linkedin.com/company/acme-example",
   "run_date": "2026-12-15",
   "window": "past-month",
-  "matching_openings": "4 | 10+",
-  "postings": [{"title": "", "url": "", "list_date": "YYYY-MM-DD", "age_days": 0, "seniority_level": null, "total_applicants": null}],
-  "hiring_manager": {"name": "", "title": "", "profile_url": "", "source": "enrich_employee_list"},
-  "work_email": {"status": "found|pending (async)|not_found|not_requested", "value": null},
+  "profile_updated_at": "2026-12-09T08:00:00Z",
+  "jobs_count": 24,
+  "hiring_posts": [{"title": "", "url": "", "publishedDate": "YYYY-MM-DD", "age_days": 0, "keyword": ""}],
+  "headcount": {"employeeCount": null, "annualGrowthRate": null, "quarterlyGrowthRate": null, "trend": null, "lastComputedAt": null},
+  "hiring_manager": {"fullName": "", "title": "", "profile_url": "", "source": "user-supplied", "current_at_account": true},
+  "work_email": {"status": "valid|catchall|not_found|not_requested", "value": null},
   "score": 80,
   "tier": "Hot",
-  "credits_spent": 36
+  "credits_spent": 3
 }
 ```
 
@@ -94,12 +98,13 @@ Per-account JSON:
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter — fix the call (URL format, `pageSize` 1–100, numbers unquoted) and retry once. |
 | 401 | API key missing or invalid — stop and ask the user to reconnect the MCP server. |
-| 403 | Out of credits or plan restriction — stop, report credits spent so far, show partial results. |
-| 404 | Company or job not found — mark the row "not found", do not retry. |
+| 403 | Out of credits or no access — stop, report the summed `creditCost` so far and the partial table. |
+| 404 | Company or person not found (free) — mark the row "not found", do not retry. |
+| 409 | No fresh copy and the stored one is older than `maxAgeSeconds` — retry later or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds`, and label the data with its age. |
 | 429 | Rate limited — wait and retry the same call with backoff (max 3 tries). |
-| 503 | Upstream unavailable — retry once after a pause, then mark "temporarily unavailable". |
-| Null lookup / empty list | Record "no match" (credits may still be charged); never substitute a guessed company or person. |
-| No `search_id` | Skip job steps for that account; list it as not scannable. |
-| Manager fails company-URL post-filter | Drop (same-name/subsidiary noise); report "no manager found" rather than guessing. |
-| `enrich_work_email` HTTP 202 | Show `pending (async)`, tell the user a `callback_url` can deliver it later, and do not block the report. |
+| 5xx | Upstream unavailable — retry once after a pause, then mark "temporarily unavailable". |
+| Domain not resolved | List as "not resolved"; never substitute a guessed company. |
+| Supplied manager not current at account | Report it; do not search for a replacement. |
+| No `valid` email | Show `catchall` or "not found"; never present a candidate as confirmed. |

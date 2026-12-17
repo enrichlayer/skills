@@ -1,22 +1,23 @@
 ---
 name: crm-hygiene-enrichment
-description: Fill gaps in CRM or CSV rows (domain, name, profile URL) with Enrich Layer company and person data, collapse duplicate account rows onto one canonical company URL, then report per-column coverage and remaining gaps. Use for "clean up my CRM export", "enrich this CSV of accounts and contacts", "dedupe my CRM accounts", or "backfill missing firmographics".
+description: Fill gaps in CRM or CSV rows (domain, company name, profile URL) with Enrich Layer company and person data, collapse duplicate account rows onto one canonical company URL before any paid call, then report per-column coverage and remaining gaps. Contacts given only by name + domain need a profile URL or the opt-in work-email route, because person search is not available on v3 yet. Use for "clean up my CRM export", "enrich this CSV of accounts and contacts", "dedupe my CRM accounts", or "backfill missing firmographics".
 ---
 
 # CRM Hygiene Enrichment
 
-Deduplicate, enrich, and gap-report CRM/CSV rows with company firmographics, funding, and person profiles — contacts only on opt-in. Rows that resolve to the same canonical LinkedIn company URL are collapsed into one account at no extra lookup cost.
+Deduplicate, enrich, and gap-report CRM/CSV rows with company firmographics, funding, and person profiles. Contact data only on opt-in. Domains and company names resolve to a canonical company URL for free, so duplicate account rows are collapsed before any paid lookup. Person search by name + company is not available on v3 yet: contact rows need a `profile_url`, or the user opts into resolving them through `find_work_emails` (a contact lookup, 2 credits per resolved row).
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `rows` | Yes | — | CSV or list of `{domain, name?, profile_url?}`; extra columns are preserved. |
-| `name` format | No | `First Last` | Split into `first_name` / `last_name` for person lookup. |
-| `include_funding` | No | `true` | Adds `enrich_company_profile` with `funding_data="include"` + `extra="include"` (the lookup then skips `enrich_profile`; 5 credits per company either way). |
-| `include_affiliates` | No | `false` | Opt-in: list `affiliated_companies[]` as "declared affiliate pages (incomplete)" — `/company/` links only. |
-| `include_people` | No | `true` | Resolve/enrich person rows. |
-| `include_contacts` | No | `false` | Opt-in `enrich_work_email` (and personal tools if explicitly requested). |
+| `rows` | Yes | — | CSV or list of `{domain?, company_name?, name?, profile_url?}`; at least one of `domain`, `company_name`, `profile_url` per row. Extra columns are preserved. |
+| `name` format | No | `First Last` | Split into `first_name` / `last_name`. |
+| `include_funding` | No | `true` | Adds `funding="include"` and `extra="include"` to `get_company_profile` (+1 each, only when the section returns data). |
+| `include_affiliates` | No | `false` | Opt-in: list `affiliatedCompanies[]` as "declared affiliate pages (incomplete)". 0 extra credits. |
+| `include_people` | No | `true` | Enrich person rows that have a `profile_url`. |
+| `resolve_via_email` | No | `false` | Opt-in: resolve name + domain rows without a URL via `find_work_emails`, then `get_person_profile(email=...)`. Fills `work_email` as a side effect. |
+| `include_contacts` | No | `false` | Opt-in: `workEmail="include"` on person profiles; `find_work_emails` fallback. |
 | `max_rows` | No | `50` | Hard cap per run. |
 
 ## Tools & Credit Budget
@@ -25,87 +26,97 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight. |
-| `enrich_disposable_email` | 0 | Optional: screen any email column. |
-| `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null) | Domain → company, with `enrich_profile="enrich"`. Once per unique domain. |
-| `enrich_company_profile` | 1 with `use_cache="if-present"` (+1 `funding_data`, +1 `extra`) = 3 | Firmographics + funding (`extra.total_funding_amount`) for resolved companies. |
-| `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (no charge on null with `similarity_checks="skip"`) | Name + domain → person, with `enrich_profile="enrich"`. |
-| `enrich_person_profile` | 1 base | Rows that already have `profile_url`. |
-| `enrich_work_email` | 3 deducted upfront on HTTP 202 (refunded if not found) | Opt-in; async-only — rows stay `pending (async)` until delivered. |
-| `enrich_personal_email` / `enrich_personal_contact` | 1 per item returned (`enrich_personal_email` with `email_validation="precise"` +1 per email) | Explicit opt-in only. |
+| `search_company_logos` | 0 | Domain → company URL (`linkedinUrl`); keep the match whose `domain.resolved` equals the row domain. |
+| `search_companies` | 0 | Company name → up to 10 matches, for rows with no domain. |
+| `get_company_profile` | 1 base; +1 `funding`, +1 `extra` when non-empty (≤ 3) | Firmographics + funding per unique canonical company. |
+| `get_person_profile` | 1 base; +1 per work email returned with `workEmail="include"` | Rows with `profile_url`, or `email=` after `find_work_emails`. |
+| `find_work_emails` | 1 (0 when not found) | Opt-in only: `resolve_via_email` or `include_contacts` fallback. |
+| `validate_email` | 1 | Opt-in only: check an existing email column the user asks to verify. |
 
-Budget: `unique_domains × 5` (lookup 2 + profile 3 with funding; or enriched lookup 3 alone when `include_funding=false`) + `person_rows_without_url × 3` + `rows_with_url × 1` (+3 per work email; `enrich_person_profile` is 2 per URL under the `use_cache="if-recent"` default). Example: 40 rows, 25 domains, 30 lookups, 10 URLs → 125 + 90 + 10 = **~225 credits** (~235 with `if-recent`).
+Every answer returns `creditCost`; 404s and errors are free. Stored-copy prices below; any profile that must be fetched live (not looked up in the last 30 days) costs +9.
+
+Budget (stored copy): `unique_companies × 3` (× 1 with `include_funding=false`) + `rows_with_url × 1` (+1 per work email returned) + `resolve_via_email rows × 2`. Domain and name resolution are free.
+
+Example: 40 rows, 25 unique domains collapsing to 23 companies, 10 rows with `profile_url`, 30 name + domain rows:
+- Default: 23 × 3 + 10 × 1 = **~79 credits**; the 30 name-only rows are returned as `NEEDS_PROFILE_URL`.
+- With `resolve_via_email=true`: + 30 × 2 = **~139 credits**.
+- Worst case if every profile is fetched live: +9 per profile call (23 + 10 + 30 = 63 calls → +567).
 
 Guardrails:
-- Run `enrich_credit_balance`, show the estimate, and get confirmation if > 20 credits or if the estimate exceeds 50% of balance.
-- Deduplicate domains before any paid call; `enrich_company_lookup` charges even on null matches.
-- Normalize domains (lowercase, strip `www.`, protocol, path). Skip free-mail domains (gmail.com etc.) flagged by `enrich_disposable_email` `is_free_email`.
-- `enrich_work_email` is async-only (HTTP 202, 3 credits upfront, refunded if not found); supply `callback_url` if available, otherwise results appear in dashboard logs.
-- **One canonical industry source per CRM sync.** Industry taxonomies differ by endpoint: `enrich_company_lookup(enrich_profile="enrich")` may return e.g. "Technology, Information and Internet" while `enrich_company_profile` returns "Software Development" for the same company. Pick ONE source per sync configuration (default with `include_funding=true`: `enrich_company_profile`; with `include_funding=false`: the enriched lookup) and never overwrite `industry` from the other endpoint, so repeated runs don't flip the field back and forth.
-- **No double-enrich:** when `enrich_company_profile` runs right after the lookup, call `enrich_company_lookup` **without** `enrich_profile="enrich"` — the profile call already returns every field (same 5 credits, with `extra` + `funding_data`).
-- If headcount is ever pulled with `enrich_employee_count`, always pass `url=..., coy_name_match="exclude", use_cache="if-present"` (omitting `use_cache` returns HTTP 400 on accounts defaulting to `if-recent`).
+- Quote the estimate (stored-copy and live worst case) and wait for confirmation before more than five paid calls or above 20 credits. There is no credit-balance tool; never claim to know the remaining balance.
+- Normalize domains (lowercase, strip protocol, `www.`, path). Skip well-known free-mail and disposable domains (gmail.com, outlook.com, etc.) locally; do not spend `validate_email` on them.
+- Resolve and collapse companies before any paid call: one `get_company_profile` per canonical company URL, never per row.
+- **One canonical industry source.** Write `industry` only from `get_company_profile` `industries[]` (the entry with `primary: true`). Never overwrite it from the `industry` string in `search_company_logos` / `search_companies` results, so repeated runs don't flip the field.
+- Keep the default `maxAgeSeconds` (30 days). Lower it only if the user asks for fresh data, and re-quote the estimate with +9 per profile.
 
 ## Workflow
 
-1. **Parse & normalize.** Load rows; normalize `domain`; split `name`; trim whitespace. Mark rows with no domain and no profile URL as `UNPROCESSABLE`.
-2. **Deduplicate.** Build a unique domain set and a unique person key `(first_name, last_name, domain)`.
-3. **Pre-flight.** `enrich_credit_balance`; compute budget; confirm.
-4. **Companies.** For each unique domain:
-   - `include_funding=true` (default): `enrich_company_lookup(company_domain=...)` (2 credits, no `enrich_profile`), then `enrich_company_profile(url=<resolved>, funding_data="include", extra="include", use_cache="if-present")` (3 credits). `extra="include"` is required — without it `extra.total_funding_amount` is never returned.
-   - `include_funding=false`: `enrich_company_lookup(company_domain=..., enrich_profile="enrich")` (3 credits).
-   - Null → `COMPANY_NOT_FOUND` (lookup credits still spent). `total_funding` = `extra.total_funding_amount` when present (preferred — individual `funding_data[].money_raised` values are frequently `null`); otherwise the sum of non-null `money_raised`, labeled partial. Keep `industry` from the canonical source only.
-4b. **Collapse duplicate accounts (0 extra credits).** Normalize every resolved company URL (lowercase; strip scheme, `www.`/country subdomain, query, hash, trailing `/`; compare `linkedin.com/company/<slug>`). Rows whose domains or names resolve to the same canonical URL are one account: keep the most complete row as the survivor, list the others under **Duplicate CRM Rows Collapsed** with `status=DUPLICATE_OF:<row>`, and never delete user data — merge empty cells only.
-4c. **Declared affiliates (opt-in, `include_affiliates=true`, 0 extra credits).** From the profile already fetched, list `affiliated_companies[]` entries whose `.link` contains `/company/` (drop `/showcase/` brand pages) as **declared affiliate pages (incomplete)** with name, industry, location, and whether the CRM already has the URL. These are self-declared page links, not ownership; never describe them as subsidiaries or a parent–subsidiary tree.
-5. **People.** Rows with `profile_url` → `enrich_person_profile(profile_url=..., use_cache="if-present")`. Rows with name + domain → `enrich_person_lookup(first_name=..., last_name=..., company_domain=..., similarity_checks="skip", enrich_profile="enrich")`. Verify the current employer matches the row's company; else `MISMATCH`.
-6. **Contacts (opt-in).** `enrich_work_email(profile_url=...)` → `FOUND` / `NOT_FOUND` / `pending (async)` (3 credits deducted upfront on HTTP 202).
-7. **Merge.** Fill only empty cells; never overwrite user data. If an API value conflicts with an existing value, add it to a `conflicts` column.
-8. **Coverage.** For each output column: `coverage % = non-empty / total rows × 100` before and after. List gaps by row.
-9. **Stamp.** Add `enriched_at` (UTC date) per row. Never fabricate signals or fields — unreturned values stay blank.
+1. **Parse & normalize.** Load rows; normalize `domain`; split `name`; trim whitespace. Mark rows with no domain, company name, or profile URL as `UNPROCESSABLE`.
+2. **Resolve companies (0 credits).** For each unique domain: `search_company_logos(q="acme.example")`; keep the match whose `domain.resolved` equals the domain, else `COMPANY_NOT_FOUND`. For rows with only `company_name`: `search_companies(q="Acme")`; pick by domain, location and `employeeCount`; if several plausible matches remain, mark `AMBIGUOUS` and list the candidates instead of guessing.
+3. **Collapse duplicate accounts (0 credits).** Normalize every resolved company URL (lowercase; strip scheme, `www.`/country subdomain, query, hash, trailing `/`; compare `linkedin.com/company/<slug>`). Rows that resolve to the same canonical URL are one account: keep the most complete row as the survivor, list the others under **Duplicate CRM Rows Collapsed** with `status=DUPLICATE_OF:<row>`, and never delete user data; merge empty cells only.
+4. **Estimate & confirm.** Count unique canonical companies, rows with `profile_url`, and (if opted in) name + domain rows for the email route. Quote stored-copy total and live worst case; wait for confirmation.
+5. **Companies.** Per canonical URL: `get_company_profile(url="https://www.linkedin.com/company/acme-example", funding="include", extra="include")` (omit both with `include_funding=false`). Map:
+   - `company_name` ← `name`; `industry` ← `industries[]` with `primary: true`; `company_size` ← `companySize.range` (`[min, max]`, max null = open-ended); `employee_count` ← `companySize.employeeCount`; `hq_city` / `hq_country` ← `location.city` / `location.country` (`type: "hq"`); `founded_year` ← `foundedYear`; `website` ← `websiteUrl`.
+   - `total_funding` ← `funding.summary.totalFundingAmountUsd`; if absent, sum non-null `funding.rounds[].moneyRaisedUsd` and label it partial. `last_round_type` / `last_round_date` ← `funding.summary.lastRoundType` / `lastRoundDate`. Missing funding is "not on file", not 0.
+   - `data_updated_at` ← `meta.updatedAt`.
+6. **Declared affiliates (opt-in, `include_affiliates=true`, 0 credits).** From the profile already fetched, list `affiliatedCompanies[]` entries, dropping `/showcase/` URLs as brand pages, as **declared affiliate pages (incomplete)** with name, `relationship` (or "declared affiliate (unverified ownership)" when missing), industry, location, and whether the CRM already has the URL. Never describe them as subsidiaries or a parent–subsidiary tree.
+7. **People.**
+   - Rows with `profile_url`: `get_person_profile(profile="https://www.linkedin.com/in/example-cfo")` (add `workEmail="include"` when `include_contacts=true`). Map `fullName`, `jobTitle` → `title`, `location.city`/`location.country` → `location`. Current employer = an `experience[]` entry with no `endDate` whose `company.url` matches the row's canonical company URL; otherwise `MISMATCH` (same-name companies are different companies).
+   - Rows with name + domain but no URL: **person search is not available on v3 yet.** By default mark them `NEEDS_PROFILE_URL` and ask the user to supply profile URLs. Only with `resolve_via_email=true`: `find_work_emails(first_name="Jane", last_name="Doe", domain="acme.example", limit=3)`; if a candidate has `validity: "valid"`, call `get_person_profile(email=<that address>)` and label the row "resolved via work email". `catchall`, `invalid` or no candidate → `PERSON_NOT_RESOLVED`; never look up an unverified address as if it were the person's. Never guess profile URLs from names.
+8. **Contacts (opt-in, `include_contacts=true`).** Work emails come back synchronously as `contactInformation.emails[]` with `type: "work"`. If none, `find_work_emails(full_name=..., domain=..., limit=3)`. `work_email_status` = `valid` (confirmed), `catchall` (domain accepts any address; not confirmed), or `NOT_FOUND`. Fill `work_email` only with a `valid` address unless the user asks to keep `catchall` candidates, labeled as such.
+9. **Merge.** Fill only empty cells; never overwrite user data. If an API value conflicts with an existing value, add it to a `conflicts` column.
+10. **Coverage.** For each output column: `coverage % = non-empty / total rows × 100` before and after. List gaps by row.
+11. **Stamp.** Add `enriched_at` (UTC date) per row and keep `data_updated_at` from `meta.updatedAt`. Report the actual total from summed `creditCost` next to the estimate. Never fabricate fields: unreturned values stay blank.
 
-Output columns: `canonical_company_url, duplicate_of, domain, company_name, company_profile_url, industry, company_size, hq_city, hq_country, founded_year, total_funding, last_round_type, last_round_date, first_name, last_name, profile_url, title, location, work_email, work_email_status, status, conflicts, enriched_at`.
+Output columns: `canonical_company_url, duplicate_of, domain, company_name, company_profile_url, website, industry, company_size, employee_count, hq_city, hq_country, founded_year, total_funding, last_round_type, last_round_date, first_name, last_name, profile_url, title, location, work_email, work_email_status, status, conflicts, data_updated_at, enriched_at`.
 
 ## Output Format
 
 ```markdown
 ## CRM enrichment summary (retrieved 2026-12-15 UTC)
+Credits: estimate ~79 (stored copy), actual 74 (sum of creditCost).
+
 | Column | Before | After |
 |---|---|---|
 | company_name | 40% | 92% |
-| title | 10% | 75% |
-| work_email | 0% | 48% (6 pending) |
+| title | 10% | 25% |
+| work_email | 0% | 0% (not requested) |
 
 ### Duplicate CRM Rows Collapsed
-| Canonical company | LinkedIn URL | CRM rows merged |
+| Canonical company | Company URL | CRM rows merged |
 |---|---|---|
-| Example Co | https://www.linkedin.com/company/example | 3, 17, 22 |
+| Acme Example | https://www.linkedin.com/company/acme-example | 3, 17, 22 |
 
 ### Declared affiliate pages (incomplete; only with `include_affiliates=true`)
-| Account | Affiliate page | Industry | In CRM? |
-|---|---|---|---|
+| Account | Affiliate page | Relationship | Industry | In CRM? |
+|---|---|---|---|---|
 
 ### Gaps
 | Row | Missing | Reason |
 |---|---|---|
 | 14 | company_* | COMPANY_NOT_FOUND |
+| 21 | profile_url, title | NEEDS_PROFILE_URL (person search not available on v3 yet) |
 ```
 
 ```csv
-domain,company_name,company_profile_url,industry,company_size,first_name,last_name,profile_url,title,work_email,work_email_status,status,conflicts,enriched_at
-example.com,Example Co,https://www.linkedin.com/company/example,Software,201-500,Jane,Doe,https://www.linkedin.com/in/janedoe,VP Sales,,pending (async),OK,,2026-12-15
+domain,company_name,company_profile_url,industry,company_size,employee_count,first_name,last_name,profile_url,title,work_email,work_email_status,status,conflicts,data_updated_at,enriched_at
+acme.example,Acme Example,https://www.linkedin.com/company/acme-example,Software Development,201-500,312,Jane,Doe,https://www.linkedin.com/in/example-cfo,CFO,,,OK,,2026-11-30,2026-12-15
 ```
 
 ```json
-{"coverage": {"company_name": {"before": 40.0, "after": 92.0}}, "gaps": [{"row": 14, "missing": ["company_name"], "reason": "COMPANY_NOT_FOUND"}], "credits_used_estimate": 170}
+{"coverage": {"company_name": {"before": 40.0, "after": 92.0}}, "gaps": [{"row": 14, "missing": ["company_name"], "reason": "COMPANY_NOT_FOUND"}, {"row": 21, "missing": ["profile_url", "title"], "reason": "NEEDS_PROFILE_URL"}], "credits_estimate": 79, "credits_actual": 74}
 ```
 
 ## Error Handling
 
 | Condition | Action |
 |---|---|
-| 401 | Invalid API key — stop the batch. |
-| 403 | Credits exhausted — stop, output partial CSV with `status=NOT_RUN` for remaining rows. |
-| 404 | Mark row `NOT_FOUND`, continue. |
+| 400 | Bad parameter (e.g. malformed URL or domain): mark the row `INVALID_INPUT`, continue. Not charged. |
+| 401 | Invalid API key: stop the batch. |
+| 403 | Out of credits or no access: stop, output the partial CSV with `status=NOT_RUN` for remaining rows, and report credits used so far. |
+| 404 | Free. Mark `COMPANY_NOT_FOUND` / `PERSON_NOT_FOUND`, continue. |
+| 409 | Fresh copy unavailable and stored copy older than `maxAgeSeconds`: retry later, or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds` and label the row with the data's age. Not charged. |
 | 429 | Exponential back-off, retry up to 3 times, then pause and report progress. |
-| 503 | Retry once; mark `retry_later`. |
-| Empty/null | `COMPANY_NOT_FOUND` / `PERSON_NOT_FOUND`; note company lookup credits were still spent. |
-| Pending `enrich_work_email` | `work_email_status="pending (async)"` (3 credits already deducted, refunded if not found); never fill a guessed address. |
+| 5xx | Retry once; then mark `retry_later`. Not charged. |
+| No `valid` email candidate | `work_email_status=NOT_FOUND` or `catchall`; never fill a guessed address. |
+| Name + domain row, no URL, no opt-in | `NEEDS_PROFILE_URL`: person search is not available on v3 yet. |

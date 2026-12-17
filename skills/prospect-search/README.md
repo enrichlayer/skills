@@ -1,18 +1,20 @@
 # Prospect Search
 
-Person-first lead finder: search people by title, location, and keywords; verify they currently hold the role; score their employers against your ICP; and optionally queue work emails for the best fits. If a search comes back empty, it relaxes filters step by step and tells you what changed.
+Person-first lead qualifier: give it a list of profile URLs (a CSV or CRM export works), and it verifies each person currently holds the target role, scores their employers against your ICP, and optionally finds work emails for the best fits. Shared employers are scored once.
+
+**On v3:** role verification, ICP scoring of employers, work emails and related-profile suggestions work. Finding people by title, location or keywords does not: person search is not available on v3 yet, so you supply the profile URLs.
 
 ## Example prompts
-- "Find 10 VPs of Sales in Austin and score their companies against our ICP (50–500 employees, Series A+)."
-- "Person-first search: Heads of RevOps in the UK with Salesforce skills; emails for the top 3."
-- "Search for Data Engineering Managers in Berlin working in fintech."
+- "Here are 10 VP Sales profile URLs from our CRM export — verify they're still in role and score their companies against our ICP (50–500 employees, Series A+)."
+- "Qualify this CSV of Heads of RevOps in the UK; emails for the top 3."
+- "Check which of these profiles are still Data Engineering Managers in Berlin and score their fintech employers."
 
 ## Credit estimate
-10 people with 10 unique employers ≈ 70 credits (30 for search at 3 per URL, 10 to verify profiles, 30 to score companies at 3 each). Shared employers are scored once. Work emails are opt-in at 3 each (refunded if not found, `pending (async)`). An empty search costs 0 (multi-word cities are quoted, e.g. `"San Francisco"`, and relax to region if empty). Company size is scored from `company_size_on_linkedin` rather than the often-stale size bucket.
+10 people with 10 unique employers ≈ 40 credits on stored copies (10 to verify profiles at 1 each, up to 30 to score companies at 1 base + 1 funding + 1 extra). Worst case if every profile has to be fetched live: +9 each, ≈ 220. Work emails are opt-in at 1 each for the top N (0 when the person is not found). Not-found profiles and errors cost nothing. Company size is scored from the employee count on the profile rather than the size band.
 
 ## Output preview
 
 | Rank | Name | Title | Company | ICP score | Email |
 |---|---|---|---|---|---|
-| 1 | Jane Doe | VP Sales | Acme (acme.example) | 4/4 | pending (async) |
+| 1 | Jane Doe | VP Sales | Acme (acme.example) | 4/4 | found |
 | 2 | John Roe | VP Sales | Globex (globex.example) | 3/4 | not_requested |

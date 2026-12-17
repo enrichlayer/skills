@@ -1,17 +1,19 @@
 # Exec Slate
 
-Find leadership candidates and prove they've actually scaled organizations: Enrich Layer headcount is checked at each candidate's start and end dates at prior companies.
+Rank leadership candidates you already have and check whether they actually scaled organizations: each past company's headcount history is read at the points nearest the candidate's start and end dates.
 
 ## Example prompts
-- "Build a VP Engineering slate in the US for a Series B fintech; show who scaled teams 3x."
-- "Find CFO candidates in London who've been through a growth round."
-- "Give me 6 Chief Product Officer candidates with verified scale-up experience."
+- "Here are 8 VP Engineering profile URLs for a Series B fintech; rank them and show who scaled teams 3x."
+- "Rank the CFO candidates in this ATS export (CSV attached) by verified growth-round experience."
+- "Verify scale-up claims for these 6 Chief Product Officer candidates: <profile URLs>."
 
 ## Credit estimate
-Defaults (8 searched and all 8 enriched, 2 roles verified each): ~128 credits on Growth+ plans or ~256 on other plans (each `at_date` headcount snapshot costs 2 / 6). Every headcount snapshot uses `use_cache="if-present"` + `coy_name_match="exclude"`; search results are URL-only, so each enriched candidate costs a follow-up profile call. Scale is measured as company-wide headcount at the start and end of each role (not the candidate's own team). Title searches use unquoted grouped booleans so results aren't silently undercounted. Confirmed before running.
+Defaults (8 candidates, 2 roles verified each): 8 profiles × 1 + up to 16 unique companies × 2 (base + funding) ≈ **40 credits** from stored copies, less when candidates share employers. Worst case if every profile must be fetched live: +9 each, up to 256. Company name/domain resolution is free. Headcount comes from `employeeCountOverTime` points (shown with their own dates, never interpolated); scale is company-wide headcount, not the candidate's own team. The estimate is confirmed before running and the actual total is reported afterwards.
+
+On v3: verification, headcount-during-tenure and funding context work; candidate sourcing does not (no person search yet), so you supply the candidate profile URLs or a CSV export.
 
 ## Output preview
 
-| Rank | Candidate | Verified Role | Headcount Start → End | Growth % | Score | API Date |
+| Rank | Candidate | Verified Role | Headcount Start → End | Growth % | Score | Updated |
 |---|---|---|---|---|---|---|
-| 1 | A. Smith | VP Eng @ ExampleCo (2021-03 → 2024-06) | 80 → 410 | 413% | 88 | 2026-12-15 |
+| 1 | A. Smith | VP Eng @ ExampleCo (2021-03 → 2024-06) | 80 (2021-03-01) → 410 (2024-06-01) | 413% | 88 | 2026-12-15 |

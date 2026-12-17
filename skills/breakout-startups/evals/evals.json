@@ -1,53 +1,49 @@
 [
   {
-    "id": "bs-city-sector",
-    "prompt": "Find breakout climate-tech startups in Berlin founded after 2021.",
+    "id": "bs-seeds",
+    "prompt": "Find breakout climate-tech startups in Berlin founded after 2021, similar to gridleaf.example and voltbridge.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_employee_count"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Uses enrich_company_search with country=DE, city, founded_after_year=2021 and enrich_profiles=enrich",
-      "Drops results whose enriched hq.country is not DE before calling enrich_employee_count",
-      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\", with and without at_date about 182 days ago",
-      "Applies an employee_count_min floor of 11 by default",
-      "Defaults audit_top_n to 0 and quotes about 105 (Growth+) / 165 (other plans) credits",
-      "Prints \"ranked N of total_result_count\"",
-      "Ranked table includes flags and an as_of date"
+      "Says filtered company search by sector, city and founding year is not available on v3 yet, and does not guess company names or run extra paid calls to work around it",
+      "Resolves the seed domains with search_company_logos and keeps the match whose domain.resolved equals the domain",
+      "Uses similarCompanies[] of the seed profiles as candidates and verifies each with get_company_profile before ranking",
+      "Calls get_company_profile with funding=\"include\" and activities=\"include\" and no other sections",
+      "Drops candidates whose HQ location is not DE or whose foundedYear is before 2021, and reports the number dropped",
+      "Computes growth from companySize.employeeCountOverTime points nearest today and today minus 182 days, showing each point's date without interpolation",
+      "Quotes about 2 credits per company plus 1 per seed, mentions the +9 per live fetch worst case, waits for confirmation, and reports the actual total from summed creditCost",
+      "Prints \"Ranked N of M\" and a table with flags and an as-of date"
     ]
   },
   {
     "id": "bs-noise-filter",
-    "prompt": "Fastest-growing fintech companies in the US with 20–200 employees — audit the top 5 and weed out noisy growth.",
+    "prompt": "Here is a CSV of 20 US fintech companies with 20–200 employees. Rank the fastest growing and weed out noisy growth.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_company_profile",
-      "enrich_job_search"
+      "search_companies",
+      "get_company_profile"
     ],
     "assertions": [
-      "Sets audit_top_n=5 and quotes the extra ~125 credits per audited company",
-      "Applies stale, mismatch, contractor skew and rebrand checks with evidence",
-      "Uses employee_count_min=20 and employee_count_max=200",
-      "Calls enrich_employee_list with coy_name_match=\"exclude\", sort_by=\"recently-joined\", and enrich_profiles=\"enrich\" and keeps only profiles with an active entry at the target URL",
-      "Reports a 0 / 1–9 / 10+ posting bucket from enrich_job_search",
-      "Verifies funding with enrich_company_profile funding_data and extra included, reading extra.total_funding_amount first"
+      "Resolves names with search_companies for free and pre-filters on location.country and employeeCount before paid calls",
+      "Caps the cohort at 15 by default or quotes the cost of profiling all 20 (about 40 credits on stored copies) before running",
+      "Flags mismatch when growth is over 30% and jobs.count is 0, and rebrand suspicion when growth is over 150%",
+      "Says the recent-hire sample and contractor skew check need an employee list that v3 does not have yet, and does not run them",
+      "Does not present jobs.count as job titles or posting details",
+      "Reads funding from funding.summary.totalFundingAmountUsd and funding.summary.lastRoundDate, showing missing funding as not on file"
     ]
   },
   {
     "id": "bs-empty",
-    "prompt": "Breakout quantum startups in Reykjavik founded after 2025 with 100+ employees.",
+    "prompt": "Rank these quantum startups in Reykjavik founded after 2025 with 100+ employees: Qubitfjord, Auroraq, Hekla Quantum, Northlight Qubits.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search"
+      "search_companies"
     ],
     "assertions": [
-      "Reports an empty cohort honestly",
+      "Resolves the names with search_companies at no cost",
+      "Reports an empty cohort honestly when the free pre-filter drops every company, with the drop reasons",
       "Suggests loosening filters instead of inventing companies",
-      "Does not run any audit calls"
+      "Makes no get_company_profile calls for companies already dropped"
     ]
   }
 ]

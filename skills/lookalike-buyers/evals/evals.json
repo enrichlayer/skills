@@ -3,45 +3,56 @@
     "id": "lookalike-single-seed",
     "prompt": "Find 5 buyers like https://www.linkedin.com/in/example-cfo/.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_profile"
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_person_profile on the seed with use_cache=\"if-present\" and reads people_also_viewed",
+      "Calls get_person_profile(profile=...) on the seed and reads relatedProfiles",
+      "Quotes the stored-copy estimate and the +9 per live fetch worst case before paid calls and waits for confirmation; does not claim to know the credit balance",
       "Quotes finalist cost before verifying top 5 finalists",
-      "Verifies each finalist's current role from experiences with ends_at == null",
+      "Verifies each finalist's current role from the experience entry with no endDate",
       "Separates the Unenriched Graph Pool from Verified Finalists",
-      "Notes that a single seed gives every candidate overlap_count = 1 and recommends 2\u20133 seeds",
-      "Filters off-target roles via exclude_titles and deduplicates peers by normalized link, not display name"
+      "Notes that a single seed gives every candidate overlap_count = 1 and recommends 2–3 seeds",
+      "Filters off-target roles via exclude_titles and deduplicates peers by normalized url, not display name",
+      "Reports the actual credit total from the summed creditCost"
     ]
   },
   {
     "id": "lookalike-multi-seed-overlap",
     "prompt": "Three seeds: https://www.linkedin.com/in/seed-a/, https://www.linkedin.com/in/seed-b/, https://www.linkedin.com/in/seed-c/. Exclude Example Ledger (a customer). Top 10.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_profile"
+      "get_person_profile"
     ],
     "assertions": [
       "Ranks candidates seen by 2 or more seeds highest using overlap_count",
-      "Drops candidates whose snippet or verified employer is Example Ledger",
-      "Does not call enrich_person_search when people_also_viewed returns candidates"
+      "Drops candidates whose headline snippet or verified employer (experience company.url) is Example Ledger",
+      "Estimates 3 + 10 = 13 credits from stored copies and states the live-fetch worst case"
     ]
   },
   {
     "id": "lookalike-name-seed-and-hooks",
-    "prompt": "Lookalikes for Jane Example at example.com; verify companies too and write hooks.",
+    "prompt": "Lookalikes for Jane Example at acme.example; verify companies too and write hooks.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_lookup",
-      "enrich_person_profile",
-      "enrich_company_profile"
+      "find_work_emails",
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Resolves the name-only seed with enrich_person_lookup before harvesting",
-      "Calls enrich_company_profile once per unique finalist employer",
-      "Hooks never quote the person summary verbatim and cite verified experiences or activities",
-      "Dates activity hooks by decoding the LinkedIn activity ID (BigInt(id) >> 22n = epoch ms) and labels non-decodable activities undated instead of recent"
+      "Resolves the name-only seed with find_work_emails and then get_person_profile(email=...) only for a candidate whose validity is valid",
+      "Calls get_company_profile once per unique finalist employer and reads industries and companySize from the base profile",
+      "Verifies finalists with activities=\"include\" and dates hooks from activities.posts publishedDate, falling back to decoding the activity ID, and labels posts with neither undated",
+      "Hooks never quote the person's about text verbatim and cite verified experience or activities"
+    ]
+  },
+  {
+    "id": "lookalike-empty-graph",
+    "prompt": "Find buyers like https://www.linkedin.com/in/example-founder/ — if there are no peers, just search for similar CFOs.",
+    "expected_tools": [
+      "get_person_profile"
+    ],
+    "assertions": [
+      "When the seed returns no relatedProfiles, says person search is not available on v3 yet",
+      "Asks the user for more seed profile URLs or a list of candidate profile URLs instead of searching",
+      "Does not guess candidate names, profile URLs or email addresses and makes no extra paid calls to fill the pool"
     ]
   }
 ]

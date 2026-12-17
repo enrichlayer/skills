@@ -1,22 +1,24 @@
 # Fundraising Investor List
 
-Give it 3–15 startups that look like yours and have already raised. It reads who actually invested in each of their funding rounds, then cleans investor names (stripping invisible Unicode format characters), maps firm aliases (e.g. `GV` / `Google Ventures`, `GGV Capital` / `Notable Capital`) and deduplicates them within each round, collapses duplicate round records, and ranks those investors by how many of your comparables they backed, how recently, and at which stage. It also builds a Co-Investor Pairing Matrix — which investors keep showing up together in the same rounds (optionally centered on one `focus_investor`) — from the same data at 0 extra credits. Optionally, it finds the current partners at the top firms.
+Give it 3–15 startups that look like yours and have already raised. It reads who actually invested in each of their funding rounds, then cleans investor names (stripping invisible Unicode format characters), maps firm aliases (e.g. `GV` / `Google Ventures`, `GGV Capital` / `Notable Capital`) and deduplicates them within each round, collapses duplicate round records, and ranks those investors by how many of your comparables they backed, how recently, and at which stage. It also builds a Co-Investor Pairing Matrix — which investors keep showing up together in the same rounds (optionally centered on one `focus_investor`) — from the same data at 0 extra credits. Optionally, it verifies partner profiles you supply at the top firms and adds recent posts and work emails.
+
+**On v3:** the investor ranking, round details and pairing matrix work in full. Finding partners at a firm is not available yet (no employee list or role lookup); give the skill partner profile URLs and it checks they still work at the firm.
 
 ## Example prompts
 
 - "We're raising a Seed round for AI sales tooling. Here are 8 comparable startups — which investors backed the most of them in the last 3 years?"
-- "Build a Series A investor list from these 12 comparable fintech domains, then find 5 partners at each of the top 3 firms."
-- "Which funds keep showing up in our competitors' funding rounds?"
+- "Build a Series A investor list from these 12 comparable fintech domains."
+- "Here are the profile URLs of two partners each at the top 3 firms — check they're current and get their work emails."
 - "Who co-invests most often with Example Ventures across these 10 comparables?"
 
 ## Credit estimate
 
-- **Startup scan:** about **3 credits per comparable** (+2 if you give a domain instead of a profile URL). 10 domains ≈ 50 credits.
-- **Partner discovery (opt-in):** about **45 credits per firm** for up to 5 current partners. Top 5 firms ≈ 225 credits.
+- **Startup scan:** about **2 credits per comparable** (1 base + 1 for funding data). Domain resolution is free. 10 domains ≈ 20 credits; worst case 110 if every profile has to be fetched live (+9 each).
+- **Partner verification (opt-in):** 1 credit per partner profile you supply (recent posts are free), +1 per work email returned. 6 partners with emails ≈ 12 credits.
 - **Co-Investor Pairing Matrix:** 0 extra credits — computed from the rounds already fetched.
-- Work emails for partners are opt-in at 3 credits each (held up front, refunded if not found; delivered asynchronously).
+- Lookups that find nothing (404) and errors are free.
 
-The skill checks your balance and quotes both numbers separately before spending.
+The skill quotes both numbers before spending and reports the actual credits used at the end.
 
 ## Output preview
 

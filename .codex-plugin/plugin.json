@@ -1,7 +1,7 @@
 {
   "name": "enrichlayer",
   "version": "1.0.0",
-  "description": "57 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "description": "57 skills for B2B enrichment, account research, prospect qualification, org mapping, hiring signals, and contact lookup on the Enrich Layer v3 MCP tools.",
   "author": {
     "name": "Enrich Layer",
     "email": "support@enrichlayer.com",
@@ -23,8 +23,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Enrich Layer",
-    "shortDescription": "People, company, job, and contact data via Enrich Layer MCP",
-    "longDescription": "Enrich Layer gives Codex 57 ready-to-use skills for account research, prospecting, org mapping, recruiting, venture diligence, RevOps hygiene, and inbound routing. Every skill runs on the hosted Enrich Layer MCP server, quotes credit cost before paid batches, and uses zero-credit tools first.",
+    "shortDescription": "People, company, funding, and contact data via the Enrich Layer v3 MCP",
+    "longDescription": "Enrich Layer gives Codex 57 ready-to-use skills for account research, prospecting, org mapping, recruiting, venture diligence, RevOps hygiene, and inbound routing. Every skill runs on the Enrich Layer v3 tools of the hosted MCP server, quotes an estimated credit cost before paid batches, reports the actual total, and uses free name, logo and post-archive lookups first.",
     "developerName": "Enrich Layer",
     "capabilities": [
       "Read"
@@ -37,7 +37,7 @@
     "logo": "./assets/logo.png",
     "defaultPrompt": [
       "Build an account dossier and buying org chart for stripe.com",
-      "Find engineering VPs who joined Series B fintechs in the last 90 days",
+      "Verify these VP Engineering profile URLs are still in role and score their employers against my ICP",
       "Enrich and qualify these inbound signups, skipping free and disposable emails first"
     ]
   }

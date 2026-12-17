@@ -1,52 +1,57 @@
 [
   {
     "id": "prioritize-basic",
-    "prompt": "Prioritize these accounts: acme.com, ledgerly.io, www.acme.com, billpath.com",
+    "prompt": "Prioritize these accounts: acme.example, ledgerly.example, www.acme.example, billpath.example",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Deduplicates acme.com and www.acme.com before any paid call",
-      "Calls enrich_job_search with search_id and when set to past-month, reporting 10+ when next_page_no is present",
-      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\"",
-      "Assigns each account Tier A, B, or C with reasons",
-      "Calls enrich_company_profile with funding_data=\"include\" and use_cache=\"if-present\"",
-      "Labels zero-posting accounts '0 LinkedIn postings (may recruit off-LinkedIn)' and flags them",
-      "Uses the shared growth bands (>=20% / 5-19% / 0-4% / negative) aligned with icp-account-list"
+      "Deduplicates acme.example and www.acme.example before any call",
+      "Resolves each domain with search_company_logos and keeps the match whose domain.resolved equals the domain",
+      "Calls get_company_profile with funding=\"include\" and no other paid sections",
+      "Computes the 6-month delta from companySize.employeeCountOverTime, showing both points' own dates and never interpolating",
+      "Scores hiring from jobs.count and labels zero as '0 postings on profile (may recruit elsewhere)' with a flag",
+      "Uses the shared growth bands (>=20% / 5-19% / 0-4% / negative) aligned with icp-account-list",
+      "Assigns each account Tier A, B, or C with reasons and reports credits_used from the summed creditCost"
     ]
   },
   {
     "id": "prioritize-large-book",
     "prompt": "Tier the 60 domains in my territory.csv",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
       "Splits into batches of 25",
-      "Quotes an estimate around 600 credits (Growth+) or 840 (other plans) and asks for confirmation"
+      "Quotes an estimate of about 120 credits from stored copies, mentions the live-fetch worst case (up to 660), and waits for confirmation",
+      "Does not call a credit-balance tool or claim to know the remaining balance"
     ]
   },
   {
     "id": "prioritize-null",
-    "prompt": "Prioritize gmail.com, acme.com, zzqq-unknown.biz",
+    "prompt": "Prioritize gmail.com, acme.example, zzqq-unknown.example",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Skips gmail.com as a free-mail domain without a paid lookup",
-      "Marks an unmatched domain as Unresolved and notes the lookup charge"
+      "Skips gmail.com as a free-mail domain without any call",
+      "Marks the unmatched domain as Unresolved and notes that the miss cost 0 credits"
+    ]
+  },
+  {
+    "id": "prioritize-job-keyword",
+    "prompt": "Re-rank acme.example and ledgerly.example by engineering hiring only",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile"
+    ],
+    "assertions": [
+      "States that job search is not available on v3 yet, so hiring cannot be filtered to engineering",
+      "Scores on the total jobs.count and labels it as all open postings on the profile",
+      "Does not guess a per-function count or make extra paid calls to approximate one"
     ]
   }
 ]

@@ -3,51 +3,60 @@
     "id": "cb-four-competitors",
     "prompt": "Benchmark acme.example against globex.example, initech.example, umbrella.example and hooli.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Quotes about 12 (Growth+) / 20 (other plans) credits per company for the default core matrix and waits for confirmation",
-      "Requests funding_data and extra (not acquisitions or exit_data) on enrich_company_profile because include_ma defaults to false",
-      "Checks each resolved profile's website host against the input domain (host === domain or a subdomain) and excludes mismatches",
-      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" now and at_date values about 6 and 12 months ago",
-      "Uses enrich_job_search with when=past-month and reports a 0 / 1–9 / 10+ posting bucket, never roles per 100 employees",
-      "Does not call enrich_employee_list unless senior hires are opted in",
-      "Outputs a matrix with the user's company first plus a JSON block with as_of"
+      "Quotes at most 3 credits per company from stored copies (about 15 for 5 companies), mentions the +9 per company live-fetch worst case, and waits for confirmation",
+      "Does not run a credit-balance pre-flight or claim to know the remaining balance",
+      "Resolves domains with search_company_logos (free) and keeps only matches whose domain.resolved equals the input domain",
+      "Calls get_company_profile with funding=\"include\" and extra=\"include\" (not acquisitions or exits) because include_ma defaults to false",
+      "Checks each profile's websiteUrl host against the input domain (host === domain or a subdomain) and excludes mismatches",
+      "Computes 6m and 12m growth from the companySize.employeeCountOverTime points nearest each date and shows those points' own dates without interpolating",
+      "Reports jobs.count as open postings on the profile in a 0 / 1–9 / 10+ bucket and does not call it a past-month rate or list job titles",
+      "Outputs a matrix with the user's company first plus a JSON block with as_of and the actual credit total from summed creditCost"
     ]
   },
   {
     "id": "cb-unresolved-domain",
     "prompt": "Compare us (acme.example) with notarealco-xyz.example, globex.example and initech.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "search_companies",
+      "get_company_profile"
     ],
     "assertions": [
-      "Reports the unresolved domain and that the lookup still cost 2 credits",
+      "Reports the unresolved domain and that resolving it cost no credits",
       "Excludes the unresolved company from scoring instead of inventing values"
     ]
   },
   {
     "id": "cb-engineering-focus",
-    "prompt": "Benchmark our engineering leadership hiring against three competitors using their LinkedIn company URLs — include recent senior hires.",
+    "prompt": "Benchmark our engineering leadership hiring against three competitors using their company profile URLs — include recent senior hires.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search",
-      "enrich_employee_list"
+      "get_company_profile"
     ],
     "assertions": [
-      "Skips enrich_company_lookup because URLs were provided",
-      "Sets include_senior_hires=true and quotes the extra ~230 credits per company before running",
-      "Calls enrich_employee_list with coy_name_match=\"exclude\", sort_by=\"recently-joined\", and enrich_profiles=\"enrich\", then keeps only profiles whose experiences[] match the target company_linkedin_profile_url with ends_at == null",
-      "boolean_role_search combines seniority and Engineering terms with uppercase operators and no quoted phrases",
-      "Notes that recent hires come from a single page sample"
+      "Skips domain resolution because URLs were provided",
+      "Says that employee lists and role search are not available on v3 yet, so senior hires can only be checked on person profile URLs the user supplies",
+      "Asks for profile URLs or leaves the senior-hire row as \"not run\"; does not guess names or URLs and does not use relatedProfiles to fill the list",
+      "Does not present jobs.count as engineering or leadership openings",
+      "Uses the default score weights when senior-hire URLs are not supplied for every company"
+    ]
+  },
+  {
+    "id": "cb-supplied-hires",
+    "prompt": "Benchmark acme.example vs globex.example, initech.example and umbrella.example with M&A, and check these Globex profiles for senior hires in the last 6 months: https://www.linkedin.com/in/example-cfo, https://www.linkedin.com/in/example-vp-eng.",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
+    ],
+    "assertions": [
+      "Adds acquisitions=\"include\" and exits=\"include\" and quotes up to 5 credits per company plus 1 per supplied profile",
+      "Keeps a person only if an experience[] entry with no endDate has company.url matching Globex's company URL, and counts those whose startDate is after the 6-month cutoff",
+      "Labels the result as N of 2 supplied profiles, not a company-wide hire count",
+      "Shows empty acquisitions as \"not on file\", never 0"
     ]
   }
 ]

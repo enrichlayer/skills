@@ -1,22 +1,23 @@
 ---
 name: competitor-messaging-radar
-description: Compares what 2–6 competitors are saying publicly (dated company posts and engagement, optional executive activity) with what they are hiring for (live job postings and sampled job descriptions) to separate positioning themes from hiring-backed product and GTM bets. Use when a product marketer asks "how is competitor messaging shifting", "what are competitors about to launch", or "messaging vs. hiring for acme.example and globex.example".
+description: Compares what 2–6 competitors are saying publicly (dated company posts and engagement, optional executive posts) with their hiring signals (open posting count, headcount trend) and any job descriptions the user pastes, to separate positioning themes from hiring-backed bets. Job titles and descriptions are not available on v3 yet, so JD-based bets need user-supplied JD text. Use when a product marketer asks "how is competitor messaging shifting", "what are competitors hiring for vs. talking about", or "messaging vs. hiring for acme.example and globex.example".
 ---
 
 # Competitor Messaging Radar
 
-Public posts show how a competitor wants to be seen; job descriptions show what they are actually building. This skill puts both side by side so you can spot positioning shifts and the product or go-to-market bets they are staffing before they announce them.
+Public posts show how a competitor wants to be seen; hiring shows what they are actually building. This skill puts both side by side so you can spot positioning shifts and the bets they are staffing before they announce them.
+
+**Reduced scope on v3:** job search and job profiles are not available on v3 yet, so the skill cannot list a competitor's open roles or read their job descriptions. It reports the open posting count (`jobs.count`) and headcount trend from the company profile, and finds hiring-backed bets only in job descriptions the user pastes or exports themselves. The messaging side (dated posts, engagement, themes, executive posts) works in full.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `competitors` | Yes | — | 2–6 LinkedIn company URLs or domains. |
-| `window_days` | No | `60` | Only count `updates[]` posted in this window. |
+| `competitors` | Yes | — | 2–6 company profile URLs or domains. |
+| `window_days` | No | `60` | Only count posts whose `publishedDate` falls in this window. |
 | `min_likes` | No | `0` | e.g. `25` to drop low-engagement promos. |
-| `sample_jds` | No | `2` | Newest job descriptions to sample per competitor. |
-| `job_keyword` | No | — | Optional `keyword` filter for `enrich_job_search`. |
-| `exec_urls` | No | — | Optional executive profile URLs for `activities[]`. |
+| `jd_texts` | No | — | Job description text the user pasted or exported (per competitor, with title and posting date if known). The only source for JD themes and hiring-backed bets on v3. |
+| `exec_urls` | No | — | Optional executive profile URLs for `activities.posts[]`. |
 
 ## Tools & Credit Budget
 
@@ -24,59 +25,66 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | Per competitor |
 |---|---|---|
-| `enrich_credit_balance` | 0 (lags 5–30s) | 1 per run |
-| `enrich_company_lookup(enrich_profile="skip")` | 2 (charged even on null) | 2 per domain input |
-| `enrich_company_profile(use_cache="if-recent")` | 1 + 1 = 2 (fresh ~100 `updates[]` + `search_id`) | 2 |
-| `enrich_job_search` | 2 per page (single page per call) | 2 |
-| `enrich_job_profile` | 2 per job | 2 × `sample_jds` |
-| `enrich_person_profile(use_cache="if-recent")` | 2 per exec | opt-in |
+| `search_company_logos(q=<domain>)` | 0 | per domain input |
+| `get_company_profile(url=<url>)` | 1 base (no paid sections asked); +9 when fetched live | 1 |
+| `get_company_posts(url=<url>, page=1, pageSize=50)` | 0 (further pages 0) | 0 |
+| `get_person_profile(profile=<exec url>, activities="include")` | 1 base; `activities` 0; +9 when fetched live | opt-in |
 
-- **Estimate (4 competitors by URL, 2 JDs each):** `2 + 2 + 4` = 8 per competitor → **32 credits** (+2 per domain to resolve, +2 per exec). Mandatory pre-flight and confirmation when > 20 credits.
+- **Estimate (4 competitors, no execs):** 1 per competitor → **4 credits** from stored copies. Worst case if every profile must be fetched live: 4 × 10 = **40 credits**.
+- **With 2 executives:** 4 + 2 = **6 credits**; worst case 6 × 10 = **60 credits**.
+- Domain resolution, post archives, pasted JDs, 404s and errors cost 0.
+- There is no balance check. Quote the estimate (stored and worst case) and wait for confirmation before the paid calls. Report the actual total from the summed `creditCost`.
 
 ## Workflow
 
-1. `enrich_credit_balance()`; quote the estimate; confirm (> 20 credits).
-2. Resolve domains: `enrich_company_lookup(company_domain=<domain>, enrich_profile="skip")`. Null → mark "not found"; do not retry. **Verify the resolved domain** once the step-3 profile is fetched: take the host of its `website` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm LinkedIn URL" and skip that competitor (lookups resolved to the wrong company 7 of 26 times live).
-3. Per competitor: `enrich_company_profile(url=<url>, use_cache="if-recent")`. Keep `updates[]` whose `posted_on {day, month, year}` falls within `window_days` and whose `total_likes` ≥ `min_likes`. Keep linkless updates (cite by `posted_on` + first sentence and display `"no link"`). Cluster post text into positioning themes (e.g. AI, security, pricing, partner launches). Keep `search_id`.
-4. Per competitor: `enrich_job_search(search_id=<search_id>, when="past-month", keyword=<job_keyword>)` (omit `keyword` if not given). Single page; `"10+"` when `next_page_no` present; parse ISO `list_date`; retry once on 503. Empty → `"0 LinkedIn postings in past-month (may recruit off-LinkedIn)"`. Sample up to `sample_jds` newest via `enrich_job_profile(url=<job url>)`: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings) from `job_description` (it arrives as HTML or Markdown), render `total_applicants == 200` as `"200+"`, ignore `job_functions` and `apply_url`; extract product, stack, and GTM initiatives.
-5. Optional `exec_urls`: `enrich_person_profile(profile_url=<exec url>, use_cache="if-recent")`. Label every `activities[]` item `undated (age unknown)`; never quote `summary` verbatim.
-6. Compare: a **hiring-backed product bet** is a capability or initiative that appears in sampled JDs or role titles but not in in-window `updates[]`. Cite the JD and date for every bet; never invent roadmap claims.
+1. Quote the estimate (stored-copy and live-fetch worst case); wait for confirmation.
+2. Resolve domains: `search_company_logos(q=<domain>)`. Keep the match whose `domain.resolved` equals the domain and use its `linkedinUrl`. No match → mark "not found"; do not guess a URL. **Verify** once the step-3 profile is back: take the host of `websiteUrl` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm company URL" and skip that competitor.
+3. Per competitor: `get_company_profile(url=<url>)`. Keep `name`, `websiteUrl`, `jobs.count`, `headcountGrowthMetrics` (`trend`, `quarterlyGrowthRate`, `annualGrowthRate`, `lastComputedAt`), the last two points of `companySize.employeeCountOverTime[]` (show each point's own `date`; never interpolate), and `meta.updatedAt`. A missing field is "not on file", never 0.
+4. Per competitor: `get_company_posts(url=<url>, page=1, pageSize=50)`. Posts are newest first, undated last. Request the next page (free) only while the oldest dated post on the page is still inside `window_days` and `page × pageSize < total`. Date each post by `publishedDate`; when it is missing, derive it from the `urn:li:activity:<id>` in `url` (`Number(BigInt(id) >> 22n)` = epoch ms); otherwise label "undated" and exclude it from in-window counts. Keep posts in window with `likes` ≥ `min_likes`. Keep posts without a `url` (cite by date + first sentence of `title`, display `"no link"`). Cluster `title` text into positioning themes (e.g. AI, security, pricing, partner launches).
+5. Hiring signals: report `jobs.count` as "open postings on the company profile" (0 → "none listed on the profile; may recruit elsewhere"). It gives no titles, locations or descriptions; do not infer roles from it. **Not available on v3 yet: job search and job profiles.** If `jd_texts` were supplied, strip HTML tags and Markdown markers, then extract product, stack and GTM initiatives, citing the title and date the user gave. Without `jd_texts`, leave JD themes empty and say so; do not search for or guess job postings.
+6. Optional `exec_urls`: `get_person_profile(profile=<exec url>, activities="include")`. Use `activities.posts[]` with `publishedDate` (apply `window_days`); summarize from `headline` and posts; never quote `about` verbatim.
+7. Compare: a **hiring-backed bet** is a capability or initiative that appears in user-supplied JDs but not in in-window posts. Cite the JD title and date for every bet. A rising `headcountGrowthMetrics.trend` or a high `jobs.count` is context, not a bet. Never invent roadmap claims.
 
 ## Output Format
 
 ```markdown
 ## Competitor Messaging Radar — window 60d — as of 2026-12-16
-Credits: quoted 32, spent N
+Credits: quoted 4 (worst case 40), spent N (sum of creditCost)
 
 ### Messaging vs. Hiring Matrix
-| Competitor | Top post themes (in-window) | Posts kept | Open roles (past-month) | JD themes | Gap |
+| Competitor | Top post themes (in-window) | Posts kept | Open postings (jobs.count) | Headcount trend | JD themes (user-supplied) | Gap |
+|---|---|---|---|---|---|---|
+| Acme | AI copilots, SOC 2 | 9 | 42 | growing, +6% quarterly (2026-12-01) | data residency, EU sales | data residency not messaged |
+| Globex | pricing, partners | 5 | 3 | stable | not supplied | — |
+
+### Resonant Posts (by likes)
+| Competitor | Published | Likes | Comments | First sentence | Link |
 |---|---|---|---|---|---|
-| Acme | AI copilots, SOC 2 | 9 | 10+ | data residency, EU sales | data residency not messaged |
+| Globex | 2026-11-20 | 412 | 37 | "Introducing Globex Flow..." | no link |
 
-### Resonant Posts (by total_likes)
-| Competitor | Posted on | Likes | First sentence | Link |
-|---|---|---|---|---|
-| Globex | 2026-11-20 | 412 | "Introducing Globex Flow..." | no link |
-
-### Hiring-Backed Product Bets
-| Competitor | Bet | Evidence (JD title, list_date) | Mentioned in updates? |
+### Hiring-Backed Bets (from user-supplied JDs)
+| Competitor | Bet | Evidence (JD title, date given) | Mentioned in posts? |
 |---|---|---|---|
 
-### Executive Activity (opt-in)
-| Exec | Activity title | Age |
-|---|---|---|
-| Jordan Example | Shared post on agent pricing | undated (age unknown) |
+Job titles and descriptions are not available on v3 yet; this table only uses JD text you supplied.
+
+### Executive Posts (opt-in)
+| Exec | Post (first sentence) | Published | Likes |
+|---|---|---|---|
+| Jordan Example | Shared thoughts on agent pricing | 2026-12-02 | 88 |
 ```
 
 ## Error Handling
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter (e.g. malformed URL, `pageSize` out of range) — fix and retry once. |
 | 401 | Invalid key — reconnect. |
-| 403 | Out of credits — return completed competitors. |
-| 404 / null lookup | Mark competitor "not found"; continue. |
+| 403 | Out of credits or no access — stop and return completed competitors with the spent total. |
+| 404 | Free. Mark competitor or exec "not found"; continue. |
+| 409 | Fresh copy unavailable; retry later or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds` and label the data's age. Not charged. |
 | 429 | Back off 2s/4s/8s, max 3 retries. |
-| 503 on `enrich_job_search` | Retry once; then mark hiring "unavailable". |
-| No `updates[]` in window | "No posts in last N days"; suggest widening `window_days`. |
-| 0 job postings | `"0 LinkedIn postings in past-month (may recruit off-LinkedIn)"`. |
-| Missing `search_id` | Skip job search for that competitor and note it. |
+| 5xx | Retry once; then mark that competitor's section "unavailable". |
+| No posts in window | "No posts in last N days"; suggest widening `window_days`. |
+| `jobs.count` missing | "Open postings not on file". |
+| No `jd_texts` | JD themes and bets "not available on v3 yet — paste job descriptions to fill". |

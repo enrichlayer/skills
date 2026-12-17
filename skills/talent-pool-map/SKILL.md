@@ -1,24 +1,24 @@
 ---
 name: talent-pool-map
-description: Map the talent pool for a role in a city or region — pool size, seniority mix, employer and city concentration from cheap count facets, plus tenure, feeder schools, and top skills from a small sample. Use when asked "how big is the talent pool for", "market map for X in Y", "where do these people work", or "talent landscape".
+description: Profile a user-supplied set of candidate profiles for a role and location — seniority mix, employer and city concentration, tenure, feeder schools and top skills — plus employer headcount, growth and open-posting counts. Market-wide pool size is not available on v3 yet (no person search). Use when asked "map this talent pool", "where do these people work", "market map for X in Y from this list", or "talent landscape".
 ---
 
 # Talent Pool Map
 
-Measure a local talent market for one role with `page_size="1"` person-search count facets (`total_result_count`), plus a small enriched sample for qualitative detail.
+**Reduced scope on v3.** v3 has no person search, so the skill cannot count everyone holding a role in a city or pull a sample itself. It maps a pool the user supplies (profile URLs or a CSV/ATS/CRM export): seniority mix, employer and city concentration, tenure, schools and skills from those profiles, plus headcount, growth and open-posting counts for the top employers from their company profiles. All shares are shares of the supplied list, not of the market.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `role` | Yes | — | Becomes an unquoted grouped `current_role_title` boolean |
-| `country` | Yes | — | ISO alpha-2 |
-| `city` / `region` | No | none | Location focus for every facet |
-| `cities` | No | none | Up to 5 cities to compare as count facets (3 credits each) |
-| `employers` | No | top 5 from sample | Employer LinkedIn URLs to count as facets (3 credits each) |
-| `skills` | No | none | Optional `skills` filter |
-| `sample_size` | No | `10` | Profiles sampled for tenure, schools, and skills; used as both search `page_size` and the enrich count (`0` = counts only) |
-| `demand_check` | No | `false` | Opt-in: sample hiring demand with `enrich_job_search` + `enrich_job_profile` (requires a numeric `geo_id`). |
+| `profiles` | Yes | — | Profile URLs or usernames, pasted or from a CSV/ATS/CRM export. Replaces the search step v3 does not have |
+| `role` | Yes | — | Used to label the map and to flag supplied profiles whose `jobTitle` / current `experience[].title` does not match |
+| `country` | No | none | ISO alpha-2; flags profiles whose `location.country` differs |
+| `city` / `region` | No | none | Location focus; out-of-area profiles are listed separately, not dropped silently |
+| `sample_size` | No | `10` | How many of the supplied profiles to look up (max 25 per run without a second confirmation) |
+| `skills` | No | `true` | Include `careerInsight` (+1 per profile) for skills and tenure figures; `false` = 1 credit per profile |
+| `employers` | No | top 5 from sample | Company URLs or domains to profile for headcount, growth and `jobs.count` |
+| `demand_check` | No | `false` | Adds `jobs.count` per employer to the summary; no extra calls (comes with the employer profile) |
 
 ## Tools & Credit Budget
 
@@ -26,51 +26,55 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight |
-| `enrich_person_search` | 3 per URL returned | **Count facets** at `page_size="1"` (3 each; read `total_result_count`, ignore the URL) and one sample page — URLs only in MCP |
-| `enrich_person_profile` | 1 with `use_cache="if-present"`, `skills="include"` +0 (+1 more under `if-recent`) | Follow-up for every sampled URL — tenure, schools, skills, current employer |
-| `enrich_job_search` (opt-in) | 2 per page | Hiring demand: `len(job)`, or `"10+"` when `next_page_no` is present; retry once on 503 |
-| `enrich_job_profile` (opt-in) | 2 each | `total_applicants` (competition), `seniority_level`, `employment_type` |
+| `get_person_profile` | 1 base, +1 `careerInsight` when included; `activities` 0; +9 if fetched live | One call per sampled profile: `experience[]`, `education[]`, `location`, `careerInsight.skills`, `careerInsight.seniority` |
+| `get_company_profile` | 1 base (no paid sections asked); +9 if fetched live | Employer signals: `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count` |
+| `search_company_logos` | 0 | Resolve an employer domain to its company URL (`domain.resolved` must equal the domain) |
+| `search_companies` | 0 | Resolve an employer given by name; say when several match |
 
-Estimate (defaults): pool count 3 + 5 seniority facets × 3 = 15 + sample search 10 × 3 = 30 + sample profiles 10 × 1 = 10 + 5 employer facets × 3 = 15 → **~73 credits**. Each city facet +3. Counts-only run (`sample_size=0`, employer facets from `employers` only): 3 + 15 + 3 × employers. Optional demand check: 2 + 3 × 2 = **+8**. Confirm (> 20).
+Estimate (defaults, stored copies): 10 profiles × 2 (base + `careerInsight`) = 20 + 5 employer profiles × 1 = 5 → **~25 credits**. Without skills: 10 × 1 + 5 = **~15**. Lite (profiles only, no employers, no skills): **~10**. Worst case, every lookup fetched live: +9 each → 15 × 9 = **+135 (~160 total)**. 404s and errors are free. Quote the estimate and wait for confirmation (> 5 paid calls or > 20 credits). There is no balance check; report the actual total from summed `creditCost`.
 
 ## Workflow
 
-1. Build an unquoted grouped `current_role_title` boolean (e.g. `(data AND engineer) OR (analytics AND engineer)`) — never wrap multi-word phrases in quotes (quoted phrases silently undercount live: 24 vs 307); show filters.
-2. `enrich_credit_balance`; quote estimate; confirm.
-3. **Pool size:** `enrich_person_search(country=<country>, current_role_title=<role>, city=<city>, region=<region>, skills=<skills>, page_size="1")` → `total_result_count` (omit filters not provided).
-4. **Seniority facets** (same filters, `page_size="1"`, 3 each), `current_role_title` = `(<role>) AND (<bucket>)` for buckets: `(junior OR associate OR intern)`, `senior`, `(staff OR lead OR principal)`, `(manager OR head OR director)`, `(VP OR chief)`. Report each `total_result_count` and share of the pool; buckets can overlap and unmatched titles are "mid / untagged".
-5. **Sample** (skip when `sample_size=0`): `enrich_person_search(country=<country>, current_role_title=<role>, city=<city>, region=<region>, skills=<skills>, page_size="<sample_size>")`, then `enrich_person_profile(profile_url=..., skills="include", use_cache="if-present")` for every returned URL. Current employer = the `experiences[]` entry with `ends_at == null`.
-6. **Employer facets:** for each of `employers` (or the 5 most common current `company_linkedin_profile_url` values in the sample): `enrich_person_search(country=<country>, current_role_title=<role>, current_company_profile_url=<employer url>, city=<city>, page_size="1")` → employer headcount for the role and share of pool.
-7. **City facets** (when `cities` is set): `enrich_person_search(country=<country>, current_role_title=<role>, city=<city>, page_size="1")` per city.
+1. **Inputs.** If the user gave a role and place but no profiles, say plainly: "Counting the talent pool for a role in a location needs person search, which v3 does not have yet." Ask for profile URLs or an export instead. Do not guess profile URLs, build them from names, or treat `relatedProfiles[]` as a found pool.
+2. Normalize the list (dedupe usernames, drop non-profile URLs), take the first `sample_size`, quote the estimate with the live-fetch worst case, and wait for confirmation.
+3. **Profiles:** `get_person_profile(profile=<url>, careerInsight="include")` for each (omit `careerInsight` when `skills=false`). Keep the default `maxAgeSeconds`. Stamp each with `meta.updatedAt`.
+   - Current role = `experience[]` entries with no `endDate`. Treat a year-only `endDate` in the current or a future year as approximate current and label it `"approx (year-only)"`.
+   - Flag profiles whose current title does not match `role`, or whose `location` is outside `country` / `city` / `region`; keep them out of the shares and list them.
+4. **Seniority mix:** bucket each in-scope profile by current `experience[].seniority` when present, else by title keywords: junior (junior, associate, intern), senior, staff+ (staff, lead, principal), manager+ (manager, head, director), exec (VP, chief); anything else "mid / untagged". Report counts and share of the supplied list.
+5. **Employer concentration:** group by current `experience[].company.url` (normalize trailing slash and `www.`); same-name companies with different URLs stay separate. Take `employers` if given (resolve domains with `search_company_logos(q=<domain>)`, names with `search_companies(q=<name>)`), else the 5 most common.
+6. **Employer signals:** `get_company_profile(url=<company url>)` per employer. Report `companySize.employeeCount` (all employee profiles, not role headcount), `companySize.range`, `headcountGrowthMetrics.annualGrowthRate` / `trend`, and with `demand_check` the `jobs.count`. `jobs.count` is a posting count only: no titles, so it cannot say how many openings are for `role`; 0 means none listed on the profile. For a past headcount use the `employeeCountOverTime[]` point nearest the wanted date and show its own date; never interpolate.
+7. **City concentration:** group in-scope profiles by `location.city` (fall back to `location.rawLocationString`).
 8. Aggregate the sample (directional only):
-   - **Average tenure**: mean and median months in current role = today − `starts_at`. Treat a future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) as current (clamp to today, label `"approx (year-only)"`).
-   - **Feeder schools**: count of `education[].school`.
-   - **Top skills**: frequency of `skills`, top 10.
-   - **Demand vs supply (opt-in `demand_check`)**: `enrich_job_search(keyword=<role>, geo_id=<numeric geo_id>, when="past-month")`, then `enrich_job_profile(url=...)` on up to 3 listings for `total_applicants`. Report open roles (`len(job)` / `"10+"`) against the pool `total_result_count`; parse `list_date` as `"YYYY-MM-DD"`. Never guess a `geo_id` from a city name.
-9. Write 3–5 takeaways, leading with facet counts (e.g. "2,140 in pool; 18% senior; AlphaCo employs 140"), then sample observations labelled as a sample.
+   - **Tenure**: mean and median months in current role = today − current `experience[].startDate` (year-only start = approx, label it); cross-check with `careerInsight.seniority.currentTenureYears` when present.
+   - **Feeder schools**: count of `education[].school.name` (group by `school.url` when present).
+   - **Top skills**: frequency of `careerInsight.skills`, top 10.
+9. Write 3–5 takeaways, leading with what the list shows (e.g. "Of 10 supplied profiles, 4 are senior; AlphaCo employs 3 of them and lists 12 open postings"), and state that pool size and market share are not measured on v3.
 
-Never fabricate signals or fields; small samples are directional — say so. Stamp every claim with its API date.
+Never fabricate signals or fields; small samples are directional — say so. Stamp every claim with `meta.updatedAt`.
 
 ## Output Format
 
-| Dimension | Finding | Sample Basis |
+| Dimension | Finding | Basis |
 |---|---|---|
-| Pool size | 2,140 | `total_result_count` |
-| Senior share | 18% (385) | seniority facet |
-| Top employers | AlphaCo (140), BetaInc (95) | employer facets |
-| Median tenure | 26 months | 10-profile sample |
+| Pool size (market) | Not available on v3 (no person search) | — |
+| Profiles mapped | 10 supplied, 9 in scope | supplied list |
+| Senior share | 44% (4 of 9) | `experience[].seniority` / title |
+| Top employers | AlphaCo (3; 1,240 employees, 12 open postings), BetaInc (2) | `experience[].company.url`, `companySize.employeeCount`, `jobs.count` |
+| Top city | Toronto (7 of 9) | `location.city` |
+| Median tenure | 26 months | 9-profile sample |
 
 JSON:
 ```json
-{"role":"","location":{"country":"","region":null,"city":null},"pool_total_result_count":0,"sample_size":0,"employers":[{"name":"","url":"","total_result_count":0}],"cities":[{"name":"","total_result_count":0}],"seniority":{"junior":0,"senior":0,"staff_plus":0,"manager_plus":0,"exec":0,"mid_untagged":0},"tenure_months":{"mean":0,"median":0},"schools":[{"name":"","count":0}],"skills":[{"name":"","count":0}],"api_date":"YYYY-MM-DD"}
+{"role":"","location":{"country":"","region":null,"city":null},"pool_size":"not available on v3","profiles_supplied":0,"profiles_in_scope":0,"out_of_scope":[{"url":"","reason":""}],"employers":[{"name":"","url":"","profiles_in_list":0,"employeeCount":0,"annualGrowthRate":null,"trend":null,"jobs_count":null,"updatedAt":""}],"cities":[{"name":"","count":0}],"seniority":{"junior":0,"senior":0,"staff_plus":0,"manager_plus":0,"exec":0,"mid_untagged":0},"tenure_months":{"mean":0,"median":0},"schools":[{"name":"","count":0}],"skills":[{"name":"","count":0}],"estimate_credits":0,"actual_credits":0,"updatedAt_range":["",""]}
 ```
 
 ## Error Handling
 
+- **400**: bad parameter (malformed URL or username) — fix it or skip that entry and list it.
 - **401**: invalid key — stop.
-- **403**: credits insufficient — offer a counts-only run (`sample_size=0`).
-- **404**: sampled profile gone — skip it and note the smaller sample.
+- **403**: out of credits or no access — stop and report what finished as a partial map.
+- **404**: profile or company not found (free) — skip it and note the smaller sample.
+- **409**: no fresh copy and the stored one is older than `maxAgeSeconds` (free) — retry later or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds`, and label the data with its age.
 - **429**: back off 2s/4s/8s.
-- **503**: retry once; else partial map labelled partial.
-- **Empty search**: broaden title boolean or drop city with approval; never invent pool data.
+- **5xx**: retry once; else partial map labelled partial.
+- **No profiles supplied**: say person search is not on v3 yet and ask for a list; never invent pool data.

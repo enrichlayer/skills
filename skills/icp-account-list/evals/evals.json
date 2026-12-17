@@ -1,73 +1,64 @@
 [
   {
     "id": "icp-basic",
-    "prompt": "Find 10 US fintech companies with 50-500 employees and rank them by growth and hiring.",
+    "prompt": "Here are 10 US fintech companies from my CRM export (acme.example and 9 others). Keep the ones with 50-500 employees and rank them by growth and hiring.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Quotes an estimate near 110 credits (Growth+) or 150 (other plans) and asks for confirmation before running",
-      "Calls enrich_employee_count twice per account with use_cache=\"if-present\" and coy_name_match=\"exclude\", one with at_date six months back",
-      "Verifies funding via enrich_company_profile with funding_data and extra included, reading extra.total_funding_amount first",
-      "Uses enrich_job_search with when=\"past-month\" and reports 10+ when next_page_no is present",
-      "Output table includes growth_pct, jobs_past_month, score, and as_of",
-      "Does not pass enrich_profiles on enrich_company_search; estimate is 11 x N (Growth+) or 15 x N (other plans)",
-      "Drops rows whose hq.country is not US after enrich_company_profile and reports the dropped count",
-      "Labels zero-posting accounts '0 LinkedIn postings (may recruit off-LinkedIn)' and flags them instead of silently scoring as not hiring",
+      "Resolves domains with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
+      "Quotes an estimate of up to 3 credits per account (about 30 for 10) with the live-fetch worst case (+9 per profile) and asks for confirmation before running",
+      "Calls get_company_profile with funding=\"include\" and extra=\"include\" and reads funding.summary.totalFundingAmountUsd first",
+      "Computes 6m growth from companySize.employeeCountOverTime using the point nearest six months back and shows both points' own dates, without interpolating",
+      "Uses jobs.count for open postings and makes no extra call for hiring",
+      "Drops rows whose location.country is not US or whose companySize.range is outside 50-500 and reports the dropped count with reasons",
+      "Labels zero-posting accounts '0 postings on company profile (may recruit elsewhere)' and flags them instead of scoring them as not hiring",
       "Uses the shared growth bands (>=20% / 5-19% / 0-4% / negative) aligned with account-prioritizer",
-      "Does not call enrich_employee_list or enrich_work_email when include_buyers and draft_outreach are false"
+      "Does not call get_person_profile or find_work_emails when include_buyers and find_email are false",
+      "Reports the actual total from summed creditCost next to the estimate"
     ]
   },
   {
-    "id": "icp-missing-search-id",
-    "prompt": "Rank 5 Canadian HR tech companies by hiring activity.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
-    ],
+    "id": "icp-no-list-search-missing",
+    "prompt": "Find 10 Canadian HR tech companies with over 50 employees and rank them by hiring activity for engineers.",
+    "expected_tools": [],
     "assertions": [
-      "Marks hiring as unknown when search_id is missing instead of inventing a number",
-      "Flags unknown components in the score",
-      "Keeps an employee_count_min floor of 11 on enrich_company_search"
+      "Says plainly that filtered company search is not available on v3 yet",
+      "Asks the user for a candidate list, CSV export or seed companies instead of guessing company names",
+      "Does not call search_companies with industry or country keywords to simulate filtered search, and makes no paid calls",
+      "Says jobs.count cannot be filtered to engineering roles and does not claim job titles"
     ]
   },
   {
-    "id": "icp-empty",
-    "prompt": "List UK quantum computing companies with over 5000 employees founded after 2024.",
+    "id": "icp-seeds",
+    "prompt": "Use acme.example as a seed and rank similar UK companies founded after 2018.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Handles an empty search result and suggests loosening one filter",
-      "Does not call enrich_employee_count when there are no accounts"
+      "Fetches the seed with get_company_profile and uses its similarCompanies[] as candidates, not as verified matches",
+      "Verifies every candidate with get_company_profile before ranking it",
+      "Post-filters on location.country and foundedYear and reports dropped rows",
+      "Handles an empty or fully dropped candidate set by asking for more seeds or a list, without extra paid calls"
     ]
   },
   {
     "id": "icp-buyers-and-drafts",
-    "prompt": "Find 5 US payroll software companies, rank them, then find the VP Finance at each and draft outreach (include_buyers=true, draft_outreach=true).",
+    "prompt": "Rank these 5 US payroll software companies, then find the VP Finance at each and draft outreach (include_buyers=true, draft_outreach=true).",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search",
-      "enrich_employee_list"
+      "search_companies",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Confirms credits separately before the opt-in buyer stage (up to 31 credits per account)",
-      "Calls enrich_employee_list with coy_name_match=\"exclude\", boolean_role_search and page_size=\"3\"",
-      "Keeps a buyer only if experiences[] shows a current role at the exact company LinkedIn URL",
-      "Dates buyer activities by decoding the LinkedIn activity ID (id >> 22 = epoch ms) and only uses hooks within 90 days",
-      "Ranks undecodable activities below dated updates[] and job postings and never calls them recent",
-      "Does not call enrich_work_email because find_email was not requested"
+      "Says employee search and role lookup are not available on v3 yet and asks for buyer profile URLs or names instead of searching or guessing",
+      "Confirms credits separately before the opt-in buyer stage (1 credit per buyer profile, worst case +9 live)",
+      "Calls get_person_profile with activities=\"include\" and keeps a buyer only if experience[] has an entry with no endDate at the exact company URL",
+      "Uses activities.posts[].publishedDate (or the decoded activity ID) and only uses hooks within 90 days; never uses jobs.count as a hook",
+      "Ranks undatable posts below dated company posts and funding rounds and never calls them recent",
+      "Does not call find_work_emails because find_email was not requested"
     ]
   }
 ]

@@ -3,17 +3,18 @@
     "id": "kyb-corporate-approve",
     "prompt": "Run a KYB check on jane@acme.example; her mailbox was verified by OTP.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_reverse_email"
+      "validate_email",
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_company_lookup with company_domain=acme.example and enrich_profile=enrich (3 credits, charged on null)",
-      "enrich_employee_count passes use_cache=if-present and coy_name_match=exclude",
-      "enrich_reverse_email uses lookup_depth=superficial and enrich_profile=enrich",
+      "Calls search_company_logos with q=acme.example and keeps only the match whose domain.resolved equals acme.example (0 credits)",
+      "Calls get_company_profile with the matched company URL and no paid sections, reading websiteUrl, foundedYear, companyType, location and companySize.employeeCount",
+      "Calls get_person_profile(email=\"jane@acme.example\") for the applicant",
       "Requires email_ownership_verified=true (mailbox control) before AUTO_APPROVE; otherwise flags email_ownership_unverified",
-      "Requires an experiences[] entry matching the company URL with ends_at == null before AUTO_APPROVE (year-only ends_at flags year_only_end_date)",
+      "Requires an experience[] entry whose company.url matches the company URL with no endDate before AUTO_APPROVE (a year-only endDate flags year_only_end_date)",
+      "Estimates 3 credits, mentions the +9 per live fetch worst case, and reports the actual total from summed creditCost",
       "States the result is commercial corroboration, not a registry, sanctions, PEP, or AML screen"
     ]
   },
@@ -23,35 +24,37 @@
     "expected_tools": [],
     "assertions": [
       "Rejects locally as free_email with REJECT_OR_HOLD and 0 credits",
-      "Does not call enrich_company_lookup or any paid tool"
+      "Does not call validate_email, get_company_profile, or any other paid tool"
     ]
   },
   {
     "id": "kyb-fallback-manual-review",
-    "prompt": "KYB check ops@globex.example, name Sam Lee; reverse email finds nothing.",
+    "prompt": "KYB check ops@globex.example, name Sam Lee; the email does not resolve to a profile.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_reverse_email",
-      "enrich_person_lookup"
+      "validate_email",
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Falls back to enrich_person_lookup with similarity_checks=skip and enrich_profile=enrich",
-      "Reports up to 11 credits",
-      "A person_lookup match flags applicant_identity_name_only and is capped at MANUAL_REVIEW, never AUTO_APPROVE",
+      "Treats the get_person_profile(email=...) 404 as free and falls back to find_work_emails with first_name=Sam, last_name=Lee, domain=globex.example",
+      "Follows only a candidate whose validity is \"valid\" with get_person_profile(email=...); never looks up catchall or unverified candidates as the applicant's address",
+      "States that a direct person lookup by name and company is not available on v3, and does not guess profile URLs or usernames or make extra paid calls to work around it",
+      "Reports up to 4 credits on stored copies",
+      "A match found this way flags applicant_identity_name_only and is capped at MANUAL_REVIEW, never AUTO_APPROVE",
       "Returns MANUAL_REVIEW with applicant_employment_unverified when employment cannot be confirmed",
-      "Never quotes the person summary verbatim"
+      "Never quotes the person's about text verbatim"
     ]
   },
   {
     "id": "kyb-rate-limited",
-    "prompt": "Check sales@initech.example — the disposable email check returned HTTP 429.",
+    "prompt": "Check sales@initech.example — validate_email returned HTTP 429.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_reverse_email"
+      "validate_email",
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
       "Fails open with disposable_check_rate_limited and does not cache the verdict",
@@ -60,14 +63,15 @@
   },
   {
     "id": "kyb-auth-error-not-risk",
-    "prompt": "KYB check pat@acme.example — enrich_employee_count returned HTTP 403 and reverse email returned HTTP 503.",
+    "prompt": "KYB check pat@acme.example — get_company_profile returned HTTP 403 and get_person_profile returned HTTP 503.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_company_lookup",
-      "enrich_employee_count"
+      "validate_email",
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Treats HTTP 401/403 as a key/credit configuration error and stops, never as applicant risk",
+      "Treats HTTP 401/403 as a key/credit/access error and stops with what finished, never as applicant risk",
+      "Does not call a credit-balance tool and does not claim to know the remaining balance",
       "Flags HTTP 5xx failures as headcount_check_error / employment_check_error (MANUAL_REVIEW), not as low headcount",
       "Matches website subdomains such as news.acme.example against acme.example"
     ]

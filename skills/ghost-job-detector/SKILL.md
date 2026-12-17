@@ -1,22 +1,24 @@
 ---
 name: ghost-job-detector
-description: Audit whether a company's open LinkedIn postings reflect active team growth or stale, evergreen, or saturated listings by combining posting recency, applicant counts, job description wording, and verified 6-month headcount change. Use when asked "is this job real", "are they actually hiring", "ghost jobs at", "evergreen postings", or "which of these companies is really growing".
+description: Reduced scope on v3 (no job search or job posting data) - compare a company's open-posting count (jobs.count) with its dated 6-month headcount change and hiring posts, and score any posting details the user pastes (posted date, applicants, description), to flag likely ghost or evergreen hiring. Use when asked "is this job real", "are they actually hiring", "ghost jobs at", "evergreen postings", or "which of these companies is really growing".
 ---
 
 # Ghost Job Detector
 
-Combine posting recency (`list_date`), applicant saturation (`total_applicants`, capped at `200+`), description wording, and verified 6-month net headcount change to classify each company's postings. Every classification is an **evidence-based likelihood, never proof** — a stale posting can still be a real backfill, and companies may recruit off-LinkedIn.
+**Reduced scope on v3.** v3 has no job search or job posting lookup, so the skill cannot list a company's postings, read their dates, applicant counts or descriptions, or open a job URL. It compares the number of open postings on the company profile (`jobs.count`, no titles or dates) with the dated 6-month headcount change (`companySize.employeeCountOverTime`, `headcountGrowthMetrics`) and recent hiring posts on the company page (`get_company_posts`, free). Posting age, applicant counts and description wording are scored only when the user pastes them.
+
+Every classification is an **evidence-based likelihood, never proof**: a stale posting can still be a real backfill, and companies may recruit elsewhere.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `companies` | Yes, unless `job_url` | — | 1–10 company domains or LinkedIn URLs |
-| `job_url` | No | — | A single LinkedIn job posting URL ("is this job real?"); its company is audited and the posting is one of the sampled JDs |
-| `role_keyword` | No | none | Passed as `keyword` to job search |
-| `when` | No | `"anytime"` | Or `"past-month"`, `"past-week"`, `"yesterday"` |
-| `sample_jobs` | No | `2` | Job descriptions fetched per company |
-| `check_recent_joiners` | No | `false` | Opt-in; uses `sort_by="recently-joined"` (+50/call +10/employee) — separate confirmation |
+| `companies` | Yes | — | 1–10 company domains or company profile URLs. For a single posting, the hiring company's URL or domain |
+| `postings` | No | none | Posting details the user pastes, per company: title, posted date or "posted N days ago", applicant count, description text. The only source of posting age, applicants and wording on v3 |
+| `role_keyword` | No | none | Used to scan pasted descriptions and company post titles. `jobs.count` cannot be filtered by role |
+| `joiner_profiles` | No | none | Opt-in: up to 5 profile URLs the user supplies to check for recent joiners. v3 has no employee list, so the skill does not find joiners itself |
+
+A job posting URL alone is not enough: v3 cannot open job postings. Ask the user for the hiring company's URL or domain and, if they want the posting scored, its posted date, applicant count and description text.
 
 ## Tools & Credit Budget
 
@@ -24,65 +26,74 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 (lags 5–30s) | Pre-flight; confirm batches > 20 credits |
-| `enrich_company_lookup` | 2/domain (charged on null) | Domain → company URL |
-| `enrich_company_profile` | 1 with `use_cache="if-present"` | `search_id`, `company_size`, dated `updates[]` |
-| `enrich_job_search` | 2/page (single page per call) | Open postings + `list_date` |
-| `enrich_job_profile` | 2/job | `total_applicants`, `seniority_level`, `employment_type`, `job_description` |
-| `enrich_employee_count` | 1 now; `at_date` snapshot 2 on Growth+ / 6 on other plans (so 3 / 7 for the pair) | 6m net headcount delta |
-| `enrich_employee_list` | 3/employee + `boolean_role_search` +10/call +3/employee + `sort_by` +50/call +10/employee + `enrich_profiles="enrich"` +1/employee | Opt-in recent joiners only |
+| `search_company_logos` | 0 | Domain → company profile URL (`linkedinUrl`, match on `domain.resolved`) |
+| `search_companies` | 0 | Name → company profile URL when only a name is given |
+| `get_company_profile` | 1 base (no paid sections asked); +9 if fetched live | `jobs.count`, `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `meta.updatedAt` |
+| `get_company_posts` | 0 | Recent company-page posts with `publishedDate`, scanned for hiring wording |
+| `get_person_profile` | 1 base; +9 if fetched live | Opt-in only: verify user-supplied joiner profiles via `experience[]` |
 
-Estimate per company (URL given, 2 sampled JDs): 1 + 2 + 4 + 3 = **10 credits (Growth+)** / 1 + 2 + 4 + 7 = **14 credits (other plans)**; `+2` per domain lookup. 10 companies by domain ≈ **120 / 160**. Opt-in recent joiners: 10 + 50 + 5 × 17 = **145 worst case per company**.
+Estimate (stored copies):
+- Per company: **1 credit** (domain resolution and posts are free). Worst case 10 if the profile has to be fetched live.
+- 10 companies by domain: **10 credits**, worst case 100.
+- Opt-in joiner check: **1 per supplied profile**, so up to 5 per company; worst case 50.
+- Pasted posting details are scored locally: 0 credits.
 
 Rules:
-- `enrich_credit_balance()` first; quote Growth+ and other-plans totals; confirm any batch > 20 credits.
-- Always pass `use_cache="if-present"` and `coy_name_match="exclude"` on `enrich_employee_count`; never mix cache policies inside one delta.
-- Valid `job_type` values are hyphenated (`full-time`, `part-time`).
+- No credit-balance tool exists. Quote the estimate (stored copy and live worst case) and wait for confirmation before more than five paid calls or above 20 credits; confirm the joiner check separately.
+- Ask for no paid sections: `funding`, `exits`, `acquisitions` and `extra` are not used.
+- Keep the default `maxAgeSeconds` (30 days) unless the user asks for fresh data; a small value forces a live fetch (+9, up to 5 minutes).
+- Sum `creditCost` from every answer and report the actual total next to the estimate.
 
 ## Workflow
 
-1. **Pre-flight.** `enrich_credit_balance()` → show estimate (both tiers), confirm.
-2. **Single posting input.** If `job_url` is given: `enrich_job_profile(url="<job_url>")` first (2 credits, counts as one sampled JD), read the hiring company's LinkedIn URL from the job's `company` object, and audit that company (ask for the company URL if it is missing).
-3. **Resolve domains.** `enrich_company_lookup(company_domain="<domain>", enrich_profile="skip")` → company URL.
-4. **Profile.** `enrich_company_profile(url="<company_url>", use_cache="if-present")` → `search_id`, `company_size`, dated `updates[]`.
-5. **Postings.** `enrich_job_search(search_id="<search_id>", when="<when>", keyword="<role_keyword>")` — single page; show `"10+"` when `next_page_no` is present; retry once on HTTP 503; parse ISO `list_date` into age in days. On 0 postings report `"0 LinkedIn postings in <when> (may recruit off-LinkedIn)"`.
-6. **Sample JDs.** For up to `sample_jobs` postings (oldest and newest first): `enrich_job_profile(url="<job_url>")`.
-   - Render `total_applicants == 200` as `"200+"` (LinkedIn cap).
-   - Read `seniority_level` and `employment_type`.
-   - `job_description` arrives as HTML or Markdown: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings), then look for `"evergreen"`, `"pipeline"`, `"talent pool"`, or "future opportunities" wording.
-   - Ignore `job_functions` and `apply_url`.
-7. **Headcount delta.**
-   - `enrich_employee_count(url="<company_url>", use_cache="if-present", coy_name_match="exclude")`
-   - `enrich_employee_count(url="<company_url>", use_cache="if-present", coy_name_match="exclude", at_date="<YYYY-MM-DD 6 months ago>")`
-8. **Opt-in recent joiners** (only with `check_recent_joiners=true` and a separate confirmation after quoting 145 credits):
-   `enrich_employee_list(url="<company_url>", coy_name_match="exclude", employment_status="current", sort_by="recently-joined", boolean_role_search="<role_keyword>", enrich_profiles="enrich", page_size="5")`
-   Post-filter strictly: keep only profiles whose `experiences[]` has normalized `company_linkedin_profile_url` matching the company with `ends_at == null`; report recent `starts_at` dates as evidence of real hiring.
-9. **Classify** (likelihood, not proof):
-   - **LIKELY ACTIVE HIRING** — freshest `list_date` ≤ 14 days AND positive 6m headcount delta.
-   - **MIXED / COMPETITIVE** — `200+` applicants OR flat headcount with fresh postings.
-   - **EVERGREEN / STALLED SIGNAL** — oldest relevant `list_date` > 45–60 days AND flat/negative 6m delta, or evergreen/pipeline wording. Always state caveats: replacement backfills, reposting cadence, off-LinkedIn sourcing.
-   - **NO LINKEDIN POSTINGS (insufficient data)** — 0 postings returned for `when` (or no `search_id`). No posting signal to classify; report the 6m headcount delta alone and note the company may recruit off-LinkedIn. Never label a 0-posting company MIXED or EVERGREEN. Headcount can also lag announced layoffs.
+1. **Say what v3 cannot do.** Open with one line: "v3 has no job search or job posting lookup; posting age, applicants and wording come only from details you paste." If the user gave only a job URL, ask for the company URL or domain (and optionally the posting details) and stop until they reply.
+2. **Quote and confirm.** Show the estimate (1/company, worst case 10/company; +1 per joiner profile) and wait for confirmation when the thresholds above are crossed.
+3. **Resolve companies (free).**
+   - Domain: `search_company_logos(q="acme.example")`; keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`.
+   - Name: `search_companies(q="Acme")`; pick by domain, location and size, and say when several match.
+   - No match: report `company not resolved` (0 credits) and skip it.
+4. **Profile.** `get_company_profile(url="<company_url>")` and read:
+   - `jobs.count`: open postings on the company profile. No titles, locations, dates or descriptions. Missing means "not on file"; 0 means none listed there.
+   - `companySize.employeeCountOverTime[]`: take the latest point and the point nearest 6 months before it. Show both points' own dates. Never interpolate. If no point lies within about 45 days of the 6-month mark, mark the 6m Δ `not on file` and show `headcountGrowthMetrics.quarterlyGrowthRate` / `annualGrowthRate` / `trend` instead, labelled as such.
+   - `companySize.employeeCount` for scale, and `meta.updatedAt` as the record date.
+5. **Hiring posts (free).** `get_company_posts(url="<company_url>", page=1, pageSize=50)`. Scan `posts[].title` for "hiring", "join our team", "open roles", or `role_keyword`; report the count and the newest matching `publishedDate`. These are company-page posts, not job postings; never present them as postings.
+6. **Score pasted posting details (free, only if supplied).**
+   - Age in days from the posted date the user gave.
+   - Applicants: render 200 or more as `"200+"`.
+   - Description: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings), then look for "evergreen", "pipeline", "talent pool" or "future opportunities" wording.
+   - Mark these columns "user-supplied". Without pasted details show `—`, never a guessed value.
+7. **Opt-in joiner check** (only when the user supplies `joiner_profiles` and confirms the cost): `get_person_profile(profile="<profile_url>")` per URL, up to 5. Keep only profiles with an `experience[]` entry with no `endDate` whose `company.url` matches the company URL (normalize trailing slashes and `www.`); report its `title` and `startDate` as evidence of real hiring. Same-name companies do not count. v3 cannot find recent joiners on its own; do not guess profile URLs.
+8. **Classify** (likelihood, not proof):
+   - **LIKELY ACTIVE HIRING**: `jobs.count` > 0 AND positive 6m headcount Δ, with any pasted posting ≤ 14 days old or a hiring post in the last 30 days.
+   - **MIXED / COMPETITIVE**: pasted applicants `200+`, OR flat 6m Δ (within ±2%) with postings open.
+   - **EVERGREEN / STALLED SIGNAL**: `jobs.count` > 0 AND flat or negative 6m Δ with a pasted posting older than 45–60 days or evergreen/pipeline wording; OR `jobs.count` > 0 with a negative 6m Δ and no hiring post in 90 days. Always state caveats: replacement backfills, reposting cadence, recruiting elsewhere.
+   - **NO POSTINGS LISTED (insufficient data)**: `jobs.count` is 0 or not on file. Report the 6m Δ alone and note the company may recruit elsewhere. Never label it MIXED or EVERGREEN.
+   - Without pasted details, say the signal rests on posting count and headcount only. Headcount can lag announced layoffs.
 
 ## Output Format
 
 ```
-Ghost job audit — api_date 2026-12-16 (likelihood, not proof)
-| Company | Postings (when) | Freshest / oldest | Applicants | JD wording | 6m Δ headcount | Signal |
-|---|---|---|---|---|---|---|
-| acme.example | 10+ (anytime) | 3d / 92d | 200+ | "talent pool" | −4% | EVERGREEN / STALLED SIGNAL |
-| globex.example | 4 (past-month) | 2d / 12d | 37 | — | +9% | LIKELY ACTIVE HIRING |
-| initech.example | 0 LinkedIn postings in past-month (may recruit off-LinkedIn) | — | — | — | +1% | NO LINKEDIN POSTINGS (insufficient data) |
+Ghost job audit — 2026-12-17 (likelihood, not proof)
+v3 has no job search or job posting lookup: posting age, applicants and wording are user-supplied where shown.
 
-Caveats: stale postings can be real backfills; applicant counts cap at 200+.
-Credits: ~10/company (Growth+) / ~14/company (other plans)
+| Company | Open postings (jobs.count) | Posting age (user-supplied) | Applicants (user-supplied) | JD wording | Hiring posts (newest) | 6m Δ headcount | Signal |
+|---|---|---|---|---|---|---|---|
+| acme.example | 48 | 92d | 200+ | "talent pool" | 0 in 90d | −4% (2026-06-01 → 2026-12-01) | EVERGREEN / STALLED SIGNAL |
+| globex.example | 4 | — | — | — | 2 (2026-12-09) | +9% (2026-06-01 → 2026-12-01) | LIKELY ACTIVE HIRING |
+| initech.example | 0 | — | — | — | 0 | +1% (2026-06-01 → 2026-12-01) | NO POSTINGS LISTED (insufficient data) |
+
+Joiners checked (user-supplied, acme.example): 1 of 3 current, Data Engineer since 2026-10
+Caveats: stale postings can be real backfills; companies may recruit elsewhere; jobs.count has no titles or dates.
+Credits: estimate 6 = 3 companies + 3 joiner profiles (worst case 60 if all fetched live); actual 6 (sum of creditCost)
 ```
 
 ## Error Handling
 
-- **Domain lookup null**: report `company not resolved` (2 credits spent); skip that company.
-- **Missing `search_id`**: skip job search; classify as `NO LINKEDIN POSTINGS (insufficient data)` and report headcount only.
-- **`job_url` 404**: posting closed or invalid; ask for the company instead.
-- **`enrich_job_search` HTTP 503**: retry once; then report `postings unavailable`.
-- **`enrich_job_profile` 404**: posting closed; drop from the sample and note it.
-- **`enrich_employee_count` HTTP 400 / null or `at_date` not on plan**: classify on postings only and mark `headcount unknown`.
-- **Insufficient credits**: reduce `sample_jobs` to 1 or trim the company list and re-quote.
+- **400**: bad parameter (malformed URL, `pageSize` out of range); fix the input and retry once.
+- **401**: authentication failed; stop and ask the user to reconnect the MCP server.
+- **403**: out of credits or no access; stop, report what finished and the credits spent so far.
+- **404**: company or profile not found (free); report `not found` and continue with the rest.
+- **409**: a fresh copy could not be fetched and the stored one is older than `maxAgeSeconds`; retry with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the data with its age (not charged).
+- **429**: rate limited; wait and retry once, then continue with the remaining companies.
+- **5xx**: retry once; then mark the company `unavailable` and continue (not charged).
+- **No `employeeCountOverTime` points**: mark `6m Δ not on file`, use `headcountGrowthMetrics` if present, and classify on postings evidence only.

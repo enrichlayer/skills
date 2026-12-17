@@ -1,24 +1,28 @@
 # Competitor Benchmark
 
-Side-by-side comparison of your company vs 3–5 competitors: funding, 6- and 12-month headcount growth, and a past-month posting bucket (0 / 1–9 / 10+), with opt-in M&A/exit data and an opt-in recent senior-hire sample — all dated and sourced from Enrich Layer (`https://mcp.enrichlayer.com/mcp`).
+Side-by-side comparison of your company vs 3–5 competitors: funding, 6- and 12-month headcount growth from the stored headcount series, and open postings on each company profile (0 / 1–9 / 10+), with opt-in M&A/exit data and an opt-in senior-hire check on profile URLs you supply. Everything is dated and sourced from Enrich Layer (`https://mcp.enrichlayer.com/mcp`).
 
 ## Example prompts
 
 - "Benchmark acme.example against globex.example, initech.example and umbrella.example."
-- "Which of our four competitors is growing fastest? Show headcount and hiring velocity."
-- "Compare us with these rivals, focusing on recent engineering leadership hires."
+- "Which of our four competitors is growing fastest? Show headcount and open postings."
+- "Compare us with these rivals and check whether these five engineering leaders joined in the last 6 months: <profile URLs>."
 
 ## Credit estimate
 
-Default core matrix: about **12 credits per company on Growth+ / 20 on other plans** (lookup 2, profile with funding + extra 3, current headcount 1 + two `at_date` snapshots at 2 each on Growth+ or 6 each on other plans, job search 2) — **14–22** with M&A/exit data turned on. A 5-company benchmark is ~60 (Growth+) or ~100 (other plans) credits. The recent senior-hire sample is opt-in and adds ~230 credits per company (sorted, enriched list of 10); the skill quotes it separately and confirms before running. Each domain lookup is checked against the company's `website` host, and mismatches are excluded rather than benchmarked. Headcount snapshots all pass `use_cache="if-present"` + `coy_name_match="exclude"`; total funding uses `extra.total_funding_amount`.
+Default core matrix: at most **3 credits per company** from stored copies (1 profile + 1 funding + 1 extra, each section charged only when it returns data). Domain resolution, headcount history, `jobs.count` and recent posts are free. A 5-company benchmark is **≤ 15 credits** (≤ 25 with M&A/exit data). Worst case, if every profile has to be fetched live: +9 per company, ≤ 60 (≤ 70 with M&A). The opt-in senior-hire check costs 1 per supplied profile URL. The skill quotes the estimate, waits for confirmation, and reports the actual total from `creditCost`.
+
+## On v3
+
+Funding, M&A, headcount growth, open-postings count and domain checks work fully. Job search by date window and employee lists are not available yet: hiring is the current `jobs.count` (no titles or dates), and senior hires are checked only for profile URLs you supply.
 
 ## Output preview
 
 | Metric | Acme (you) | Globex | Initech |
 |---|---|---|---|
-| Employees (now) | 310 | 1,240 | 95 |
+| Employees listed | 310 | 1,240 | 95 |
 | 6m growth | +3.0% | +14.1% | −2.1% |
-| Postings past month | 1–9 | 10+ | 1–9 |
+| Open postings on profile | 1–9 | 10+ | 1–9 |
 | Score | 38 | 86 | 12 |
 
-> Globex grew +14.1% in 6 months (as of 2026-12-15) and posted 10+ roles in the past month.
+> Globex grew +14.1% from 2026-06 to 2026-12 (headcount series) and lists 10+ open postings on its profile (as of 2026-12-15).

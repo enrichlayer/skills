@@ -4,33 +4,43 @@
     "prompt": "Add Enrich Layer work-email lookups with a webhook to our Node backend at https://hooks.acme.example/work-email.",
     "expected_tools": [],
     "assertions": [
-      "Uses snippets/work-email-webhook.ts with no third-party dependencies",
-      "Calls GET /api/v2/profile/email with profile_url and callback_url query parameters",
-      "Signs the callback URL with correlation_id and an HMAC-SHA256 sig when a secret is configured",
-      "Throws ConfigurationError when ENRICHLAYER_API_KEY is missing instead of failing open"
+      "States that async lookup with a callback_url is not available on v3, so no webhook is needed, and does not build or simulate a callback flow",
+      "Uses get_person_profile(profile=<url>, workEmail=\"include\") and reads addresses with type \"work\" from contactInformation.emails[]",
+      "Falls back to find_work_emails with full_name and a company domain when the profile returns no work email",
+      "Canonicalizes profile URLs and dedupes so a person already found in the store is not looked up again"
     ]
   },
   {
     "id": "work-email-webhook-handler-pending",
     "prompt": "Get the work email for https://www.linkedin.com/in/example-founder and tell me what to expect.",
-    "expected_tools": ["enrich_credit_balance", "enrich_work_email"],
+    "expected_tools": ["get_person_profile", "search_company_logos", "find_work_emails"],
     "assertions": [
-      "Quotes 3 credits held up front and refunded if not found",
-      "Reports the HTTP 202 result as pending (async), never as a miss",
-      "Does not request the same profile again while a pending or found job exists"
+      "Quotes about 2 credits from a stored copy and mentions the +9 worst case for a live fetch, and waits for confirmation only if over the batch threshold",
+      "Does not call a credit-balance tool or claim to know the remaining balance",
+      "Returns the result in the same answer and never reports it as pending",
+      "Stores only a valid candidate as found; a catchall candidate is reported as unconfirmed",
+      "Reports the actual total from the summed creditCost"
+    ]
+  },
+  {
+    "id": "work-email-webhook-handler-batch-no-urls",
+    "prompt": "Find work emails for everyone in the finance team at acme.example and store them.",
+    "expected_tools": [],
+    "assertions": [
+      "Says plainly that person search and employee lists are not available on v3",
+      "Asks the user to supply profile URLs (for example a CRM or CSV export) instead",
+      "Does not guess names or profile URLs and does not make paid calls to work around the missing search"
     ]
   },
   {
     "id": "work-email-webhook-handler-idempotency",
-    "prompt": "Our webhook receives duplicate deliveries and sometimes forged requests. Harden it.",
+    "prompt": "Our old work-email webhook receives duplicate deliveries and we still have pending jobs. What should we do on v3?",
     "expected_tools": [],
     "assertions": [
-      "Rejects missing or invalid sig with 401 using timingSafeEqual after a length check",
-      "Returns 200 with idempotent: true for already-finalized jobs without mutating credits or timestamps",
-      "Finalizes empty or null email payloads as not_found with creditsFinal 0",
-      "Treats callback status email_not_found as not_found (email null, creditsFinal 0) even when another field is non-empty, and status email_found as found (creditsFinal 3) even without an email",
-      "Falls back to inferring found/not_found from email only when status is missing or unrecognized",
-      "Schedules expireStaleJobs so stale pending jobs become expired"
+      "Keeps the existing snippets/work-email-webhook.ts route only until pending jobs finalize or expire via expireStaleJobs",
+      "Explains that new lookups are synchronous via get_person_profile and need no webhook",
+      "Writes one idempotent record per canonical profile URL with status found, unconfirmed or not_found and its creditCost",
+      "Treats 404 as free not_found and 409 by retrying later or raising maxAgeSeconds to cachedProfileAgeSeconds"
     ]
   }
 ]

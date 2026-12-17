@@ -1,33 +1,34 @@
 # Credit Budget Planner
 
-Know the cost before you spend. Describe any Enrich Layer workflow and get a step-by-step best/expected/worst credit estimate, compared against your live balance, plus concrete ways to make it cheaper. Costs **0 credits**.
+Know the cost before you spend. Describe any Enrich Layer workflow and get a step-by-step best/expected/worst credit estimate in v3 prices, with the stored-copy figure and the live-fetch worst case side by side, plus concrete ways to make it cheaper. Costs **0 credits**.
 
 ## Example prompts
 
-- "How many credits to find 200 VP Sales in Germany and get their work emails?"
-- "I have 900 credits. How many of these 1,500 signups can I enrich with company data?"
+- "How many credits to enrich these 200 profile URLs and get their work emails?"
+- "I have 600 credits. Can I enrich 400 companies with funding data?"
 - "Make this account-research workflow cheaper."
 
 ## Credit estimate
 
-- 0 credits (only `enrich_credit_balance` is called)
+- 0 credits: the planner calls no tool.
+- Example plan, 200 people from a CSV with work emails: about 368 credits expected from stored copies (200 best, 600 stored worst), up to 2,400 if every profile has to be fetched live (+9 each).
 
-## Surcharges it accounts for
+## Prices it applies
 
-- `enrich_employee_list`: `boolean_role_search` +10/call +3/employee; `sort_by` +50/call +10/employee; `country` +3/employee; `enrich_profiles="enrich"` +1/employee; `use_cache="if-recent"` +1 (Growth+) or +2/employee; `resolve_numeric_id` +2/call
-- `enrich_employee_count(url=..., use_cache="if-present")`: 1 credit; with `at_date` 2 per snapshot on Growth+, 6 on other plans (always pass `use_cache="if-present"` or `estimated_employee_count="include"` — omitting both returns HTTP 400 on `if-recent` accounts)
-- `enrich_employee_search`: 10 per request + 6 per employee returned (URL-only), `enrich_profiles="enrich"` +1/employee, `resolve_numeric_id` +2/call
-- `enrich_role_lookup`: 3 even when it returns `null` — budget an `enrich_employee_list(coy_name_match="exclude", ...)` role search instead
-- `enrich_work_email`: 3 deducted upfront on the async 202 (refunded if not found); `enrich_disposable_email`: 0 but ~2 calls / 30s
-- The job-count endpoint is excluded (unreliable 0/503 responses) — price `enrich_job_search` at 2 per page
-- `enrich_credit_balance` lags 5–30 seconds behind charges; track a local running spend during batches
-- `enrich_personal_email(email_validation="precise")`: +1 per email; `enrich_school_profile`: `use_cache="if-recent"` +1, `live_fetch="force"` +9
-- `enrich_profile="enrich"`: +1 on company/person/role lookups and reverse email
-- Worked example: 3 employees with `boolean_role_search` + `sort_by` + `country` = `10 + 50 + 3×(3 + 3 + 10 + 3)` = 117 credits (120 with `enrich_profiles="enrich"`)
+- `get_person_profile`: 1 base; +1 per phone number, personal email or work email returned; +1 `socialLink` when returned; +1 `careerInsight`; +1 `developerProfile`; `activities` free
+- `get_company_profile`: 1 base, which already includes headcount history, growth metrics, open-job count, similar companies and technologies; +1 each for `funding`, `exits`, `acquisitions`, `extra` when they return data; `activities` free
+- +9 per profile fetched live (not looked up in 30 days, or a small `maxAgeSeconds`)
+- `find_work_emails`: 1, 0 when not found; `validate_email`: 1
+- `get_company_posts`, `search_companies`, `search_company_logos`: free
+- `get_more`: priced like the lookup that produced it (post pages free)
+- 404s and errors: free
 
 ## Output preview
 
-| Step | Tool | Best | Expected | Worst |
-|---|---|---|---|---|
-| Profiles | `enrich_person_profile` | 200 | 200 | 200 |
-| **Total** | | **200** | **920** | **1,400** |
+| Step | Tool | Best | Expected | Worst (stored) | Worst (live) |
+|---|---|---|---|---|---|
+| Profiles + work email | `get_person_profile` | 200 | 320 | 400 | 2,200 |
+| Fill email gaps | `find_work_emails` | 0 | 48 | 200 | 200 |
+| **Total** | | **200** | **368** | **600** | **2,400** |
+
+**On v3:** all per-call pricing and optimization works. There is no credit-balance tool, so the planner compares against a balance you tell it. Steps that relied on person search, employee lists, role lookup, job search, school profiles, reverse phone or filtered company search are flagged as not available yet and priced from the profile URLs, company domains or CSV export you supply instead.

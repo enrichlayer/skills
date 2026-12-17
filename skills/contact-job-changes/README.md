@@ -4,11 +4,14 @@ Checks CRM contacts against current Enrich Layer person data and labels each as 
 
 ## Example prompts
 - "Which of these 40 contacts have changed jobs? I've attached profile URLs."
-- "Check my champion list (name + company) and tell me who moved and where."
+- "Here's my CRM export with emails. Tell me who moved and where."
 - "Find movers in this list and get work emails for them at their new companies."
 
 ## Credit estimate
-1–2 per contact with URL, 3 per enriched name lookup (0 on miss), 1–2 per new employer, +3 per opt-in work email (deducted upfront; async — rows show `pending (async)` until delivered, refunded if not found). 40 contacts ≈ **50–90 credits**.
+1 per contact with a profile URL or email, 2 per name + domain row resolved via work email (1 if no address is found, 0 for a 404), 1 per distinct new employer (+1 if funding is requested and on file), +1 per opt-in mover email found. Company resolution is free. 40 contacts with URLs and 8 movers' employers ≈ **48 credits** from stored copies; worst case +9 per profile that must be fetched live (up to ~480).
+
+## On v3
+Works from profile URLs, emails on file, or names with a company domain. There is no person search yet, so name-only contacts (or movers with no valid address at the old domain) are reported as needing a profile URL rather than searched for.
 
 ## Output preview
 | Contact | Status | Now | Since |

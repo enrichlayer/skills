@@ -2,35 +2,48 @@
   {
     "id": "conference-attendee-prep-mixed-identifiers",
     "prompt": "Prep me for our booth at a SaaS summit. Attendees: https://www.linkedin.com/in/example-founder, @example_founder on X, sarah@acme.example, and 'Jordan Example, globex.example'. We sell revenue analytics to VP Sales and RevOps leaders.",
-    "expected_tools": ["enrich_credit_balance", "enrich_person_profile", "enrich_reverse_email", "enrich_person_lookup", "enrich_company_profile"],
+    "expected_tools": ["get_person_profile", "find_work_emails", "get_company_profile"],
     "assertions": [
-      "Quotes a credit estimate and pauses for confirmation before any paid call",
-      "Uses enrich_person_profile with use_cache=\"if-present\" for the profile URL and twitter_profile_url for the X handle",
-      "Uses enrich_reverse_email with lookup_depth=\"superficial\" and enrich_profile=\"enrich\" for the work email",
-      "Calls enrich_company_profile once per unique employer with funding_data, extra, and use_cache=\"if-present\"",
-      "Outputs Must-Meet / Worth-a-Chat / Skip tables with openers grounded in dated facts or undated recent activities"
+      "Quotes a stored-copy credit estimate plus the +9 per live fetch worst case and pauses for confirmation before any paid call, without calling a balance tool",
+      "Uses get_person_profile(profile=..., activities=\"include\") for the profile URL and get_person_profile(twitter=..., activities=\"include\") for the X handle",
+      "Uses get_person_profile(email=\"sarah@acme.example\", activities=\"include\") for the work email",
+      "Resolves Jordan Example with find_work_emails(full_name=\"Jordan Example\", domain=\"globex.example\", ...) and looks up only a candidate whose validity is \"valid\", labeled \"resolved via work email\"",
+      "Calls get_company_profile once per unique employer with funding=\"include\", extra=\"include\", activities=\"include\"",
+      "Reports the actual total from the summed creditCost next to the quote"
     ]
   },
   {
     "id": "conference-attendee-prep-free-emails",
     "prompt": "Rank these webinar registrants: ana@gmail.com, ben@mailinator.com, carla@initech.example, dev@initech.example.",
-    "expected_tools": ["enrich_credit_balance", "enrich_disposable_email", "enrich_reverse_email", "enrich_company_profile"],
+    "expected_tools": ["get_person_profile", "get_company_profile"],
     "assertions": [
-      "Classifies gmail.com and mailinator.com locally without calling enrich_disposable_email",
-      "Calls enrich_disposable_email at most once for initech.example thanks to the per-domain cache",
+      "Classifies gmail.com and mailinator.com locally without any paid call",
+      "Does not call validate_email for initech.example; treats it as corporate and looks each address up with get_person_profile(email=...)",
       "Places the free and disposable rows in Free-Email Skipped",
-      "Fails open on HTTP 429 from enrich_disposable_email instead of rejecting the corporate rows"
+      "Calls get_company_profile for the shared employer only once",
+      "Treats a 404 on an email lookup as free and puts that row in Unresolved"
     ]
   },
   {
     "id": "conference-attendee-prep-grounded-openers",
     "prompt": "For the top 5 people on this attendee list, write a one-line opener each.",
-    "expected_tools": ["enrich_person_profile", "enrich_company_profile"],
+    "expected_tools": ["get_person_profile", "get_company_profile"],
     "assertions": [
-      "Never quotes a person's summary field verbatim",
-      "Each opener cites a dated fact from updates[] / experiences[] or a recent activity from activities[] labeled undated, never inventing an activity date",
-      "Reads extra.total_funding_amount before summing funding_data[].money_raised",
+      "Never quotes a person's about text verbatim",
+      "Each opener cites a dated fact from experience[].startDate, activities.posts[].publishedDate, or a funding round, with its date; posts without a date are labeled undated, never given an invented date",
+      "Reads funding.summary.totalFundingAmountUsd before summing funding.rounds[].moneyRaisedUsd, and writes \"not on file\" when both are missing",
       "Reports unresolved attendees honestly in an Unresolved table instead of guessing"
+    ]
+  },
+  {
+    "id": "conference-attendee-prep-name-only-row",
+    "prompt": "Add 'Pat Example, Hooli' to the list. All I have is the name and company.",
+    "expected_tools": ["search_companies", "find_work_emails"],
+    "assertions": [
+      "Resolves the company name to a domain with search_companies, or marks the row 'company ambiguous' when several companies match",
+      "When find_work_emails returns no candidate with validity \"valid\", states that direct person lookup by name + company is not available on v3 yet and puts the row in Unresolved as 'needs profile URL'",
+      "Does not look up a catchall or guessed email address as the person and makes no further paid calls for that row",
+      "Asks the user for the person's profile URL to complete the row"
     ]
   }
 ]

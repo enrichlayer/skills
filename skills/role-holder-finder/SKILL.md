@@ -1,22 +1,22 @@
 ---
 name: role-holder-finder
-description: Answer "Who is the <role> at <company>?" for 1–20 accounts using a title-filtered, company-verified Enrich Layer employee list, falling back to person search, with optional work email. Use when asked "who is the CFO at", "find the head of marketing at these companies", "identify the decision maker by title", or "find the person in this role".
+description: Verify who currently holds a named role (CFO, Head of Security, ...) at 1–20 companies from candidate profile URLs, names, or a CRM/CSV export you supply, with company-URL-verified current titles, tenure, and optional work email. Discovering role holders without candidates (employee search, role lookup) is not available on v3 yet. Use when asked "is this person still the CFO at", "which of these contacts is the head of marketing at", "verify the decision maker by title", or "find the person in this role" with candidates in hand.
 ---
 
 # Role Holder Finder
 
-Find the current holder of a named role at each target company, with a company-URL-verified profile and an optional work email.
+**Reduced scope on v3:** v3 has no employee list, person search, or role lookup, so this skill cannot discover who holds a role at a company from the company alone. It verifies candidates you supply (profile URLs, names, or a CRM/CSV export): for each company it confirms which candidate currently holds the role, from a company-URL-matched `experience[]` entry, and adds tenure and an optional work email. With no candidates for a company, the row is `needs_candidates`; the skill never guesses a name.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `role` | Yes | — | Plain title, e.g. `CFO`, `Head of Security`. |
-| `companies` | Yes | — | 1–20 company profile URLs, domains (e.g. `acme.example`), or names. Domains and names are resolved to URLs first. |
-| `role_synonyms` | No | auto | Extra titles for the boolean role search. |
-| `country` | No | — | ISO alpha-2 filter for the employee list. |
-| `try_role_lookup_first` | No | `false` | Opt-in quick pre-try with `enrich_role_lookup` (3 credits even on `null`). |
-| `want_work_email` | No | `false` | Opt-in; adds `enrich_work_email`. |
+| `companies` | Yes | — | 1–20 company profile URLs, domains (e.g. `acme.example`), or names. Domains and names are resolved to URLs first (free). |
+| `candidates` | Yes, per company | — | Candidate profile URLs (e.g. `linkedin.com/in/example-cfo`), or full names, per company. A CSV/CRM export with `company`, `name`, `profile_url` columns works. |
+| `role_synonyms` | No | auto | Extra titles accepted when matching, e.g. `Chief Financial Officer`, `VP Finance`. |
+| `seed_profile` | No | — | Opt-in: one profile URL of someone at the company; its `relatedProfiles[]` can suggest more candidates. |
+| `want_work_email` | No | `false` | Opt-in; adds the `workEmail` section and, if empty, `find_work_emails`. |
 
 ## Tools & Credit Budget
 
@@ -24,68 +24,69 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|
-| Balance pre-flight | `enrich_credit_balance` | 0 |
-| Resolve company URL (domain or name) | `enrich_company_lookup` (`company_domain` preferred, else `company_name`) | 2 (charged on null) |
-| **Primary** | `enrich_employee_list` (`url`, `coy_name_match="exclude"`, `employment_status="current"`, `boolean_role_search`, `enrich_profiles="enrich"`, `page_size="5"`, optional `country`) | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee) → ≤ `10 + 5×7` = 45 (≤ 60 with `country`, `+3`/employee) |
-| Fallback | `enrich_person_search` (`current_company_profile_url`, `current_role_title`, `page_size="3"`) | 3 per URL returned (≤ 9); **URL-only in MCP** (`results[].profile` is `null`) |
-| Fallback follow-up | `enrich_person_profile` (`profile_url`, `use_cache="if-present"`) | +1 per search result (≤ 3) |
-| Optional pre-try (opt-in only) | `enrich_role_lookup` (`company_name`, `role`, `enrich_profile="enrich"`) | 3 even when it returns `null` (4 on a match) |
-| Opt-in email | `enrich_work_email` (`profile_url`) | 3 deducted upfront on HTTP 202 (async), refunded if not found |
+| Resolve company URL (domain) | `search_company_logos(q=<domain>)` | 0 |
+| Resolve company URL (name) | `search_companies(q=<name>)` | 0 |
+| Verify a candidate by URL | `get_person_profile(profile=<url>)` | 1 (+9 if fetched live) |
+| Verify a candidate by name | `find_work_emails(full_name=<name>, domain=<domain>, limit=3)`, then `get_person_profile(email=<valid candidate>)` | 1 + 1 (0 when the person is not found) |
+| Opt-in: seed suggestions | `get_person_profile(profile=<seed_profile>)`, then verify up to 3 `relatedProfiles[]` with a profile call each | 1 + ≤ 3 |
+| Opt-in email | `workEmail="include"` on the verifying profile call; if none comes back, `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` | +1 per work email returned; fallback 1 (0 when not found) |
 
-- **Estimate:** `companies × 45` worst case for the primary list (`+2` per domain or name needing resolution, `+12` per company reaching the search fallback — `enrich_person_search` ≤ 9 + 3 for `enrich_person_profile`), plus `3` per email if opted in. 5 companies by URL ≈ **≤ 225 credits**; fewer matching employees cost less (`10 + 7` per employee returned).
-- **Pre-flight:** `enrich_credit_balance` for 2+ companies; confirm with the user above 20 credits, showing best and worst case.
-- **Why not `enrich_role_lookup` first:** live tests returned `null` twice for Stripe's CEO while still charging 3 credits each. It is offered only as an explicit opt-in quick pre-try; never retry it with near-identical phrasing.
-- **Name collisions:** `coy_name_match="exclude"` plus a strict post-filter — keep only people whose `experiences[]` entry has a normalized `company_linkedin_profile_url` (lowercase, no trailing slash or query) equal to the target URL **and** `ends_at == null`. A future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) counts as current: clamp it to today and label `"approx (year-only)"`.
-- **Single page:** `enrich_employee_list` returns one page per MCP call (no cursor). Keep `page_size` small; with `enrich_profiles="enrich"` the cap is 10.
-- **Work email is async-only:** `enrich_work_email` returns HTTP 202 and delivers via `callback_url` or dashboard logs. Report `pending (async)` and never invent an address.
+- **Estimate (stored copies):** 1 per URL candidate, 2 per name-only candidate, plus up to 4 per company with `seed_profile`, plus about 1 per holder for work email. 5 companies with 2 URL candidates each = **10 credits**; with work email ≈ **15**.
+- **Worst case:** +9 per profile that must be fetched live (not looked up in the last 30 days). The 5-company example tops out at 10 + 10 × 9 = **100 credits**.
+- **Confirm:** quote the estimate and the worst case, and wait for confirmation before more than five paid calls or above 20 credits. There is no balance check; report the actual total as the sum of `creditCost`.
+- **Not on v3 yet:** employee lists, person search, and role lookup. The skill does not replace them by guessing names, email patterns, or profile URLs, and does not call profiles of people the user did not supply (except the opt-in, capped `relatedProfiles[]` check).
+- **Name collisions:** keep only `experience[]` entries whose `company.url` equals the target URL after normalizing (lowercase, no `www.`, trailing slash, or query). A same-name company is a different company.
 
 ## Workflow
 
-1. **Validate:** 1–20 companies; dedupe; trim role.
-2. **Budget:** `enrich_credit_balance`; show best and worst case; confirm if > 20.
-3. **Resolve URLs:** use given URLs; for domains `enrich_company_lookup(company_domain=<domain>)` (most precise); for names `enrich_company_lookup(company_name=<name>)`.
-4. **Optional pre-try (only if `try_role_lookup_first=true`):** `enrich_role_lookup(company_name=<name>, role=<role>, enrich_profile="enrich")`. Accept only if the returned profile's current `experiences` entry names this company and contains the role or a synonym; otherwise continue to step 5 (the 3 credits are spent either way).
-5. **Primary — employee list:**
-   - Build `boolean_role_search` from role + synonyms with OR and quoted phrases, e.g. `"chief financial officer" OR CFO OR "VP Finance"`. Use only `OR`, `AND`, `NOT`, parentheses, and double quotes.
-   - Avoid ambiguous bare acronyms such as `CRO` (it can match "Conversion Rate Optimization"); prefer explicit quoted phrases such as `"Chief Revenue Officer"`.
-   - `enrich_employee_list(url=<url>, coy_name_match="exclude", employment_status="current", boolean_role_search=<expr>, enrich_profiles="enrich", page_size="5", country=<country>)`.
-   - Apply the strict `company_linkedin_profile_url` + `ends_at == null` post-filter.
-   - Pick the most senior matching title (rank: Chief/C-level > President > SVP/EVP > VP > Head > Director > Manager); ties → mark `ambiguous` and list all.
-6. **Fallback (no verified holder):** `enrich_person_search(current_company_profile_url=<url>, current_role_title=<role or synonym>, page_size="3")`, then `enrich_person_profile(profile_url=<each url>, use_cache="if-present")` (+1 each) because search results carry no profile. Apply the same post-filter.
-7. **Work email (opt-in):** `enrich_work_email(profile_url=<url>)` for each found person; record `found`, `not_found`, or `pending (async)`.
-8. **Tenure:** `months_in_role` = months between current `starts_at` and the run date (UTC, stamped in the output); null if `starts_at` missing.
-9. **Emit.** Never fabricate signals or fields; stamp every claim with its API date (`last_updated`, else call date).
+1. **Validate:** 1–20 companies; dedupe; trim role; build the synonym list (prefer explicit titles such as `Chief Revenue Officer` over bare acronyms like `CRO`).
+2. **Check candidates:** for each company without candidates, mark `needs_candidates` and say: "Finding role holders from the company alone (employee search, role lookup) is not available on v3 yet; send profile URLs, names, or a CRM export." Do not call any paid tool for that company.
+3. **Budget:** count paid calls; quote stored-copy estimate and live-fetch worst case; confirm if more than five paid calls or above 20 credits.
+4. **Resolve URLs (free):** use given URLs; for domains `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names `search_companies(q=<name>)`, pick by domain, location and size, and ask when several match. Keep `domain.resolved` for email steps.
+5. **Verify candidates:**
+   - By URL: `get_person_profile(profile=<url>)` (add `workEmail="include"` if `want_work_email`).
+   - By name: `find_work_emails(full_name=<name>, domain=<domain>, limit=3)`; only if a candidate has `validity` `valid`, `get_person_profile(email=<that address>)` and label the match "resolved via work email". Never look up `catchall` or unverified addresses as the person's own.
+   - A candidate holds the role when an `experience[]` entry has no `endDate`, its `company.url` matches the target, and its `title` contains the role or a synonym. `seniority`, `jobFunction`, and `isDecisionMaker` support but never replace the title match.
+6. **Opt-in seed suggestions:** `get_person_profile(profile=<seed_profile>)`; from `relatedProfiles[]`, take at most 3 whose `headline` names the role and the company, and verify each with `get_person_profile(profile=<url>)` as in step 5. Suggestions that are not verified are not reported as holders.
+7. **Pick:** most senior matching title (Chief/C-level > President > SVP/EVP > VP > Head > Director > Manager); ties → `ambiguous`, list all. A candidate whose matching entry has an `endDate` is `moved` (show the end date and their current `jobTitle` / `currentCompanies`).
+8. **Work email (opt-in):** use addresses with `type: "work"` in `contactInformation.emails[]`; if none, `find_work_emails(full_name=<fullName>, domain=<domain>, limit=3)`. Only `valid` is confirmed; label `catchall` as unconfirmed.
+9. **Tenure:** `months_in_role` = months from the entry's `startDate` to the run date (UTC, stamped). A year-only `startDate` gives an approximate value, labeled `approx`; null if missing.
+10. **Emit:** stamp each row with the profile's `meta.updatedAt`; report the summed `creditCost` next to the estimate. Never fabricate people or fields.
 
 ## Output Format
 
 | Company | Role | Name | Title (verified) | Profile | Months in role | Method | Work email | As of |
 |---|---|---|---|---|---|---|---|---|
-| Helio Grid | CFO | Marco Vidal | Chief Financial Officer | linkedin.com/in/... | 19 | employee_list | pending (async) | 2026-12-09 |
-| Pinecrest Analytics | CFO | Ruth Okafor | VP Finance | linkedin.com/in/... | 7 | person_search | — | 2026-12-15 |
+| Helio Grid | CFO | Marco Vidal | Chief Financial Officer | linkedin.com/in/example-cfo | 19 | supplied_url | m.vidal@heliogrid.example (valid) | 2026-12-09 |
+| Pinecrest Analytics | CFO | Ruth Okafor | VP Finance | linkedin.com/in/... | 7 | resolved via work email | r.okafor@pinecrest.example (valid) | 2026-12-15 |
+| Acme | CFO | — | — | — | — | — | — | needs_candidates |
 
 ```json
 {
   "company": "Helio Grid",
+  "company_url": "https://www.linkedin.com/company/helio-grid",
   "role": "CFO",
   "status": "found",
-  "person": { "name": "Marco Vidal", "title": "Chief Financial Officer", "profile_url": "https://www.linkedin.com/in/...", "months_in_role": 19 },
-  "method": "employee_list",
-  "work_email": { "status": "pending (async)", "address": null },
+  "person": { "fullName": "Marco Vidal", "title": "Chief Financial Officer", "profile_url": "https://www.linkedin.com/in/example-cfo", "startDate": "2025-05", "months_in_role": 19 },
+  "method": "supplied_url",
+  "work_email": { "status": "valid", "address": "m.vidal@heliogrid.example" },
   "as_of": "2026-12-09",
-  "credits_spent": 27
+  "credits_spent": 2
 }
 ```
 
-`status`: `found`, `ambiguous`, `not_found`, `error`.
+`status`: `found`, `ambiguous`, `moved`, `not_found` (no supplied candidate holds the role), `needs_candidates`, `error`. `method`: `supplied_url`, `resolved via work email`, `related_profile`.
 
 ## Error Handling
 
 | Condition | Action |
 |---|---|
+| 400 | Bad parameter (e.g. malformed URL or missing domain) — fix that input and skip the row; not charged. |
 | 401 | Invalid key — stop the batch. |
-| 403 | Out of credits — stop; return completed rows and balance. |
-| 404 | Company or person not found — `not_found` for that row. |
+| 403 | Out of credits or no access — stop; return completed rows and the summed `creditCost`. |
+| 404 | Company or person not found (free) — `not_found` for that candidate. |
+| 409 | Fresh copy unavailable; repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds`, or retry later; label the row with the data's age. Not charged. |
 | 429 | Back off 1s/2s/4s, max 3 retries. |
-| 503 | Retry once after 5s; else `error`. |
-| Empty/null match | `not_found` after the employee list + search fallback (a `null` from the optional role lookup still costs 3 credits); never guess a name from memory. |
-| Pending `enrich_work_email` | Return `work_email.status="pending (async)"` (3 credits deducted upfront, refunded if not found); suggest re-checking later or supplying a `callback_url`. Offer `enrich_personal_email` only if the user explicitly opts in. |
+| 5xx | Retry once after 5s; else `error` for that row. |
+| No candidates for a company | `needs_candidates`: employee search and role lookup are not on v3 yet; ask for profile URLs, names, or an export. Never guess a name from memory. |
+| No `valid` work email | Report `not found` or `catchall (unconfirmed)`; never invent an address. |

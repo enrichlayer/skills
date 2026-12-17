@@ -1,6 +1,6 @@
 ---
 name: onboarding-autofill
-description: Pre-fill signup and onboarding forms (name, title, company, size, industry, logo) from a single work email using Enrich Layer. Use when asked to "autofill onboarding", "pre-fill the signup form from an email", "reduce form fields", or "enrich a new signup".
+description: Pre-fill signup and onboarding forms (name, title, company, size, industry, logo) from a single work email using the Enrich Layer v3 tools, at about 2 credits per corporate signup and 0 for free or disposable addresses. Use when asked to "autofill onboarding", "pre-fill the signup form from an email", "reduce form fields", or "enrich a new signup".
 ---
 
 # Onboarding Autofill
@@ -14,10 +14,10 @@ Turn one signup email into a verified, dated form pre-fill payload while spendin
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `email` | Yes | — | The address typed at signup. One or many (batch mode). |
-| `mailbox_verified` | No | `false` | `true` only after the user proved mailbox control. `false` → company fields only, no person lookup (snippet: `mailboxVerified`). |
+| `mailbox_verified` | No | `false` | `true` only after the user proved mailbox control. `false` → company fields only, no person lookup. |
 | `fields` | No | `name,title,company,size,industry,logo` | Subset of form fields to return. |
 | `allow_free_email` | No | `false` | If `true`, free-provider addresses still get a person lookup (no company step). Disposable addresses are always skipped. |
-| `company_location` | No | — | ISO 3166-1 alpha-2 hint passed to `enrich_company_lookup` when the domain is ambiguous. |
+| `company_location` | No | — | ISO 3166-1 alpha-2 hint used to pick among `search_company_logos` matches when the domain is ambiguous (compared with `location.country`; the tool takes no location parameter). |
 
 ## Tools & Credit Budget
 
@@ -25,33 +25,35 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|
-| Email triage | `enrich_disposable_email` | 0 |
-| Person resolve | `enrich_reverse_email` with `lookup_depth="superficial"`, `enrich_profile="enrich"` | 3 + 1 enrich = 4 on match; `superficial` avoids the null-match charge |
-| Company resolve | `enrich_company_lookup` with `company_domain`, `enrich_profile="enrich"` | 2 + 1 enrich = 3 (charged on 200 even when no match) |
-| Logo fallback | `enrich_company_picture` | 0 |
-| Balance check | `enrich_credit_balance` | 0 |
+| Domain resolve + logo | `search_company_logos(q=<domain>)` | 0 |
+| Email triage (unknown, unmatched domains only) | `validate_email(email=...)` | 1 |
+| Company fields | `get_company_profile(url=<company URL>, maxAgeSeconds=2592000)` | 1 (no sections requested) |
+| Person fields (mailbox-verified only) | `get_person_profile(email=..., maxAgeSeconds=2592000)` | 1 on match; 404 (no match) is free |
 
-- **Per corporate email:** up to 7 credits (4 + 3). **Free/disposable email:** 0 credits (or 4 if `allow_free_email=true`).
-- **Pre-flight:** for any batch of 2+ emails, call `enrich_credit_balance` first and compare against `corporate_count × 7`.
-- **Confirmation:** if the estimate exceeds 20 credits, show the estimate and wait for explicit user approval.
-- **Charge-on-null guard:** never use `lookup_depth="deep"` in this skill. `enrich_company_lookup` charges on null, so only call it after triage confirms a corporate domain, and dedupe domains across the batch.
-- Work email lookups are not part of this skill; the user already supplied the email.
+- **Corporate email, mailbox verified:** 2 credits (1 company + 1 person) with stored copies. **Before verification:** 1 credit (company only). **Free/disposable email:** 0 credits (or 1 if `allow_free_email=true`).
+- **Worst case:** +9 per profile that has to be fetched live (not looked up in the last 30 days), so up to 20 credits for one verified corporate signup. Quote the stored-copy estimate and name the worst case.
+- **Domains with no company match** (not on the local lists, no `search_company_logos` hit): +1 for `validate_email`, cached per domain.
+- **Example batch:** 12 signups, 9 on distinct company domains (all mailbox-verified), 2 gmail.com, 1 mailinator.com → 9 × 2 = **18 credits** stored copy, up to 180 if every profile is fetched live. Shared domains cost the company credit once.
+- **Confirmation:** there is no credit-balance tool. Before more than five paid calls or above 20 credits, show the estimate and wait for explicit approval. Report the actual total as the sum of `creditCost` across all answers.
+- Request no profile sections: every form field comes from the base profile. Work email lookups are not part of this skill; the user already supplied the email.
 
 ## Workflow
 
 1. **Normalize** each email: trim, lowercase, validate `local@domain.tld`. Reject malformed input with `status="invalid_email"` (0 credits).
-2. **Triage:** classify well-known free webmail (gmail.com, outlook.com, …) and common disposable providers (mailinator.com, yopmail.com, …) locally and reuse a per-domain verdict cache; call `enrich_disposable_email(email=...)` only for unknown domains — the live endpoint allows only ~2 calls / 30s. On HTTP 429, **fail open** (treat as corporate, `check_skipped=true`) so valid corporate signups still autofill.
-   - `is_disposable_email=true` → `status="skipped_disposable"`, stop.
-   - `is_free_email=true` and `allow_free_email=false` → `status="skipped_free"`, stop.
-3. **Estimate & confirm** (batch): `enrich_credit_balance`, compute cost, confirm if > 20 credits.
-4. **Person (mailbox-verified only):** `enrich_reverse_email(email=..., lookup_depth="superficial", enrich_profile="enrich")`.
-   - `name` ← `profile.full_name`; `title` ← the current entry (`ends_at == null`) whose normalized `company_linkedin_profile_url` matches the resolved company `url` (so a side "Advisor" role never wins), else the first current entry, else `profile.occupation`.
+2. **Triage locally:** classify well-known free webmail (gmail.com, outlook.com, …) and common disposable providers (mailinator.com, yopmail.com, …) from local lists and a per-domain verdict cache (0 credits).
+   - Disposable → `status="skipped_disposable"`, stop.
+   - Free and `allow_free_email=false` → `status="skipped_free"`, stop.
+3. **Resolve the company domain (free):** `search_company_logos(q=<domain>)` once per unique domain. Keep the match whose `domain.resolved` equals the domain; with several, prefer the one whose `location.country` matches `company_location`, and say when it is still ambiguous. A match means the domain is corporate.
+   - No match and the domain is not on the local lists → `validate_email(email=...)` (1 credit) once per domain: `isDisposable=true` → `skipped_disposable`; `isConsumer=true` → free-email rule above; otherwise continue with person fields only and `company=null`. On 429, **fail open** (treat as corporate, `check_skipped=true`) so valid signups still autofill.
+4. **Estimate & confirm** (batch): count paid calls per the budget above, quote stored-copy total and live-fetch worst case, wait for approval above five paid calls or 20 credits.
+5. **Company:** `get_company_profile(url=<linkedinUrl from the match>, maxAgeSeconds=2592000)` once per unique domain.
+   - `company` ← `name`; `industry` ← the `industries[]` entry with `primary: true` (`value`), from this tool only, so repeated signups get the same label; `size` ← `companySize.range` rendered as `"min-max"` (or `"min+"` when max is null); `logo` ← `profileImageUrl.linkedin`.
+6. **Person (mailbox-verified only):** `get_person_profile(email=..., maxAgeSeconds=2592000)`.
+   - `name` ← `fullName`; `title` ← the `experience[]` entry with no `endDate` whose normalized `company.url` matches the company URL from step 5 (so a side "Advisor" role never wins), else the first entry with no `endDate`, else `jobTitle`.
    - Run person and company in parallel with `Promise.allSettled`: a failure on one side never discards an already-paid hit on the other (`status="partial"` with `error`).
-5. **Company:** extract the domain and call `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")` once per unique domain (add `company_location` if supplied).
-   - `company` ← `profile.name`; `industry` ← `profile.industry` from this lookup only. Industry taxonomies differ by endpoint (`enrich_company_lookup` may return e.g. "Technology, Information and Internet" while `enrich_company_profile` returns "Software Development"), so always label industry from ONE endpoint to keep repeated signups consistent; `size` ← `profile.company_size` rendered as `"min-max"` (or `"min+"` when max is null); `logo` ← `profile.profile_pic_url`.
-6. **Logo fallback:** if `logo` is null and a company `url` was returned, call `enrich_company_picture(company_profile_url=<url>)` and use `tmp_profile_pic_url`. Mark it `logo_is_temporary=true` — the `assets.enrichlayer.com` link expires, so the integrator must download and mirror the image to their own storage/CDN before saving it on the account.
-7. **Confidence:** `high` = person and company resolved and the person's current employer matches the company name; `medium` = only one side resolved; `low` = nothing resolved (return empty fields, never guesses).
-8. **Stamp & emit:** never fabricate signals or fields; stamp every claim with its API date (`last_updated` from the response, else the call date in `YYYY-MM-DD`). Leave fields `null` when the API did not return them.
+7. **Logo fallback (free):** if `profileImageUrl.linkedin` is missing, use `logoUrl` from the step 3 match and set `logo_source="logo_search"`. Either way, the integrator should download and mirror the image to their own storage/CDN rather than hotlink it.
+8. **Confidence:** `high` = person and company resolved and `currentCompanies[]` or the matched `experience[]` entry names the company; `medium` = only one side resolved; `low` = nothing resolved (return empty fields, never guesses).
+9. **Stamp & emit:** never fabricate fields; stamp each side with `meta.updatedAt` from its answer. Leave fields `null` when the answer leaves them out (a missing field means "not on file"). Sum `creditCost` per email and for the batch.
 
 ## Output Format
 
@@ -59,43 +61,45 @@ Markdown preview for humans:
 
 | Email | Status | Name | Title | Company | Size | Industry | Logo | Confidence | As of |
 |---|---|---|---|---|---|---|---|---|---|
-| ana@northwind.io | enriched | Ana Ruiz | VP Operations | Northwind Labs | 51-200 | Software Development | ✓ | high | 2026-12-15 |
+| ana@acme.example | enriched | Ana Ruiz | VP Operations | Acme Labs | 51-200 | Software Development | ✓ | high | 2026-12-15 |
 | bob@gmail.com | skipped_free | — | — | — | — | — | — | — | — |
+
+Batch footer: `Credits: estimated 18 (worst case 180), actual 18 (sum of creditCost).`
 
 JSON payload per email:
 
 ```json
 {
-  "email": "ana@northwind.io",
+  "email": "ana@acme.example",
   "status": "enriched",
   "prefill": {
     "name": "Ana Ruiz",
     "title": "VP Operations",
-    "company": "Northwind Labs",
+    "company": "Acme Labs",
     "size": "51-200",
     "industry": "Software Development",
     "logo": "https://...",
-    "logo_is_temporary": false
+    "logo_source": "profile"
   },
   "confidence": "high",
-  "sources": { "person_last_updated": "2026-12-01", "company_last_updated": "2026-11-20" },
-  "credits_spent": 7
+  "sources": { "person_updated_at": "2026-12-01", "company_updated_at": "2026-11-20" },
+  "credits_spent": 2
 }
 ```
 
-`status` is one of `enriched`, `partial`, `no_match`, `skipped_free`, `skipped_disposable`, `invalid_email`, `error`.
+`status` is one of `enriched`, `partial`, `no_match`, `skipped_free`, `skipped_disposable`, `invalid_email`, `error`. `logo_source` is `profile` or `logo_search`.
 
 ## Error Handling
 
 | Condition | Action |
 |---|---|
-| Missing key | `ConfigurationError` thrown before any call — never downgraded to `status="error"`. |
-| 401 | API key invalid. Stop the batch (thrown); ask the user to check their Enrich Layer key. |
-| 403 | Out of credits or plan restriction. Stop, report `enrich_credit_balance`, return results gathered so far. |
-| 404 | Treat as `no_match` for that email; continue. |
-| 429 | `enrich_disposable_email` (~2 calls / 30s): fail open immediately and continue with enrichment. Other tools: back off (1s, 2s, 4s, max 3 retries), then mark `error` and continue. |
-| 503 | Upstream fetch failed; retry once after 5s, then mark `error`. Never fill fields from memory. |
+| 400 | Bad parameter (e.g. malformed email or URL). Mark that email `error` with the message; do not retry unchanged. Not charged. |
+| 401 | Authentication failed. Stop the batch; ask the user to reconnect or check their Enrich Layer key. |
+| 403 | Out of credits or no access. Stop, return results gathered so far with the actual `creditCost` total; never claim a remaining balance. |
+| 404 | No match (free). Person 404 → `person` fields `null`; company 404 → `company` fields `null`; continue. |
+| 409 | No fresh copy and the stored one is older than `maxAgeSeconds`. Retry with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the fields with that age, or leave them `null`. Not charged. |
+| 429 | `validate_email`: fail open (`check_skipped=true`) and continue. Other tools: back off (1s, 2s, 4s, max 3 retries), then mark `error` and continue. |
+| 5xx | Upstream failed; retry once after 5s, then mark `error`. Never fill fields from memory. |
 | Empty/null match | Return the email with `null` fields and `status="no_match"` or `partial`; the form simply stays blank. |
-| Pending `enrich_work_email` | Not used here. If the user asks for a work email, point them to a skill that offers it and note it is async-only: HTTP 202 deducts 3 credits upfront (refunded if not found) and the row stays `pending (async)` until delivered via `callback_url` or dashboard logs. |
 
-`snippets/autofill.ts` runs directly on Node 26 `node --strip-types` (explicit class fields, guarded CLI block, no import-time side effects). It reads the API key per call, caches disposable verdicts per domain for 24h, aborts each request after 30 s, and returns `confidence`, `sources`, and `creditsSpent` alongside `prefill`.
+`snippets/autofill.ts` implements this workflow on the v3 REST API for a backend signup handler (camelCase fields: `prefill.logoSource`, `sources.personLastUpdated` / `companyLastUpdated`, `creditsSpent` as the sum of the `X-EnrichLayer-Credit-Cost` headers, `personSkipped`, `checkSkipped`).

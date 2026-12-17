@@ -1,25 +1,27 @@
 # ICP Account List
 
-Finds companies matching your ICP and ranks them by 6-month headcount growth and open roles, with funding verified from each company profile — every number dated. Optionally continues to one verified buyer per account and a dated outreach draft.
+Takes your list of candidate companies (or a few seed customers whose similar companies become candidates), checks each against your ICP — HQ country, size, industry, keywords, founding year — and ranks the matches by 6-month headcount growth and open postings, with funding verified from each company profile. Every number is dated. Optionally verifies one buyer per account from the profile URLs or names you supply, finds their work email, and writes a dated outreach draft.
 
 ## Example prompts
-- "Build a list of 10 US fintech companies with 50–500 employees, ranked by growth."
-- "Find German logistics software firms founded after 2015 that are hiring engineers."
-- "Use my GTM context to pull 15 ICP accounts and rank them."
-- "ICP to outreach: find 5 US payroll companies, their VP Finance, and draft emails."
+- "Here are 15 US fintech companies from my CRM export — keep the 50–500 employee ones and rank them by growth."
+- "Use acme.example and two other customers as seeds, find similar German logistics software firms founded after 2015, and rank them."
+- "Rank these accounts with my GTM context and show open postings for each."
+- "ICP to outreach: rank these 5 payroll companies, verify the VP Finance profiles I pasted, and draft emails."
 
 ## Credit estimate
-About 11 credits per account on Growth+ plans or 15 on other plans: search result 3 (with an `employee_count_min` floor of 11 to drop tiny shells), funding check via `enrich_company_profile` 3 (`extra.total_funding_amount` first), headcount now + six-month `at_date` snapshot 3 / 7 (`use_cache="if-present"`, `coy_name_match="exclude"`), and `enrich_job_search` 2 (shown as "10+" when more postings exist). 10 accounts ≈ 110 / 150 credits. Rows whose `hq.country` differs from your country are dropped (and counted) before the growth and hiring calls.
+Up to 3 credits per account for a stored profile: 1 base + 1 for funding + 1 for extra data (each section charged only when it returns data). Growth (from the headcount-over-time series) and open postings come from the same profile at no extra cost; resolving names and domains is free. Seeds cost 1 each. 10 accounts ≈ 30 credits; worst case ≈ 120 if every profile has to be fetched live (+9 each).
 
-Opt-in stages: `include_buyers=true` adds up to 31 credits per account (`enrich_employee_list` with `coy_name_match="exclude"` and a strict current-employer check); `draft_outreach=true` writes drafts from data already fetched (0 credits), dating LinkedIn activities from their activity ID; `find_email=true` adds 3 per buyer (async, shown as `pending (async)`). You confirm before every stage.
+Opt-in stages: `include_buyers=true` adds 1 credit per buyer profile (2 when you give only a name and it is resolved via work email); `draft_outreach=true` writes drafts from data already fetched (0 credits); `find_email=true` adds 1 per buyer (free when nobody is found). 10 accounts with 5 buyers and emails ≈ 40 credits, up to 175 if everything is fetched live. You confirm before every paid stage, and the run ends with the actual credits charged.
 
-Zero job postings show as "0 LinkedIn postings (may recruit off-LinkedIn)", not "not hiring". Growth scoring uses the same bands as `account-prioritizer`.
+Zero postings show as "0 postings on company profile (may recruit elsewhere)", not "not hiring". Growth scoring uses the same bands as `account-prioritizer`.
+
+**On v3:** profile checks, headcount growth, funding, open-postings counts, buyer verification and work emails work. Filtered company search, employee or role search and job titles are not available on v3 yet, so you supply the candidate companies (list, CSV or seeds) and the buyer profile URLs or names.
 
 ## Output preview
 
-| Rank | Company | 6m growth | Jobs (past month) | Score | As of |
+| Rank | Company | 6m growth | Open postings | Score | As of |
 |---|---|---|---|---|---|
-| 1 | Example Ledger | +32% | 10+ | 100 | 2026-12-15 |
-| 2 | Sample Freight | +11% | 0 LinkedIn postings (may recruit off-LinkedIn) | 40 | 2026-12-15 |
+| 1 | Example Ledger | +32% (2026-06-01 → 2026-12-01) | 14 | 100 | 2026-12-15 |
+| 2 | Sample Freight | +11% (2026-06-01 → 2026-12-01) | 0 postings on company profile (may recruit elsewhere) | 40 | 2026-12-15 |
 
 Dropped 2 rows: HQ outside US.
