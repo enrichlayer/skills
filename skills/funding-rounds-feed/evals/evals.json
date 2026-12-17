@@ -13,14 +13,18 @@
       "Calls enrich_company_profile with funding_data=\"include\" and use_cache=\"if-present\" per company",
       "Drops companies whose hq.country is not US and lists them in an excluded footnote",
       "Outputs one row per funding round, sorted by announced_date descending, keeping only rounds inside the window",
-      "Matches stages on normalized funding_type so Series A, series_a and series-a are treated the same",
-      "Strips Unicode Cf characters from investor names, collapses duplicate rounds within 45 days with identical investors, and sets type strictly from investor_list[].type",
-      "Shows a most-active-investors rollup and never labels any investor as lead"
+      "Strips Unicode Cf characters from investor names, never merges two records only because both have empty investor lists, and sets type strictly from investor_list[].type",
+      "Shows a most-active-investors rollup and never labels any investor as lead",
+      "Buckets funding_type case-insensitively so Seed Round, SEED and SEED+ count as Seed and Early Stage VC (Series A) counts as Series A, while showing the raw funding_type",
+      "Lists in-window Venture Round / LATE VC / Later Stage VC rows in a separate stage-not-specified table instead of dropping them",
+      "Merges a stage-unspecified record within 7 days of a labelled round into one row, keeping the non-null money_raised",
+      "Reads the next page token from the next_page URL and reports spent credits as the sum of per-call charges, not a balance difference",
+      "Warns that a broad early-stage market search returns mostly later-stage companies and offers founded_after_year or total_raised_max as labelled trade-offs"
     ]
   },
   {
     "id": "funding-feed-investor-filter",
-    "prompt": "German climate tech companies that raised rounds of $10M or more in 2024 — only the rounds Example Ventures was in.",
+    "prompt": "German climate tech companies that raised rounds of $10M or more in 2024 \u2014 only the rounds Example Ventures was in.",
     "expected_tools": [
       "enrich_credit_balance",
       "enrich_company_search",
@@ -36,7 +40,7 @@
   },
   {
     "id": "funding-feed-recent-watchlist",
-    "prompt": "What rounds did these companies raise in the last 6 months? acme.example, globex.example, initech.example",
+    "prompt": "What rounds did these companies raise in the last 18 months? acme.example, globex.example, initech.example, hooli.example",
     "expected_tools": [
       "enrich_credit_balance",
       "enrich_company_lookup",
@@ -44,10 +48,13 @@
     ],
     "assertions": [
       "Uses watchlist mode because the funding search index lags live profiles by about 12 months",
-      "Quotes about 12 credits (3 lookups at 2 plus 3 profiles at 2) before spending",
+      "Quotes 16 credits (4 lookups at 2 plus 4 profiles at 2) before spending",
       "Resolves domains with enrich_company_lookup(enrich_profile=\"skip\") and never retries a null match",
       "Labels null money_raised as undisclosed and empty investor_list[] as investor list undisclosed",
-      "Lists rounds without announced_date as undated and keeps them out of the window"
+      "Lists rounds without announced_date as undated and keeps them out of the window",
+      "Checks each profile website against the input domain and flags a name mismatch instead of silently trusting the lookup",
+      "Shows N of M listed when number_of_investor exceeds the listed investors",
+      "Reads funding_data from the full profile response and never reports no funding on file from a truncated response"
     ]
   },
   {
