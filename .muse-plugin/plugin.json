@@ -3,7 +3,7 @@
   "name": "enrichlayer",
   "displayName": "Enrich Layer",
   "version": "1.0.0",
-  "description": "56 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "description": "57 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
   "compat": {
     "source": "native",
     "manifestDir": ".muse-plugin"
@@ -118,6 +118,11 @@
       {
         "id": "executive-activity-monitor",
         "path": "skills/executive-activity-monitor/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "funding-rounds-feed",
+        "path": "skills/funding-rounds-feed/SKILL.md",
         "enabledDefault": true
       },
       {

@@ -2,9 +2,9 @@
 
 # Enrich Layer Skills
 
-![Skills: 56](https://img.shields.io/badge/skills-56-19F9D8) ![MCP: mcp.enrichlayer.com](https://img.shields.io/badge/MCP-mcp.enrichlayer.com-19F9D8)
+![Skills: 57](https://img.shields.io/badge/skills-57-19F9D8) ![MCP: mcp.enrichlayer.com](https://img.shields.io/badge/MCP-mcp.enrichlayer.com-19F9D8)
 
-**56 skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. All 24 API endpoints, the 6 TypeScript snippets, and end-to-end MCP workflows were live-tested against `@enrichlayer/mcp-server` and the live API, and all 56 skills pass automated validation and evals. Every skill runs on Enrich Layer's hosted MCP server (`https://mcp.enrichlayer.com/mcp`) with credit-aware, dated, verifiable output.
+**57 skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. All 24 API endpoints, the 6 TypeScript snippets, and end-to-end MCP workflows were live-tested against `@enrichlayer/mcp-server` and the live API, and all 57 skills pass automated validation and evals. Every skill runs on Enrich Layer's hosted MCP server (`https://mcp.enrichlayer.com/mcp`) with credit-aware, dated, verifiable output.
 
 [Documentation](https://enrichlayer.com/docs) · [OpenAPI Spec](https://enrichlayer.com/docs/api/v2/openapi.json) · [MCP Setup](https://enrichlayer.com/mcp) · [Get Free Credits](https://enrichlayer.com/auth/register)
 
@@ -55,7 +55,7 @@ Use social-to-b2b-enrichment on these X handles: @patrickc, @eladgil, @paulg. Re
 
 ---
 
-## Skills Catalog (56)
+## Skills Catalog (57)
 
 ### 1. Sales, Prospecting & Outbound (15)
 
@@ -88,7 +88,7 @@ Use social-to-b2b-enrichment on these X handles: @patrickc, @eladgil, @paulg. Re
 | [Deal War Room](./skills/deal-war-room/) | Builds a self-contained multi-tab HTML deal workspace. |
 | [Renewal Churn Radar](./skills/renewal-churn-radar/) | Audits customer accounts before renewal for churn risk and expansion triggers: champion and sponsor status, headcount shifts, and new-department signals. ~11 credits per account (Growth+) / 15 (other plans). |
 
-### 3. Competitive, Venture & PE Diligence (9)
+### 3. Competitive, Venture & PE Diligence (10)
 
 | Skill | What it does |
 |---|---|
@@ -97,6 +97,7 @@ Use social-to-b2b-enrichment on these X handles: @patrickc, @eladgil, @paulg. Re
 | [Breakout Startups](./skills/breakout-startups/) | Ranks young startups in a sector or city by verified headcount growth. ~105 credits (Growth+) / ~165 (other plans) for a 15-company cohort. |
 | [Sector Landscape](./skills/sector-landscape/) | Maps a sector into sub-categories populated with real companies and logos. |
 | [Fundraising Investor List](./skills/fundraising-investor-list/) | Ranks investors by who backed your comparable startups, with a 0-credit Co-Investor Pairing Matrix and optional partner mapping. |
+| [Funding Rounds Feed](./skills/funding-rounds-feed/) | Dated round-by-round feed for a market or watchlist, with stage, round-size and investor filters and a most-active-investors rollup. ~5 credits per company (market) / 2 (watchlist). |
 | [Next Round Radar](./skills/next-round-radar/) | Surfaces startups 12–24 months past their last round, verifies round history, and scores runway pressure. |
 | [IC Memo Builder](./skills/ic-memo-builder/) | Builds a structured single-company Investment Committee brief from verified rounds, syndicate, headcount, and founder/team diligence labeled `verified` or `not on file`. ~70 credits (Growth+) / 78 (other plans). |
 | [PE Add-On Sourcing](./skills/pe-addon-sourcing/) | Sources mature, privately held, bootstrapped or low-funding companies as add-on or buyout targets. Up to ~188 credits (Growth+) / 208 (other plans) for 10 companies. |
@@ -179,7 +180,7 @@ codex plugin add enrichlayer@enrichlayer-skills
 pi install git:github.com/enrichlayer/skills
 ```
 
-`package.json` exposes `"pi": { "skills": ["./skills"] }`, so all 56 skills register as `/skill:<name>` automatically. Pi reads MCP server configuration from `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` (project) — not `.mcp.json`. Add:
+`package.json` exposes `"pi": { "skills": ["./skills"] }`, so all 57 skills register as `/skill:<name>` automatically. Pi reads MCP server configuration from `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` (project) — not `.mcp.json`. Add:
 
 ```json
 {
@@ -195,7 +196,7 @@ pi install git:github.com/enrichlayer/skills
 grok plugin install enrichlayer/skills --trust
 ```
 
-This installs the plugin described by `.grok-plugin/plugin.json`: all 56 skills plus the hosted MCP server from `.mcp.json`. `--trust` is required because Grok only loads skills and MCP servers from trusted plugins. Start a new session, then open `/mcps` and press `i` on `enrichlayer` to sign in with OAuth. Skills appear in the slash menu, for example `/account-dossier` (or `/enrichlayer:account-dossier` if another plugin uses the same name). Check the install with `grok plugin details enrichlayer`. See the [Grok Build plugin docs](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/09-plugins.md).
+This installs the plugin described by `.grok-plugin/plugin.json`: all 57 skills plus the hosted MCP server from `.mcp.json`. `--trust` is required because Grok only loads skills and MCP servers from trusted plugins. Start a new session, then open `/mcps` and press `i` on `enrichlayer` to sign in with OAuth. Skills appear in the slash menu, for example `/account-dossier` (or `/enrichlayer:account-dossier` if another plugin uses the same name). Check the install with `grok plugin details enrichlayer`. See the [Grok Build plugin docs](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/09-plugins.md).
 
 ### OpenClaw
 
@@ -214,7 +215,7 @@ openclaw mcp set enrichlayer '{"url":"https://mcp.enrichlayer.com/mcp","transpor
 openclaw mcp login enrichlayer
 ```
 
-`openclaw skills list` shows all 56 skills, and `openclaw mcp doctor enrichlayer --probe` checks the connection. See the OpenClaw docs for [bundles](https://github.com/openclaw/openclaw/blob/main/docs/plugins/bundles.md) and [MCP OAuth](https://github.com/openclaw/openclaw/blob/main/docs/cli/mcp/transports.md).
+`openclaw skills list` shows all 57 skills, and `openclaw mcp doctor enrichlayer --probe` checks the connection. See the OpenClaw docs for [bundles](https://github.com/openclaw/openclaw/blob/main/docs/plugins/bundles.md) and [MCP OAuth](https://github.com/openclaw/openclaw/blob/main/docs/cli/mcp/transports.md).
 
 ### Hermes Agent
 
@@ -225,7 +226,7 @@ hermes skills tap add enrichlayer/skills
 hermes skills install enrichlayer/skills/skills/account-dossier
 ```
 
-To load all 56 skills at once, clone the repository and add its `skills/` directory to `~/.hermes/config.yaml`. Hermes treats external directories as read-only:
+To load all 57 skills at once, clone the repository and add its `skills/` directory to `~/.hermes/config.yaml`. Hermes treats external directories as read-only:
 
 ```yaml
 skills:
@@ -252,7 +253,7 @@ If sign-in did not finish, run `hermes mcp login enrichlayer`. Check everything 
 
 ### Cursor & Muse Code
 
-**Cursor (Grok Build):** `.cursor-plugin/plugin.json` loads all 56 skills, `rules/enrichlayer.mdc`, and the hosted MCP server from `.cursor-mcp.json`. To install it as a local plugin, clone it straight into the local plugins folder (Cursor ignores symlinks that point outside that folder):
+**Cursor (Grok Build):** `.cursor-plugin/plugin.json` loads all 57 skills, `rules/enrichlayer.mdc`, and the hosted MCP server from `.cursor-mcp.json`. To install it as a local plugin, clone it straight into the local plugins folder (Cursor ignores symlinks that point outside that folder):
 
 ```bash
 git clone https://github.com/enrichlayer/skills ~/.cursor/plugins/local/enrichlayer
@@ -312,7 +313,7 @@ Every skill follows built-in credit guards: check the balance, filter free and d
 ## Repository Structure
 
 ```text
-skills/<slug>/          SKILL.md, README.md, evals/evals.json (56 skills)
+skills/<slug>/          SKILL.md, README.md, evals/evals.json (57 skills)
 rules/enrichlayer.mdc   Cursor rule
 assets/                 Enrich Layer logo
 .mcp.json               MCP server config (.cursor-mcp.json for Cursor)
