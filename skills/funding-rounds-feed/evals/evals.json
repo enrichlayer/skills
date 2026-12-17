@@ -1,0 +1,65 @@
+[
+  {
+    "id": "funding-feed-market",
+    "prompt": "Funding feed: US fintech Seed and Series A rounds announced between 2024-07-01 and 2025-06-30.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Calls enrich_credit_balance first and quotes about 50 credits per page of 10 companies before spending",
+      "Calls enrich_company_search with industry, country=\"US\", funding_raised_after=\"2024-07-01\", funding_raised_before=\"2025-06-30\", and a quoted page_size, without enrich_profiles=\"enrich\"",
+      "Calls enrich_company_profile with funding_data=\"include\" and use_cache=\"if-present\" per company",
+      "Drops companies whose hq.country is not US and lists them in an excluded footnote",
+      "Outputs one row per funding round, sorted by announced_date descending, keeping only rounds inside the window",
+      "Matches stages on normalized funding_type so Series A, series_a and series-a are treated the same",
+      "Strips Unicode Cf characters from investor names, collapses duplicate rounds within 45 days with identical investors, and sets type strictly from investor_list[].type",
+      "Shows a most-active-investors rollup and never labels any investor as lead"
+    ]
+  },
+  {
+    "id": "funding-feed-investor-filter",
+    "prompt": "German climate tech companies that raised rounds of $10M or more in 2024 — only the rounds Example Ventures was in.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_search",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Passes funding_amount_min=\"10000000\" to enrich_company_search as a total-raised floor and does not pass a round size maximum as funding_amount_max",
+      "Applies the 10M round-size filter to money_raised and lists undisclosed-amount rounds separately instead of counting them as in range",
+      "Applies the investor filter to cleaned investor_list[] names after alias normalization",
+      "States that the investor filter covers only the scanned companies because Enrich Layer cannot search rounds by investor",
+      "If no kept round includes the investor, says so with the number of companies scanned and shows the unfiltered feed"
+    ]
+  },
+  {
+    "id": "funding-feed-recent-watchlist",
+    "prompt": "What rounds did these companies raise in the last 6 months? acme.example, globex.example, initech.example",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile"
+    ],
+    "assertions": [
+      "Uses watchlist mode because the funding search index lags live profiles by about 12 months",
+      "Quotes about 12 credits (3 lookups at 2 plus 3 profiles at 2) before spending",
+      "Resolves domains with enrich_company_lookup(enrich_profile=\"skip\") and never retries a null match",
+      "Labels null money_raised as undisclosed and empty investor_list[] as investor list undisclosed",
+      "Lists rounds without announced_date as undated and keeps them out of the window"
+    ]
+  },
+  {
+    "id": "funding-feed-recent-market-warning",
+    "prompt": "Show me every Series A in UK SaaS from the last 3 months.",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Warns before spending that market mode will likely return nothing for a window ending less than 12 months ago because of the search index lag",
+      "Offers watchlist mode or an older window instead of reporting that no rounds happened",
+      "If an empty search is run anyway, reports index lag possible rather than no matches"
+    ]
+  }
+]
