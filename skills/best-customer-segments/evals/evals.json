@@ -1,18 +1,18 @@
 [
   {
     "id": "segments-revenue-churn",
-    "prompt": "Which customer segments pay the most and which churn? Here's our export with email, mrr and churned columns.",
+    "prompt": "Which customer segments pay the most? Here's our CSV with email, name and spend.",
     "expected_tools": [
       "enrich_credit_balance",
       "enrich_disposable_email",
       "enrich_company_lookup"
     ],
     "assertions": [
-      "States which columns were used for revenue and churn",
-      "Shows the work vs free email and account-size comparison at 0 credits before any paid call",
+      "Detects the spend column, states which columns were used, and does not ask for anything else",
+      "Says churn is not in the file and ranks on spend alone; shows the work vs free email and account-size comparison at 0 credits before any paid call",
       "Quotes 150 credits for 50 accounts and states the share of revenue they cover before spending",
       "Calls enrich_company_lookup with company_domain and enrich_profile=\"enrich\" once per account, in order of revenue",
-      "Reports accounts, share of revenue, average revenue, churn rate, and an index against the overall average for each segment",
+      "Reports accounts, share of revenue, average revenue, and an index against the overall average for each segment",
       "Ranks only segments with at least 5 accounts and marks those under 20 as small sample",
       "Keeps unresolved accounts in an unknown segment and never retries a null lookup",
       "Writes a self-contained best-customer-segments.html with inline CSS and bar charts, with no person-level rows"
@@ -40,10 +40,14 @@
   {
     "id": "segments-no-metric",
     "prompt": "Segment our customers. The file only has emails.",
-    "expected_tools": [],
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup"
+    ],
     "assertions": [
-      "Stops before spending because no revenue, plan, or churn column exists",
-      "Asks which column holds a metric and offers customer-base-profile for a profile without metrics"
+      "Does not stop or ask for a revenue, plan, or churn column",
+      "Runs in count mode, ranking segments by customers and accounts",
+      "Notes once that a spend column would add revenue ranking"
     ]
   },
   {

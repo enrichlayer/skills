@@ -1,6 +1,6 @@
 # Best Customer Segments
 
-See which kinds of customers are worth the most to you. Give it a customer export with an email or domain and at least one number you care about (revenue, plan, churned or not). It adds company details, groups your customers by industry, company size, country and account size (and optionally growth and funding), and delivers a one-file report showing which segments pay the most, which churn, and where your revenue comes from.
+See which kinds of customers are worth the most to you. Give it the customer file you already have: emails are enough, and spend, plan or churn columns are used when they're there. It adds company details, groups your customers by industry, company size, country and account size (and optionally growth and funding), and delivers a one-file report showing which segments pay the most, which churn, and where your revenue comes from.
 
 The report ends with an ideal customer profile based on your own data, ready to hand to `icp-account-list` or `lookalike-accounts` to find more companies like your best ones. Segments are patterns, not causes: small groups are hidden or marked, and every figure shows what it's based on. No person-level data is looked up.
 

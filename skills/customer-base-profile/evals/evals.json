@@ -66,5 +66,22 @@
       "On HTTP 429 treats the domain as work and marks it unchecked",
       "Counts disposable addresses in the email mix and spends no credits on them"
     ]
+  },
+  {
+    "id": "base-profile-csv-names-spend",
+    "prompt": "Here's our customer CSV: email, name, total_spend. Tell me who our customers are.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_reverse_email",
+      "enrich_person_lookup"
+    ],
+    "assertions": [
+      "Detects the email, name and spend columns, states which were used, and does not ask the user for any other column",
+      "Picks the domains to enrich in order of spend and adds share of spend to the company tables",
+      "When an email finds no person and the row has a name and a work domain, falls back to enrich_person_lookup with similarity_checks=\"skip\" and enrich_profile=\"enrich\"",
+      "Keeps a name-matched profile only if its current employer is that company",
+      "Never shows names or person-level rows in the report"
+    ]
   }
 ]

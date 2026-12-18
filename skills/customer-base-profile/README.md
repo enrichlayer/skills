@@ -1,6 +1,6 @@
 # Customer Base Profile
 
-Find out who your customers are from the emails you already have. Paste or upload a list of customer or signup emails and get a shareable one-file report on the whole base, with charts and the main findings in plain words: how many are on work vs personal email, which companies have several users, what kinds of companies they are (industry, size, country, and optionally growth and funding), and who the people are (location, seniority, job function, education).
+Find out who your customers are from the emails you already have. Upload the customer file you already have — emails are enough, and names and spend are used if they're there — and get a shareable one-file report on the whole base, with charts and the main findings in plain words: how many are on work vs personal email, which companies have several users, what kinds of companies they are (industry, size, country, and optionally growth and funding), and who the people are (location, seniority, job function, education).
 
 Free and disposable addresses are sorted out at no cost before anything is paid for. Results are aggregate: small groups are hidden, and birth date, gender, and personal contact details are never reported. Income isn't available, so seniority is shown instead and labelled as a proxy.
 
