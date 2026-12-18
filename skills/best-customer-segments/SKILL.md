@@ -1,11 +1,11 @@
 ---
 name: best-customer-segments
-description: Joins a customer file (emails, plus spend, plan, or churn columns when you have them) to Enrich Layer company data and reports which customer segments pay the most and stay the longest — by industry, company size, country, account size, and optionally growth and funding — as a one-file HTML report, then turns the best segment into a search you can run to find more companies like it. Use when a SaaS team asks "who are our best customers", "which segments churn", "what should our ICP be", "where does our revenue come from", or "segment report".
+description: Joins a customer list (a file or pasted text with emails, plus spend, plan, or churn columns when you have them) to Enrich Layer company data and reports which customer segments pay the most and stay the longest — by industry, company size, country, account size, and optionally growth and funding — as a one-file HTML report, then turns the best segment into a search you can run to find more companies like it. Use when a SaaS team asks "who are our best customers", "which segments churn", "what should our ICP be", "where does our revenue come from", or "segment report".
 ---
 
 # Best Customer Segments
 
-Give it the customer file you already have. With a spend, plan, or churn column you get a report that shows which kinds of customers are worth the most, which leave, and what your ideal customer profile looks like based on your own data. With emails only it still runs, ranking segments by how many customers and accounts they hold. It works with whatever columns are there and never asks for more.
+Give it the customer list you already have, as a file or pasted straight into the chat. With a spend, plan, or churn column you get a report that shows which kinds of customers are worth the most, which leave, and what your ideal customer profile looks like based on your own data. With emails only it still runs, ranking segments by how many customers and accounts they hold. It works with whatever columns are there and never asks for more.
 
 > **Reading the results:** segments describe patterns in your list, not causes. Small segments are hidden or marked, and every figure shows how many customers it is based on. Analysis is at company level; no person-level data is looked up.
 
@@ -13,7 +13,7 @@ Give it the customer file you already have. With a spend, plan, or churn column 
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `customers` | Yes | — | CSV or table with `email` or `domain`. Spend, plan, and churn columns are picked up automatically when present; never ask the user for columns that are missing. |
+| `customers` | Yes | — | A file or pasted text with customer emails or domains, in any layout. Spend, plan, and churn columns are picked up automatically when present; never ask the user for columns that are missing. |
 | `revenue_column` | No | auto-detect | Numeric spend per customer (a column named like spend, revenue, amount, total, MRR, ARR or LTV). |
 | `churn_column` | No | auto-detect | Churned / active flag, or a cancel date. |
 | `plan_column` | No | auto-detect | Plan or tier name. |
@@ -46,7 +46,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every parameter value is pass
 
 ## Workflow
 
-1. **Read the export (0 credits).** Find the email or domain column and any spend, plan, and churn columns; state in one line which were used and carry on without asking. Dedupe customers. With no metric column at all, run in **count mode**: every "revenue" figure below is replaced by customers and accounts, the index is share of customers, and the report says once that adding a spend column would rank segments by revenue.
+1. **Read the input (0 credits).** Accept the input in whatever form it arrives: an uploaded CSV or spreadsheet, rows pasted from a spreadsheet (tab-separated), a comma- or semicolon-separated list, one email per line, `Name <email>` entries copied from a mail client, or free text with emails in it. With no header row, find emails by pattern, take text next to an email as the name, and a number on the same line as spend (strip currency symbols and thousands separators). A bare domain or website counts as one customer at that company. If only part of the input can be read, use that part and say how many lines were skipped. In tabular input, find the email or domain column and any spend, plan, and churn columns; state in one line which were used and carry on without asking. Dedupe customers. With no metric column at all, run in **count mode**: every "revenue" figure below is replaced by customers and accounts, the index is share of customers, and the report says once that adding a spend column would rank segments by revenue.
 2. **Triage (0 credits).** Classify each email domain as `work`, `free`, or `disposable` from a local list; check an unknown domain with `enrich_disposable_email(email=<one address at that domain>)` only when it is selected for paid enrichment, once per domain, spaced to the rate limit (on HTTP 429, or beyond 10 checks, treat as `work`, mark `unchecked`). Group work emails into accounts by domain and add up revenue and users per account.
 3. **Free segments (0 credits).** Before any paid call, compare the metrics by email type (work vs free) and by account size (`1 user`, `2–4`, `5+`). Show this table first.
 4. **Pre-flight.** `enrich_credit_balance()`; quote the estimate; state how much of total revenue (or customers) the selected `max_companies` accounts cover; confirm.

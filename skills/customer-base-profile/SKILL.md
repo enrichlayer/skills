@@ -1,11 +1,11 @@
 ---
 name: customer-base-profile
-description: Turns a customer list (a CSV with emails, and names and spend when you have them) into an aggregate profile of who your customers are — work vs personal email mix, accounts with several users, company industry, size, country, growth and funding for business customers, and location, seniority, job function and education for the people behind the emails — delivered as a shareable one-file HTML report with charts and plain-words findings. Use when a SaaS team asks "who are our customers", "profile my user base", "what kinds of companies sign up", "where are our users", or "break down my customer list", or "customer report".
+description: Turns a customer list (a file or pasted text with emails, and names and spend when you have them) into an aggregate profile of who your customers are — work vs personal email mix, accounts with several users, company industry, size, country, growth and funding for business customers, and location, seniority, job function and education for the people behind the emails — delivered as a shareable one-file HTML report with charts and plain-words findings. Use when a SaaS team asks "who are our customers", "profile my user base", "what kinds of companies sign up", "where are our users", or "break down my customer list", or "customer report".
 ---
 
 # Customer Base Profile
 
-Give it the customer file you already have — emails are enough; names and a spend column are used when present, and nothing else is asked for — and get back a report on your customer base as a whole: charts, counts and shares, and the findings in plain words — not a row-by-row export. Free and disposable addresses are sorted out at 0 credits before anything is paid for.
+Give it the customer list you already have, as a file or pasted straight into the chat — emails are enough; names and a spend column are used when present, and nothing else is asked for — and get back a report on your customer base as a whole: charts, counts and shares, and the findings in plain words — not a row-by-row export. Free and disposable addresses are sorted out at 0 credits before anything is paid for.
 
 > **Privacy guardrail:** only run this on emails you are allowed to process for analytics. Output is aggregate by default, groups of people smaller than `min_group_size` are shown as `<5`, and the skill never reports birth date, gender, personal phone numbers, or personal emails. Income is not available from Enrich Layer and is never estimated; seniority is shown instead and labelled as a proxy.
 
@@ -13,7 +13,7 @@ Give it the customer file you already have — emails are enough; names and a sp
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `customers` | Yes | — | A CSV or list with an email column. A name column (or first / last name) and a spend column are picked up automatically when present. Never ask the user for columns that are missing. |
+| `customers` | Yes | — | A file or pasted text containing customer emails, in any layout. A name column (or first / last name) and a spend column are picked up automatically when present. Never ask the user for columns that are missing. |
 | `max_companies` | No | `"25"` | Work-email domains to enrich, taken in order of spend per domain when a spend column exists, else users per domain. |
 | `depth` | No | `basic` | `basic` = industry, size, country, type, founding year. `growth` adds 12-month headcount change and funding. |
 | `people_sample` | No | `"25"` | Emails to resolve to a person (random sample across work and personal emails). `"0"` turns the people side off. |
@@ -46,7 +46,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every parameter value is pass
 
 ## Workflow
 
-1. **Read the file (0 credits).** Find the email column, and if present a name column (full name, or first and last) and a spend column (a numeric column named like spend, revenue, amount, total, MRR, ARR or LTV). State in one line which columns were used and carry on; a missing name or spend column is never a reason to stop or ask. Trim, lower-case, and dedupe emails (adding up spend for duplicates); drop malformed ones and count them.
+1. **Read the input (0 credits).** Accept the input in whatever form it arrives: an uploaded CSV or spreadsheet, rows pasted from a spreadsheet (tab-separated), a comma- or semicolon-separated list, one email per line, `Name <email>` entries copied from a mail client, or free text with emails in it. With no header row, find emails by pattern, take text next to an email as the name, and a number on the same line as spend (strip currency symbols and thousands separators). A bare domain or website counts as one customer at that company. If only part of the input can be read, use that part and say how many lines were skipped. In tabular input, find the email column, and if present a name column (full name, or first and last) and a spend column (a numeric column named like spend, revenue, amount, total, MRR, ARR or LTV). State in one line which columns were used and carry on; a missing name or spend column is never a reason to stop or ask. Trim, lower-case, and dedupe emails (adding up spend for duplicates); drop malformed ones and count them.
 2. **Triage (0 credits).** Classify each domain as `free` (gmail.com, outlook.com, yahoo.com, icloud.com, …), `disposable`, or `work` from a local list. Check an unknown domain with `enrich_disposable_email(email=<one address at that domain>)` only when it is about to be paid for (a domain selected in Step 5 or an email drawn in Step 6), once per domain, most users first, spaced to the rate limit; cache the verdict. On HTTP 429, or beyond 10 checks in a run, treat the domain as `work` and mark it `unchecked`. All other unknown domains are counted as `work (unchecked)`. Disposable addresses are counted and never enriched.
 3. **Account rollup (0 credits).** Group work emails by domain: users per domain (and spend per domain when available), number of domains, and the share of customers on multi-user domains (2+ users). This table costs nothing and is always shown.
 4. **Pre-flight.** `enrich_credit_balance()`; quote the estimate for the chosen `max_companies`, `depth`, and `people_sample`; state what share of work-email customers the selected domains cover; confirm.

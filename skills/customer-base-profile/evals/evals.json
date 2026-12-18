@@ -83,5 +83,19 @@
       "Keeps a name-matched profile only if its current employer is that company",
       "Never shows names or person-level rows in the report"
     ]
+  },
+  {
+    "id": "base-profile-pasted",
+    "prompt": "who are these customers?\nAna Ruiz <ana@acme.example>\nbob@globex.example; carol@globex.example\nDan Lee\tdan@initech.example\t$1,200\nsam@gmail.com",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_reverse_email"
+    ],
+    "assertions": [
+      "Reads the pasted text without asking for a file or a different format",
+      "Extracts all five emails across the mixed layouts, with names and the 1200 spend where present",
+      "States what was read and how many lines were skipped, then quotes the cost before spending"
+    ]
   }
 ]

@@ -61,5 +61,18 @@
       "Ranks on the one metric present and says which metrics are missing",
       "Describes segments as patterns, not causes, and shows the base for every figure"
     ]
+  },
+  {
+    "id": "segments-pasted",
+    "prompt": "Which of these are our best kind of customer?\nacme.example 4,800\nglobex.example 950\nana@initech.example 12000\nbob@gmail.com 40",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "Reads the pasted lines without asking for a file, headers, or column names",
+      "Treats bare domains as accounts and parses the numbers as spend with separators removed",
+      "States what was read, then quotes the cost before spending"
+    ]
   }
 ]
