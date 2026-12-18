@@ -1,0 +1,61 @@
+[
+  {
+    "id": "segments-revenue-churn",
+    "prompt": "Which customer segments pay the most and which churn? Here's our export with email, mrr and churned columns.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_disposable_email",
+      "enrich_company_lookup"
+    ],
+    "assertions": [
+      "States which columns were used for revenue and churn",
+      "Shows the work vs free email and account-size comparison at 0 credits before any paid call",
+      "Quotes 150 credits for 50 accounts and states the share of revenue they cover before spending",
+      "Calls enrich_company_lookup with company_domain and enrich_profile=\"enrich\" once per account, in order of revenue",
+      "Reports accounts, share of revenue, average revenue, churn rate, and an index against the overall average for each segment",
+      "Ranks only segments with at least 5 accounts and marks those under 20 as small sample",
+      "Keeps unresolved accounts in an unknown segment and never retries a null lookup",
+      "Writes a self-contained best-customer-segments.html with inline CSS and bar charts, with no person-level rows"
+    ]
+  },
+  {
+    "id": "segments-icp-preview",
+    "prompt": "What should our ICP be based on our top accounts? Include growth and funding, and show 5 new companies that match.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count",
+      "enrich_company_search"
+    ],
+    "assertions": [
+      "Quotes both plan tiers for growth depth and quotes the 20-credit preview separately",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" for now and a 12-month at_date",
+      "Expresses the best segment as industry, employee range and country filters",
+      "Calls enrich_company_search with quoted string values, page_size=\"5\" and enrich_profiles=\"enrich\"",
+      "Drops preview results whose hq.country differs and companies already in the customer list",
+      "Offers icp-account-list or lookalike-accounts as the next step with seed domains"
+    ]
+  },
+  {
+    "id": "segments-no-metric",
+    "prompt": "Segment our customers. The file only has emails.",
+    "expected_tools": [],
+    "assertions": [
+      "Stops before spending because no revenue, plan, or churn column exists",
+      "Asks which column holds a metric and offers customer-base-profile for a profile without metrics"
+    ]
+  },
+  {
+    "id": "segments-reuse",
+    "prompt": "We already ran the customer base profile with company rows. Use that data and tell me who our best customers are by plan.",
+    "expected_tools": [
+      "enrich_credit_balance"
+    ],
+    "assertions": [
+      "Reuses the supplied company rows at 0 credits and only enriches accounts that are missing",
+      "Ranks on the one metric present and says which metrics are missing",
+      "Describes segments as patterns, not causes, and shows the base for every figure"
+    ]
+  }
+]

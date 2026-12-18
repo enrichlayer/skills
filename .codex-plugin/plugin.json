@@ -1,7 +1,7 @@
 {
   "name": "enrichlayer",
   "version": "1.0.0",
-  "description": "57 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "description": "59 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
   "author": {
     "name": "Enrich Layer",
     "email": "support@enrichlayer.com",
@@ -24,7 +24,7 @@
   "interface": {
     "displayName": "Enrich Layer",
     "shortDescription": "People, company, job, and contact data via Enrich Layer MCP",
-    "longDescription": "Enrich Layer gives Codex 57 ready-to-use skills for account research, prospecting, org mapping, recruiting, venture diligence, RevOps hygiene, and inbound routing. Every skill runs on the hosted Enrich Layer MCP server, quotes credit cost before paid batches, and uses zero-credit tools first.",
+    "longDescription": "Enrich Layer gives Codex 59 ready-to-use skills for account research, prospecting, org mapping, recruiting, venture diligence, RevOps hygiene, and inbound routing. Every skill runs on the hosted Enrich Layer MCP server, quotes credit cost before paid batches, and uses zero-credit tools first.",
     "developerName": "Enrich Layer",
     "capabilities": [
       "Read"

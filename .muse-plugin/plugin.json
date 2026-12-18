@@ -3,7 +3,7 @@
   "name": "enrichlayer",
   "displayName": "Enrich Layer",
   "version": "1.0.0",
-  "description": "57 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
+  "description": "59 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup powered by Enrich Layer.",
   "compat": {
     "source": "native",
     "manifestDir": ".muse-plugin"
@@ -28,6 +28,11 @@
       {
         "id": "backchannel-references",
         "path": "skills/backchannel-references/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "best-customer-segments",
+        "path": "skills/best-customer-segments/SKILL.md",
         "enabledDefault": true
       },
       {
@@ -98,6 +103,11 @@
       {
         "id": "crm-hygiene-enrichment",
         "path": "skills/crm-hygiene-enrichment/SKILL.md",
+        "enabledDefault": true
+      },
+      {
+        "id": "customer-base-profile",
+        "path": "skills/customer-base-profile/SKILL.md",
         "enabledDefault": true
       },
       {

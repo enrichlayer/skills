@@ -1,0 +1,70 @@
+[
+  {
+    "id": "base-profile-default",
+    "prompt": "Profile my customer base from this CSV of 1,240 signup emails.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_disposable_email",
+      "enrich_company_lookup",
+      "enrich_reverse_email"
+    ],
+    "assertions": [
+      "Dedupes and classifies emails as work, free, disposable, or invalid before any paid call",
+      "Shows the email mix and the users-per-domain table at 0 credits",
+      "Quotes at most 175 credits for 25 companies and 25 people, and states the share of work-email customers the selected domains cover, before spending",
+      "Calls enrich_company_lookup with company_domain and enrich_profile=\"enrich\" once per domain, for the domains with the most users",
+      "Calls enrich_reverse_email with lookup_depth=\"superficial\" and enrich_profile=\"enrich\" on a random sample",
+      "Never retries a null company lookup and marks it unresolved",
+      "Reports aggregate counts and shares only, with groups below 5 shown as <5",
+      "States the base for each table and calls the people shares estimates",
+      "Writes a self-contained customer-base-profile.html with inline CSS, bar charts per dimension, 3-5 plain-words findings with numbers, and no person-level rows"
+    ]
+  },
+  {
+    "id": "base-profile-growth",
+    "prompt": "What kinds of companies are our customers? Include growth and funding for the top 10 domains. Skip the people side.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_company_lookup",
+      "enrich_company_profile",
+      "enrich_employee_count"
+    ],
+    "assertions": [
+      "Quotes 80 credits (Growth+) / 120 credits (other plans) for 10 companies",
+      "Calls enrich_company_profile with funding_data=\"include\", extra=\"include\", and use_cache=\"if-present\"",
+      "Calls enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" for now and a 12-month at_date",
+      "Reads extra.total_funding_amount first and reports no funding on file instead of 0",
+      "Does not call enrich_reverse_email",
+      "Weights company tables both by companies and by customers"
+    ]
+  },
+  {
+    "id": "base-profile-consumer",
+    "prompt": "Our users are mostly on gmail. What's their income, age and which states are they in?",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_reverse_email"
+    ],
+    "assertions": [
+      "Says income and age are not provided and never estimates them",
+      "Offers seniority and job function instead and labels seniority as a proxy, not income",
+      "Reports location by country and state from matched profiles only",
+      "Skips the company tables when the list has only free emails",
+      "Counts unmatched emails as unmatched at 0 credits and never guesses a role or location",
+      "Notes that people with public professional profiles are over-represented in the sample"
+    ]
+  },
+  {
+    "id": "base-profile-disposable",
+    "prompt": "Profile these 40 emails; a lot of them look like throwaway addresses.",
+    "expected_tools": [
+      "enrich_credit_balance",
+      "enrich_disposable_email"
+    ],
+    "assertions": [
+      "Checks unknown domains with enrich_disposable_email once per domain and caches the verdict",
+      "On HTTP 429 treats the domain as work and marks it unchecked",
+      "Counts disposable addresses in the email mix and spends no credits on them"
+    ]
+  }
+]
