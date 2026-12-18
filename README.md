@@ -8,6 +8,17 @@
 
 [Documentation](https://enrichlayer.com/docs) · [OpenAPI Spec](https://enrichlayer.com/docs/api/v3/openapi.json) · [MCP Setup](https://enrichlayer.com/mcp) · [Get Free Credits](https://enrichlayer.com/auth/register)
 
+## Versions
+
+| Version | Branch | MCP server | Tools | Skill status |
+|---|---|---|---|---|
+| **v3 (current)** | `main` (this branch) | `https://mcp.enrichlayer.com/mcp` | 8: person and company profiles, company posts, company and logo search, work-email finder, email validation, `get_more` paging | 59 skills: 7 full, 52 reduced (see [v3 Status](#v3-status)) |
+| **v2 (legacy)** | [`v2`](https://github.com/enrichlayer/skills/tree/v2) | `https://mcp.enrichlayer.com/v2/mcp` | 25, including person, employee, job and filtered company search, school profiles and credit balance | 59 skills, all full on v2 |
+
+**main is v3.** It is the default and what new installs should use. v3 has per-section credit prices, free post archives and company search, and headcount history included with the company profile. It does not yet have person search, employee lists, role lookup, job search, school profiles, reverse phone, filtered company search or a credit balance, so skills that relied on those ask you for that input instead.
+
+**Need the v2 tools?** Use the [`v2` branch](https://github.com/enrichlayer/skills/tree/v2), which points every skill at `https://mcp.enrichlayer.com/v2/mcp`. Install it from that branch, for example `git clone -b v2 https://github.com/enrichlayer/skills.git`.
+
 ---
 
 ## Start Here — Free & Flagship Workflows
