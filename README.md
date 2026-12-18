@@ -2,9 +2,9 @@
 
 # Enrich Layer Skills
 
-![Skills: 57](https://img.shields.io/badge/skills-57-19F9D8) ![MCP: mcp.enrichlayer.com](https://img.shields.io/badge/MCP-mcp.enrichlayer.com-19F9D8)
+![Skills: 59](https://img.shields.io/badge/skills-59-19F9D8) ![MCP: mcp.enrichlayer.com](https://img.shields.io/badge/MCP-mcp.enrichlayer.com-19F9D8)
 
-**57 skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. Every skill runs on the Enrich Layer v3 tools served by the hosted MCP server at `https://mcp.enrichlayer.com/mcp`, with credit-aware, dated, verifiable output. The skills were rewritten against the v3 tool schema (tool names, parameters, response fields, and per-section credit prices), and all 57 pass automated validation.
+**59 skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. Every skill runs on the Enrich Layer v3 tools served by the hosted MCP server at `https://mcp.enrichlayer.com/mcp`, with credit-aware, dated, verifiable output. The skills were rewritten against the v3 tool schema (tool names, parameters, response fields, and per-section credit prices), and all 59 pass automated validation.
 
 [Documentation](https://enrichlayer.com/docs) · [OpenAPI Spec](https://enrichlayer.com/docs/api/v3/openapi.json) · [MCP Setup](https://enrichlayer.com/mcp) · [Get Free Credits](https://enrichlayer.com/auth/register)
 
@@ -36,6 +36,7 @@ The v3 server has 8 tools: `get_person_profile` (by profile URL, email, X, Faceb
 | [Account Prioritizer](./skills/account-prioritizer/) | Reduced | No per-function or past-month job filters |
 | [Account Pulse](./skills/account-pulse/) | Reduced | Buyer profile URLs; no job listings |
 | [Backchannel References](./skills/backchannel-references/) | Reduced | Colleague profile URLs (no employee lists) |
+| [Best Customer Segments](./skills/best-customer-segments/) | Reduced | Market preview uses similar companies; no filtered company search |
 | [Boomerang Hire Finder](./skills/boomerang-hire-finder/) | Reduced | Alumni list from HRIS/ATS/CSV |
 | [Breakout Startups](./skills/breakout-startups/) | Reduced | Startup list or seed companies |
 | [Buying Org Chart](./skills/buying-org-chart/) | Reduced | People profile URLs or CSV export |
@@ -50,6 +51,7 @@ The v3 server has 8 tools: `get_person_profile` (by profile URL, email, X, Faceb
 | [Contact Resolver](./skills/contact-resolver/) | Reduced | No reverse phone lookup |
 | [Credit Budget Planner](./skills/credit-budget-planner/) | Reduced | Your balance (no balance tool) |
 | [CRM Hygiene Enrichment](./skills/crm-hygiene-enrichment/) | Reduced | Name-only contacts need a URL or the work-email route |
+| [Customer Base Profile](./skills/customer-base-profile/) | Full | — |
 | [Deal War Room](./skills/deal-war-room/) | Reduced | Stakeholder profile URLs or emails |
 | [Disposable Signup Guard](./skills/disposable-signup-guard/) | Full | — |
 | [Exec Slate](./skills/exec-slate/) | Reduced | Candidate list |
@@ -123,7 +125,7 @@ Use social-to-b2b-enrichment on these X handles: @patrickc, @eladgil, @paulg. Re
 
 ---
 
-## Skills Catalog (57)
+## Skills Catalog (59)
 
 Credit numbers are estimates from stored copies; each profile that has to be fetched live adds 9 credits. Every skill reports the actual total at the end.
 
@@ -147,7 +149,7 @@ Credit numbers are estimates from stored copies; each profile that has to be fet
 | [Geo Expansion Radar](./skills/geo-expansion-radar/) | Checks supplied companies for no office yet in a target country and posts that mention it. 1 credit per company. |
 | [Conference Attendee Prep](./skills/conference-attendee-prep/) | Triages an event or webinar attendee list into Must-Meet / Worth-a-Chat / Skip with dated openers. ~135 credits for 40 attendees and 30 employers. |
 
-### 2. Account Intelligence, Post-Sale & Warm Paths (6)
+### 2. Account Intelligence, Post-Sale & Warm Paths (8)
 
 | Skill | What it does |
 |---|---|
@@ -157,6 +159,8 @@ Credit numbers are estimates from stored copies; each profile that has to be fet
 | [Warm Intro Paths](./skills/warm-intro-paths/) | Ranks warm intro routes into a target account from supplied leader, teammate and customer-contact profiles, with a free power-map appendix. 10–15 credits. |
 | [Deal War Room](./skills/deal-war-room/) | Builds a self-contained multi-tab HTML deal workspace from company data and stakeholder profiles you supply. ~11 credits per account. |
 | [Renewal Churn Radar](./skills/renewal-churn-radar/) | Scores customer accounts RED / YELLOW / GREEN with expansion flags from headcount curve, ownership, funding, open postings and champion profiles. Up to 5 credits per account. |
+| [Customer Base Profile](./skills/customer-base-profile/) | Turns your customer emails into a one-file report on who your customers are: company industry, size, country and growth, plus location, seniority and job function. 1–3 credits per company, 1–2 per person matched (~85 max for 25 + 25). |
+| [Best Customer Segments](./skills/best-customer-segments/) | Joins a customer export with revenue or churn to company data and reports which segments pay the most and stay, with an ideal customer profile. 1 credit per account (2 with growth). |
 
 ### 3. Competitive, Venture & PE Diligence (10)
 
@@ -252,7 +256,7 @@ Codex stops a tool call after 60 seconds by default, and a live lookup can take 
 pi install git:github.com/enrichlayer/skills
 ```
 
-`package.json` exposes `"pi": { "skills": ["./skills"] }`, so all 57 skills register as `/skill:<name>` automatically. Pi reads MCP server configuration from `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` (project) — not `.mcp.json`. Add:
+`package.json` exposes `"pi": { "skills": ["./skills"] }`, so all 59 skills register as `/skill:<name>` automatically. Pi reads MCP server configuration from `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` (project) — not `.mcp.json`. Add:
 
 ```json
 {
@@ -268,7 +272,7 @@ pi install git:github.com/enrichlayer/skills
 grok plugin install enrichlayer/skills --trust
 ```
 
-This installs the plugin described by `.grok-plugin/plugin.json`: all 57 skills plus the hosted MCP server from `.mcp.json`. `--trust` is required because Grok only loads skills and MCP servers from trusted plugins. Start a new session, then open `/mcps` and press `i` on `enrichlayer` to sign in with OAuth. Skills appear in the slash menu, for example `/account-dossier` (or `/enrichlayer:account-dossier` if another plugin uses the same name). Check the install with `grok plugin details enrichlayer`. See the [Grok Build plugin docs](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/09-plugins.md).
+This installs the plugin described by `.grok-plugin/plugin.json`: all 59 skills plus the hosted MCP server from `.mcp.json`. `--trust` is required because Grok only loads skills and MCP servers from trusted plugins. Start a new session, then open `/mcps` and press `i` on `enrichlayer` to sign in with OAuth. Skills appear in the slash menu, for example `/account-dossier` (or `/enrichlayer:account-dossier` if another plugin uses the same name). Check the install with `grok plugin details enrichlayer`. See the [Grok Build plugin docs](https://github.com/xai-org/grok-build/blob/main/crates/codegen/xai-grok-pager/docs/user-guide/09-plugins.md).
 
 ### OpenClaw
 
@@ -287,7 +291,7 @@ openclaw mcp set enrichlayer '{"url":"https://mcp.enrichlayer.com/mcp","transpor
 openclaw mcp login enrichlayer
 ```
 
-`openclaw skills list` shows all 57 skills, and `openclaw mcp doctor enrichlayer --probe` checks the connection. See the OpenClaw docs for [bundles](https://github.com/openclaw/openclaw/blob/main/docs/plugins/bundles.md) and [MCP OAuth](https://github.com/openclaw/openclaw/blob/main/docs/cli/mcp/transports.md).
+`openclaw skills list` shows all 59 skills, and `openclaw mcp doctor enrichlayer --probe` checks the connection. See the OpenClaw docs for [bundles](https://github.com/openclaw/openclaw/blob/main/docs/plugins/bundles.md) and [MCP OAuth](https://github.com/openclaw/openclaw/blob/main/docs/cli/mcp/transports.md).
 
 ### Hermes Agent
 
@@ -298,7 +302,7 @@ hermes skills tap add enrichlayer/skills
 hermes skills install enrichlayer/skills/skills/account-dossier
 ```
 
-To load all 57 skills at once, clone the repository and add its `skills/` directory to `~/.hermes/config.yaml`. Hermes treats external directories as read-only:
+To load all 59 skills at once, clone the repository and add its `skills/` directory to `~/.hermes/config.yaml`. Hermes treats external directories as read-only:
 
 ```yaml
 skills:
@@ -325,7 +329,7 @@ If sign-in did not finish, run `hermes mcp login enrichlayer`. Check everything 
 
 ### Cursor & Muse Code
 
-**Cursor (Grok Build):** `.cursor-plugin/plugin.json` loads all 57 skills, `rules/enrichlayer.mdc`, and the hosted MCP server from `.cursor-mcp.json`. To install it as a local plugin, clone it straight into the local plugins folder (Cursor ignores symlinks that point outside that folder):
+**Cursor (Grok Build):** `.cursor-plugin/plugin.json` loads all 59 skills, `rules/enrichlayer.mdc`, and the hosted MCP server from `.cursor-mcp.json`. To install it as a local plugin, clone it straight into the local plugins folder (Cursor ignores symlinks that point outside that folder):
 
 ```bash
 git clone https://github.com/enrichlayer/skills ~/.cursor/plugins/local/enrichlayer
@@ -397,7 +401,7 @@ Every skill follows the same credit guards:
 ## Repository Structure
 
 ```text
-skills/<slug>/          SKILL.md, README.md, evals/evals.json (57 skills)
+skills/<slug>/          SKILL.md, README.md, evals/evals.json (59 skills)
 rules/enrichlayer.mdc   v3 tool reference and Cursor rule
 assets/                 Enrich Layer logo
 .mcp.json               MCP server config (.cursor-mcp.json for Cursor)

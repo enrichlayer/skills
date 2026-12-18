@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = "scripts/validate.mjs";
 const MCP_URL = "https://mcp.enrichlayer.com/mcp";
-const EXPECTED_SKILL_COUNT = 57;
+const EXPECTED_SKILL_COUNT = 59;
 
 // Exact MCP parameter schema of the 8 v3 tools on https://mcp.enrichlayer.com/mcp (enrichlayer/mcp, v3 API 0.5.0).
 const SECTION = ["include", "exclude"];
