@@ -23,7 +23,7 @@ This skill finds companies that are *about to* raise (the funding search index c
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | Per run (C searched, V verified) |
 |---|---|---|

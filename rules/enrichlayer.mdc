@@ -5,7 +5,7 @@ alwaysApply: false
 
 # Enrich Layer
 
-- Use only the hosted MCP server `https://mcp.enrichlayer.com/mcp` and its documented `enrich_*` tools. Never invent tools, parameters, or credit costs, and never use deprecated endpoints such as the student list.
+- Use only the hosted MCP server `https://mcp.enrichlayer.com/v2/mcp` and its documented `enrich_*` tools. Never invent tools, parameters, or credit costs, and never use deprecated endpoints such as the student list.
 - Call `enrich_credit_balance` before any paid batch and quote the estimated credit cost first.
 - Prefer the zero-credit tools first: `enrich_disposable_email`, `enrich_company_picture`, `enrich_person_picture`, `enrich_company_id_lookup`, `enrich_credit_balance`. Filter disposable/free emails before paid lookups.
 - `enrich_person_search` returns profile URLs only in MCP; cap results and enrich selectively with `enrich_person_profile`.

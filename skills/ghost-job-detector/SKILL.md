@@ -20,7 +20,7 @@ Combine posting recency (`list_date`), applicant saturation (`total_applicants`,
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

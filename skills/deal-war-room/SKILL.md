@@ -22,7 +22,7 @@ Turn a target account (or a short list of accounts) into one offline HTML worksp
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Use | Cost |
 |---|---|---|

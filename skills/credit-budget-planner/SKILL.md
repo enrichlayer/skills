@@ -18,7 +18,7 @@ Price a planned Enrich Layer workflow call-by-call, compare it to the live balan
 
 ## Tools & Credit Budget
 
-Only one tool is called: `enrich_credit_balance` on `https://mcp.enrichlayer.com/mcp` — **0 credits**. This skill never executes the paid plan; it prices it.
+Only one tool is called: `enrich_credit_balance` on `https://mcp.enrichlayer.com/v2/mcp` — **0 credits**. This skill never executes the paid plan; it prices it.
 
 Pricing table applied (23 active tools):
 

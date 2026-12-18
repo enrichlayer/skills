@@ -20,7 +20,7 @@ Produce a periodic, dated health check across a list of portfolio companies and 
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Params | Cost per company |
 |---|---|---|

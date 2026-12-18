@@ -1,6 +1,6 @@
 # Competitor Benchmark
 
-Side-by-side comparison of your company vs 3–5 competitors: funding, 6- and 12-month headcount growth, and a past-month posting bucket (0 / 1–9 / 10+), with opt-in M&A/exit data and an opt-in recent senior-hire sample — all dated and sourced from Enrich Layer (`https://mcp.enrichlayer.com/mcp`).
+Side-by-side comparison of your company vs 3–5 competitors: funding, 6- and 12-month headcount growth, and a past-month posting bucket (0 / 1–9 / 10+), with opt-in M&A/exit data and an opt-in recent senior-hire sample — all dated and sourced from Enrich Layer (`https://mcp.enrichlayer.com/v2/mcp`).
 
 ## Example prompts
 

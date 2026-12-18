@@ -26,7 +26,7 @@ Search companies that match an ICP, then rank them by verified 6-month headcount
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Stage | Tool | Credits | Per-run (N accounts, K buyers) |
 |---|---|---|---|

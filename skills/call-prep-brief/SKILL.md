@@ -19,7 +19,7 @@ Give a seller a one-screen, source-dated read on a person and their company, sha
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|

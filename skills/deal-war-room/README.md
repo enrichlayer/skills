@@ -1,6 +1,6 @@
 # Deal War Room
 
-One offline HTML workspace per deal: account overview, buying committee, warm paths from your own LinkedIn connections export, dated hiring, headcount, funding, and company-update signals, and suggested plays. Built on the Enrich Layer MCP server (`https://mcp.enrichlayer.com/mcp`) plus two stdlib-only Python scripts.
+One offline HTML workspace per deal: account overview, buying committee, warm paths from your own LinkedIn connections export, dated hiring, headcount, funding, and company-update signals, and suggested plays. Built on the Enrich Layer MCP server (`https://mcp.enrichlayer.com/v2/mcp`) plus two stdlib-only Python scripts.
 
 ## Example prompts
 

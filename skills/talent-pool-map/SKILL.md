@@ -22,7 +22,7 @@ Measure a local talent market for one role with `page_size="1"` person-search co
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

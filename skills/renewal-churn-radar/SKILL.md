@@ -22,7 +22,7 @@ One post-sale customer-book monitor for Customer Success and Account Management:
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`. Every parameter value is passed as a string.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`. Every parameter value is passed as a string.
 
 | Step | Tool | Credits |
 |---|---|---|

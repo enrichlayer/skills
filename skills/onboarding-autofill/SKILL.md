@@ -21,7 +21,7 @@ Turn one signup email into a verified, dated form pre-fill payload while spendin
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|

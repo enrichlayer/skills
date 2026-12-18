@@ -19,7 +19,7 @@ Turn a raw attendee list into a short, ranked meeting plan: who to seek out, who
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|

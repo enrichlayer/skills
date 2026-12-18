@@ -22,7 +22,7 @@ Find teammates who actually overlapped with target-account leaders at the same e
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|

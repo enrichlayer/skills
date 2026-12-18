@@ -17,7 +17,7 @@ Score a company's organizational health from dated Enrich Layer headcount, fundi
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

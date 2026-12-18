@@ -22,7 +22,7 @@ Point-in-time headcount forensics: measure employee counts at chosen historical 
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

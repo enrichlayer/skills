@@ -19,7 +19,7 @@ Find one real, dated hook for a prospect and write a short email around it — o
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | Notes |
 |---|---|---|

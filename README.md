@@ -4,7 +4,7 @@
 
 ![Skills: 59](https://img.shields.io/badge/skills-59-19F9D8) ![MCP: mcp.enrichlayer.com](https://img.shields.io/badge/MCP-mcp.enrichlayer.com-19F9D8)
 
-**59 skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. All 24 API endpoints, the 6 TypeScript snippets, and end-to-end MCP workflows were live-tested against `@enrichlayer/mcp-server` and the live API, and all 59 skills pass automated validation and evals. Every skill runs on Enrich Layer's hosted MCP server (`https://mcp.enrichlayer.com/mcp`) with credit-aware, dated, verifiable output.
+**59 skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. All 24 API endpoints, the 6 TypeScript snippets, and end-to-end MCP workflows were live-tested against `@enrichlayer/mcp-server` and the live API, and all 59 skills pass automated validation and evals. Every skill runs on Enrich Layer's hosted MCP server (`https://mcp.enrichlayer.com/v2/mcp`) with credit-aware, dated, verifiable output.
 
 [Documentation](https://enrichlayer.com/docs) · [OpenAPI Spec](https://enrichlayer.com/docs/api/v2/openapi.json) · [MCP Setup](https://enrichlayer.com/mcp) · [Get Free Credits](https://enrichlayer.com/auth/register)
 
@@ -26,7 +26,7 @@
 
 ## Copy-Paste Starter Prompts
 
-New to Enrich Layer? [Register](https://enrichlayer.com/auth/register) for free starter credits (100, or 200 with a verified work email) and connect `https://mcp.enrichlayer.com/mcp`.
+New to Enrich Layer? [Register](https://enrichlayer.com/auth/register) for free starter credits (100, or 200 with a verified work email) and connect `https://mcp.enrichlayer.com/v2/mcp`.
 Then paste any prompt below directly into Claude, Codex, Cursor, or Pi — each skill quotes its credit cost before spending.
 
 **Prospect Search** (≈ 70 credits for 10 people with 10 unique employers; fewer when employers repeat):
@@ -187,7 +187,7 @@ pi install git:github.com/enrichlayer/skills
 ```json
 {
   "mcpServers": {
-    "enrichlayer": { "url": "https://mcp.enrichlayer.com/mcp" }
+    "enrichlayer": { "url": "https://mcp.enrichlayer.com/v2/mcp" }
   }
 }
 ```
@@ -213,7 +213,7 @@ openclaw plugins install enrichlayer --marketplace enrichlayer/skills --force --
 Then register the hosted MCP server with OAuth and sign in while the Gateway is running:
 
 ```bash
-openclaw mcp set enrichlayer '{"url":"https://mcp.enrichlayer.com/mcp","transport":"streamable-http","auth":"oauth"}'
+openclaw mcp set enrichlayer '{"url":"https://mcp.enrichlayer.com/v2/mcp","transport":"streamable-http","auth":"oauth"}'
 openclaw mcp login enrichlayer
 ```
 
@@ -239,7 +239,7 @@ skills:
 Connect the hosted MCP server with OAuth:
 
 ```bash
-hermes mcp add enrichlayer --url https://mcp.enrichlayer.com/mcp --auth oauth
+hermes mcp add enrichlayer --url https://mcp.enrichlayer.com/v2/mcp --auth oauth
 ```
 
 This saves the following under `mcp_servers` in `~/.hermes/config.yaml`:
@@ -247,7 +247,7 @@ This saves the following under `mcp_servers` in `~/.hermes/config.yaml`:
 ```yaml
 mcp_servers:
   enrichlayer:
-    url: https://mcp.enrichlayer.com/mcp
+    url: https://mcp.enrichlayer.com/v2/mcp
     auth: oauth
 ```
 
@@ -270,10 +270,10 @@ Restart Cursor and approve the `plugin-enrichlayer-enrichlayer` MCP server. It s
 Hosted streamable HTTP:
 
 ```bash
-claude mcp add --transport http enrich-layer https://mcp.enrichlayer.com/mcp
+claude mcp add --transport http enrich-layer https://mcp.enrichlayer.com/v2/mcp
 ```
 
-The hosted `https://mcp.enrichlayer.com/mcp` server authenticates via OAuth: enter your API key once in the browser prompt — do not send a raw API key in an `Authorization: Bearer` header to it.
+The hosted `https://mcp.enrichlayer.com/v2/mcp` server authenticates via OAuth: enter your API key once in the browser prompt — do not send a raw API key in an `Authorization: Bearer` header to it.
 
 To run the server locally with an explicit API key (stdio):
 

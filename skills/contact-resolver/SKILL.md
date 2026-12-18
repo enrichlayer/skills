@@ -22,7 +22,7 @@ Bidirectional contact resolution: identify the person behind an email/phone, or 
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

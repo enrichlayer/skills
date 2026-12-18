@@ -19,7 +19,7 @@ Ship a correct integration for the async work-email lookup. Uncached lookups alw
 
 ## Tools & Credit Budget
 
-The skill authors code and, when asked, exercises the flow through `https://mcp.enrichlayer.com/mcp`.
+The skill authors code and, when asked, exercises the flow through `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool / endpoint | Cost | Used for |
 |---|---|---|

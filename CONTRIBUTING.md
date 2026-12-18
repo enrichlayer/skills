@@ -4,7 +4,7 @@ Thanks for improving Enrich Layer Skills. Check the [OpenAPI v2 spec](https://en
 
 ## Ground rules
 
-- **One MCP server:** every skill targets `https://mcp.enrichlayer.com/mcp`. Never invent endpoints, parameters, response fields, or credit costs.
+- **One MCP server:** every skill targets `https://mcp.enrichlayer.com/v2/mcp`. Never invent endpoints, parameters, response fields, or credit costs.
 - **23 skill-eligible tools only.** The deprecated student-list tool and the excluded job-count tool must not appear anywhere in `skills/` or `rules/` (count jobs returned by `enrich_job_search` instead).
 - **Credit guards:** call `enrich_credit_balance` first, filter free/disposable emails locally before `enrich_disposable_email`, and quote the estimated cost before any paid batch.
 - **Live-verified defaults:** `enrich_employee_count` needs `use_cache="if-present"` or `estimated_employee_count="include"`; `enrich_employee_list(url=...)` needs `coy_name_match="exclude"` plus a strict `experiences[]` post-filter. See [rules/enrichlayer.mdc](./rules/enrichlayer.mdc) for the full list.

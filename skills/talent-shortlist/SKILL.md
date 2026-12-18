@@ -29,7 +29,7 @@ Convert a role brief into a capped, credit-budgeted shortlist of candidates rank
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

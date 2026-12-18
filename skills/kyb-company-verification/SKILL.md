@@ -24,7 +24,7 @@ Triage a business applicant's email for free, 0 credits, then corroborate the co
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Step | Tool | Cost |
 |---|---|---|

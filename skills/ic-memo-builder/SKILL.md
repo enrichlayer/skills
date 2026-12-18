@@ -23,7 +23,7 @@ Turn one company into a 15-minute partner-meeting brief using only verified API 
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | Per run |
 |---|---|---|

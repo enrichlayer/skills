@@ -18,7 +18,7 @@ Infer likely tool adoption from what companies hire for and what their people li
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|

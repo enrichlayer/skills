@@ -20,7 +20,7 @@ Map a candidate's overlapping former colleagues at their top prior employers, wi
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

@@ -21,7 +21,7 @@ See how your open role stacks up against the companies you compete with for tale
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|

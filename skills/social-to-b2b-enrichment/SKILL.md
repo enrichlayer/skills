@@ -17,7 +17,7 @@ Resolve social handles into verified professional profiles and their employers, 
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | When |
 |---|---|---|

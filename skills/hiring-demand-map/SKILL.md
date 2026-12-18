@@ -23,7 +23,7 @@ Quantify and list open roles for a keyword across a region (`geo_id`) or a cohor
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

@@ -20,7 +20,7 @@ Public posts show how a competitor wants to be seen; job descriptions show what 
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | Per competitor |
 |---|---|---|

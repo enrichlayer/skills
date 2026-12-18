@@ -20,7 +20,7 @@ Produce a dated, side-by-side comparison matrix of your company and 3–5 compet
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Params used | Cost per company |
 |---|---|---|

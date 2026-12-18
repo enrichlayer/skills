@@ -20,7 +20,7 @@ Find the current holder of a named role at each target company, with a company-U
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|

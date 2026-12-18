@@ -7,10 +7,10 @@ import { spawnSync } from "node:child_process";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = "scripts/validate.mjs";
-const MCP_URL = "https://mcp.enrichlayer.com/mcp";
+const MCP_URL = "https://mcp.enrichlayer.com/v2/mcp";
 const EXPECTED_SKILL_COUNT = 59;
 
-// Exact MCP parameter schema for the 23 skill-eligible tools on https://mcp.enrichlayer.com/mcp.
+// Exact MCP parameter schema for the 23 skill-eligible tools on https://mcp.enrichlayer.com/v2/mcp.
 // The job-count tool is intentionally absent: it is excluded from skills (see rules/enrichlayer.mdc).
 const TOOL_PARAMS = {
   enrich_company_profile: ["url", "categories", "funding_data", "exit_data", "acquisitions", "extra", "use_cache"],

@@ -22,7 +22,7 @@ Classify each inbound email into a sales segment and owner using verified compan
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|

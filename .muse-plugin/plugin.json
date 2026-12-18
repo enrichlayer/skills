@@ -313,7 +313,7 @@
   "mcpServers": {
     "enrichlayer": {
       "type": "http",
-      "url": "https://mcp.enrichlayer.com/mcp"
+      "url": "https://mcp.enrichlayer.com/v2/mcp"
     }
   }
 }

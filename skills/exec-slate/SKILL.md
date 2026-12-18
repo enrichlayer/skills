@@ -20,7 +20,7 @@ Produce a ranked leadership slate where each candidate's claimed scale is checke
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

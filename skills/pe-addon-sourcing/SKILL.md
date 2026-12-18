@@ -25,7 +25,7 @@ Find established private companies with no VC funding on file (or only small rou
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | Per run |
 |---|---|---|

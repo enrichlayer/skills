@@ -23,7 +23,7 @@ Build a ranked list of channel / SI / agency partners whose current hiring prove
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`. Every parameter value is passed as a string.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`. Every parameter value is passed as a string.
 
 | Step | Tool | Credits |
 |---|---|---|

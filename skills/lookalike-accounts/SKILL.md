@@ -18,7 +18,7 @@ Resolve your best customers, rank the companies their `similar_companies[]` grap
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | Per run (S seeds, N results) |
 |---|---|---|

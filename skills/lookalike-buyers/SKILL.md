@@ -20,7 +20,7 @@ Expand a few proven buyers into a short, verified list of similar decision-maker
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | When |
 |---|---|---|

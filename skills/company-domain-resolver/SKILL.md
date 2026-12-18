@@ -19,7 +19,7 @@ Resolve what a user typed into a company field into one verified company (name, 
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|

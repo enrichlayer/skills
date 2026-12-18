@@ -20,7 +20,7 @@ Scan a short account list for verifiable buying triggers from the last 30 days a
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Credits | Per account |
 |---|---|---|

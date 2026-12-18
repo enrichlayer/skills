@@ -20,7 +20,7 @@ Classify each CRM contact as `STILL_THERE`, `PROMOTED`, `MOVED`, or `UNVERIFIED`
 
 ## Tools & Credit Budget
 
-Server: `https://mcp.enrichlayer.com/mcp`
+Server: `https://mcp.enrichlayer.com/v2/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|

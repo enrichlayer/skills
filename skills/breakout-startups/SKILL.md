@@ -20,7 +20,7 @@ Source a bounded cohort of young companies and rank the ones whose growth is rea
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | Params | Cost |
 |---|---|---|

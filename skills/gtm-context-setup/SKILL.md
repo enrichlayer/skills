@@ -18,7 +18,7 @@ Turn one LinkedIn profile or company URL into `.enrichlayer/gtm-context.md` so d
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/v2/mcp`.
 
 | Tool | When | Credits |
 |---|---|---|

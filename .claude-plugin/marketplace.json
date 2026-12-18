@@ -10,7 +10,7 @@
     {
       "name": "enrichlayer",
       "source": "./",
-      "description": "59 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup via https://mcp.enrichlayer.com/mcp."
+      "description": "59 skills for B2B enrichment, prospecting, org mapping, hiring intelligence, and contact lookup via https://mcp.enrichlayer.com/v2/mcp."
     }
   ]
 }
