@@ -8,6 +8,8 @@
 
 [Documentation](https://enrichlayer.com/docs) · [OpenAPI Spec](https://enrichlayer.com/docs/api/v2/openapi.json) · [MCP Setup](https://enrichlayer.com/mcp) · [Get Free Credits](https://enrichlayer.com/auth/register)
 
+> **This is the `v2` branch.** These skills use the v2 MCP tools at `https://mcp.enrichlayer.com/v2/mcp`. The current skills are on [`main`](https://github.com/enrichlayer/skills), which uses the v3 server at `https://mcp.enrichlayer.com/mcp`. Use this branch only if you need v2 tools that v3 does not have yet: person, employee, job or filtered company search, school profiles, reverse phone or credit balance.
+
 ---
 
 ## Start Here — Free & Flagship Workflows
