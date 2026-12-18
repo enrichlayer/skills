@@ -10,13 +10,13 @@ Turn a list of candidate profiles for a role into a market map: how senior they 
 - "Where do these security engineers work, and are their employers hiring?"
 
 ## Credit estimate
-Default ~25 credits with stored copies: 10 profiles at 2 each (base + career insight for skills and tenure) plus 5 employer profiles at 1 each. Without skills ~15; profiles only ~10. If every profile has to be fetched live, add 9 per lookup (up to ~160). Misses (404) and errors are free. You confirm the estimate first; the actual total is reported at the end.
+Default ~25–45 credits with stored copies: 10 profiles at 2 each (base + career insight for skills and tenure), 5 employer profiles at 1 each, and up to one extra work-history page per profile (charged like its lookup; common for long executive histories). Without skills ~15–25; profiles only ~10–20. If every lookup has to be fetched live, up to ~270. Misses (404) and errors are free. You confirm the estimate first, or give a credit cap up front and the run proceeds if the estimate fits; the actual total is reported at the end.
 
 ## Output preview
 
 | Dimension | Finding | Basis |
 |---|---|---|
 | Pool size (market) | Not available on v3 | — |
-| Senior share | 44% (4 of 9) | supplied list |
+| Seniority mix | senior 4, staff+ 3, manager+ 2 (of 9) | supplied list |
 | Top employers | AlphaCo (3; 12 open postings), BetaInc (2) | employer profiles |
 | Median tenure | 26 months | 9-profile sample |

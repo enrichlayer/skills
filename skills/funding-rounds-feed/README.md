@@ -11,7 +11,7 @@ The feed covers only the companies scanned. It cannot search a whole market by i
 - "In that feed, which rounds did Example Ventures take part in or lead?"
 
 ## Credit estimate
-Each company costs **2 credits** (1 for the profile, 1 for its funding history; 1 if no funding is on file). Resolving domains and names is free. Four domains cost **8 credits**; a 25-company watchlist costs **50**. Seed mode with 2 seeds and 10 similar companies costs **24**. Worst case, if profiles have to be fetched live, each company costs 9 more (4 companies: 44). The skill quotes the cost and waits for your go-ahead, then reports what was actually charged.
+Each company costs **2 credits** (1 for the profile, 1 for its funding history; 1 if no funding is on file). Resolving domains and names is free. Four domains cost **8 credits**; a 25-company watchlist costs **50**. Seed mode with 2 seeds and 10 similar companies costs **24**. Large companies with long round histories can need one extra read (+2 each), so a quote may read "24, up to 28". Worst case, if profiles have to be fetched live, each company costs 9 more (4 companies: 44). The skill quotes the cost and waits for your go-ahead, then reports what was actually charged.
 
 ## On v3
 Round history, investors, lead flags, filters, and the rollup all work. Finding companies by industry, location, or funding date is not available yet: you supply the company list (or seed companies).

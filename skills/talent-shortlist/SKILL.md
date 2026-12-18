@@ -15,7 +15,7 @@ Convert a role brief plus a candidate list into a capped, credit-budgeted shortl
 |---|---|---|---|
 | `role_brief` | Yes | — | Job description, role title, or free-text brief |
 | `candidates` | Yes | — | Profile URLs or usernames, or a CSV/ATS/CRM export with a profile URL column. Replaces search, which v3 does not have |
-| `country` / `city` | No | none | Checked locally against `location.country` / `location.city`; not a search filter |
+| `country` / `state` / `city` | No | none | Checked locally against `location.country` / `location.state` (code or full name) / `location.city`; not a search filter. Say whether it is a hard requirement (filter) or a preference (tie-breaker); "prefer"/"ideally" = preference |
 | `must_have_skills` | No | parsed from brief | Up to 5 skills matched against `careerInsight.skills` |
 | `target_companies` | No | none | Company profile URLs or domains; matched against `experience[].company.url` |
 | `school_filter` | No | none | School profile URL (preferred) or school name; matched against `education[].school.url` / `school.name` |
@@ -39,34 +39,37 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `search_companies` | 0 | Resolve a feeder or target company given by name |
 | `find_work_emails` | 1 (0 when the person is not found) | Opt-in `work` contact for confirmed top N |
 | `get_person_profile` with `personalEmail="include"` | 1 base + 1 per personal email returned | Opt-in `work+personal` only |
-| `get_more` | Same as the lookup that produced the cursor | Only if a list the scoring needs (e.g. `experience[]`) was left out of the answer |
+| `get_more` | Observed 1 credit per `experience` page (base only); budget 1 × pages, quote 2 × pages as the upper bound | Page `experience[]` only, when it was left out of the answer |
 
-Estimate (defaults, `shortlist_size=10`): 10 profiles × (1 base + 1 `careerInsight`) = **20 credits** from stored copies. Worst case if every profile must be fetched live: +9 each → **110 credits**. Company resolution is free. `expand_related`: +2 per suggestion verified (+9 each if live). Work-email opt-in: up to +1 per confirmed candidate. Personal-email opt-in: 1 + 1 per email returned per candidate.
+Estimate (defaults, `shortlist_size=10`): 10 profiles × (1 base + 1 `careerInsight`) = **20 credits** from stored copies. Worst case if every profile must be fetched live: +9 each → **110 credits**. Paging, quoted as a separate line: long profiles (executives, 20+ roles) often leave `experience[]` out of the 24,000-byte answer; budget 1 credit per page (1 page per profile, up to 2 for executive briefs), upper bound 2 per page. Page `experience[]` only; never page `activities` or `relatedProfiles`. Say in the estimate that Activities will usually be `n/s` for long profiles (and always for VP+/C-level briefs, step 5). Company resolution is free. `expand_related`: +2 per suggestion verified (+9 each if live). Work-email opt-in: up to +1 per confirmed candidate. Personal-email opt-in: 1 + 1 per email returned per candidate.
 
 Rules:
 - There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for explicit confirmation before more than five paid calls or above 20 credits.
 - Use the default `maxAgeSeconds` (30 days); lower it only if the user asks for fresh data.
-- Sum `creditCost` from every answer and report the actual total next to the estimate.
+- A pre-approved credit cap counts as confirmation up to that cap. Still print the estimate first, state in both the estimate and the footer whether the live worst case including paging exceeds the cap, and stop and ask before any call that would cross it.
+- Sum `creditCost` from every answer and report the actual total next to the estimate, including the observed `get_more` charge per page.
 - Do not request contact sections unless `contact_opt_in` is set. Never include `phoneNumber` in this skill.
 
 ## Workflow
 
 1. **Parse the brief** into: target title variants, seniority, `must_have_skills`, location, and optional company/school/degree constraints. Show the parsed criteria to the user.
 2. **Load the candidate pool** from `candidates`. Normalize URLs (lowercase, strip protocol, `www.`, query, trailing slash), dedupe, and cap at `shortlist_size` in the user's order. If no list is supplied, say plainly: "v3 has no person search yet, so this skill cannot find candidates. Paste profile URLs or a CSV/ATS export." Do not guess names or URLs.
-3. **Resolve companies (free)**: for a feeder or target company given as a domain, `search_company_logos(q="acme.example")` and keep the match whose `domain.resolved` equals the domain; by name, `search_companies(q="Acme")` and say when several match. Use the match's `linkedinUrl` for `company.url` comparisons.
-4. **Quote the estimate** (stored copy + live worst case) and wait for confirmation.
-5. **Enrich**: for each URL, `get_person_profile(profile="<url>", careerInsight="include", activities="include")`. Record `meta.updatedAt` as the data date. Determine the **current role** from `experience[]` entries with no `endDate` (most recent `startDate` first); never assume `experience[0]` is current. If `meta.experienceRestrictedOn` is set, mark the work history as hidden. Drop or flag candidates outside `country` / `city` from `location`.
+3. **Resolve companies (free)**: for a feeder or target company given as a domain, `search_company_logos(q="acme.example")`. Several rows can share `domain.resolved`; among them pick the row whose `companyName` equals the domain's brand label (microsoft.com → "Microsoft") and whose `linkedinUrl` slug matches it. If still tied take the higher `employeeCount`; if none matches by name, ask the user. Do not rely on result order or `domain.original`. By name, `search_companies(q="Acme")` and say when several match. Use the chosen `linkedinUrl` for `company.url` comparisons, and print the resolved company URLs with the parsed criteria.
+4. **Quote the estimate** (stored copy, live worst case, paging line) and wait for confirmation.
+5. **Enrich**: for each URL, `get_person_profile(profile="<url>", careerInsight="include", activities="include")`; for VP+/C-level briefs pass `activities="exclude"` so `experience[]` is more likely to fit, and mark Activities `n/s` up front. Record `meta.updatedAt` as the data date. If `experience[]` was left out, page it with `get_more` (see budget). If `meta.experienceRestrictedOn` is set, mark the work history as hidden. Check `location` against `country` / `state` / `city`: `match`, `unconfirmed` (not on file), or `outside`. A hard location requirement drops `outside` rows (listed in the footer); a preference only affects tie-breaks (step 7). A location on the primary current `experience[]` entry, when returned, may be cited as a labelled hint ("role location") but never changes `unconfirmed` to `match`.
+   - **Primary current role:** the ongoing (no `endDate`) `experience[]` entry whose title and company match top-level `jobTitle` and `currentCompanies[0]`. If that does not resolve it, prefer ongoing entries whose title is not board / advisor / investor / trustee, then the most recent `startDate`. Never assume `experience[0]` is current. Report the count of other ongoing roles separately. If the only ongoing roles are board or investor roles, say so and score Role match on that basis.
+   - **Founder / hybrid titles:** Founder/Co-Founder with an executive title (CEO, CTO, President) is operating. Founder combined only with Board/Chair, or Partner/LP/Investment Committee at an investment firm, is board/investor. Say which reading was applied in the Role cell.
    - **School match:** v3 has no school profiles or alumni lists. Mark `VERIFIED` when `education[].school.url` matches the supplied school URL (or `school.name` matches a supplied name, labelled "by name"), and `education_degree_name` matches `degreeName` if given; otherwise `UNCONFIRMED`.
-6. **Score (0–100)** each candidate using only returned fields:
-   - Role match (0–25): current role `title` and `seniority` / `jobFunction` vs brief title and seniority.
-   - Skills overlap (0–20): `careerInsight.skills` ∩ `must_have_skills`, 4 pts each.
-   - Career progression (0–25): `experience[]` shows rising seniority (e.g. Engineer → Senior → Staff/Lead → Manager+) in the brief's function — 25 for two or more step-ups, 15 for one, 5 for flat but relevant.
-   - Prior employer caliber (0–10): prior `experience[].company.url` matches the resolved target/feeder companies, or industry matches the brief — 10 for two or more, 5 for one.
-   - Activities (0–10): on-topic `activities.posts[]`, `activities.articles[]`, and `accomplishments.projects[]` — 2 each, max 10.
-   - Tenure fit (0–10): months in current role from its `startDate` to today (or `careerInsight.seniority.currentTenureYears`); 18–48 months → 10, 12–17 or 49–72 → 5, else 0. A year-only `startDate` is approximate; label it `approx (year-only)`.
+6. **Score** each candidate using only returned fields. If a component's source field is not on file, or was left out and not paged, mark it `n/s` (not scored) and exclude it from the denominator. Report `score` as points / `scorable_points`, normalised to 100, with a `scored_on` value (e.g. `70/100`). Never rank a candidate lower because a field is missing. When denominators differ, also compute `common_score`: points on only the components scorable for every candidate, out of their shared maximum (e.g. `40/60`).
+   - Role match (0–25), from the primary current role's `title` and `seniority` / `jobFunction`: 25 = same function and seniority in an operating role; 15 = same seniority, adjacent function (e.g. CEO for a CTPO brief) or same function one level down; 5 = investor / board / other function.
+   - Skills overlap (0–20): `careerInsight.skills` vs `must_have_skills`, matched case-insensitively, 4 pts per exact match; a close variant (e.g. SaaS for cloud computing) scores 2 and must be named in the Skills Match cell.
+   - Career progression (0–25): `experience[]` shows rising seniority (e.g. Engineer → Senior → Staff/Lead → Manager+) in the brief's function — 25 for two or more step-ups, 15 for one, 5 for flat but relevant. Step-ups count fully only when the roles are in the brief's function (per `jobFunction`/title); rising seniority in an adjacent or general-management track is capped at 15 and labelled "adjacent-function progression". If, after excluding board/advisor/trustee/investor entries, `experience[]` has a single operating employer or entry, mark it `n/s` with the label "single operating entry on file, step-ups not verifiable", so thin data never lowers the score.
+   - Employer caliber (0–10): count distinct target/feeder companies matched by `company.url` in any `experience[]` entry, past or current, in an operating (non-board/advisor) role — 10 for two or more, or for one held at VP+/CxO; 5 for one. Board or advisor seats count 5 at most and are labelled. Use an industry match (max 5) only when no target companies were supplied. Say in the evidence whether the match is current or past.
+   - Activities (0–10): on-topic `activities.posts[]`, `activities.articles[]`, and `accomplishments.projects[]` — 2 each, max 10. `n/s` if `activities` was excluded or left out.
+   - Tenure fit (0–10): months in the primary current role from its `startDate` to today (or `careerInsight.seniority.currentTenureYears`). IC/manager briefs: 18–48 months → 10, 12–17 or 49–72 → 5, else 0. VP+/C-level briefs: 24–120 months in the current operating role → 10, 12–23 or over 120 → 5, else 0. Never score tenure from a board, advisor or investor role: if the primary current role is one (no ongoing operating role), Tenure fit is 0, labelled "no current operating role". `n/s` only when `startDate` is not on file. A year-only `startDate` is approximate; label it `approx (year-only)`.
    - **No weight, bonus only:** `accomplishments.publications`, `accomplishments.patents`, and `certifications` are often missing. Show them as `"bonus"` when present, otherwise `"not on file"`; never penalize their absence.
    - **Never quote the person `about` text verbatim**; rely on `headline`, `experience[]`, and `activities.posts[]`.
-7. **Rank** descending; ties broken by the career-progression subscore.
+7. **Rank** by `common_score` when denominators differ (normalised score otherwise, which then equals it); show the normalised score as a secondary column. Break ties in order: location (match > unconfirmed > outside, when a location was given), then a target-company match that is current and in an operating role, then the progression subscore, then the higher normalised score (more verified evidence), then the user's original order. If candidates tie on `common_score`, say in the first line that they are tied on verified data and name the tie-breaker that decided the order.
 8. **Optional expansion** (`expand_related=true`): list `relatedProfiles[]` (`name`, `headline`, `location`, `url`) from the enriched candidates, deduped against the pool, as unverified suggestions. They are not ranked. Enrich only those the user picks, after quoting +2 each (+9 if live).
 
 ### Advisory / Fractional Preset (`preset=advisory`)
@@ -84,23 +87,27 @@ For "fractional CFO / advisor from feeder company" requests. Requires `feeder_co
    - `work+personal`: also `get_person_profile(profile="<url>", personalEmail="include")` (1 base + 1 per email returned). Use addresses from `contactInformation.emails[]` with `type: "personal"`; drop any with `isDisposable: true`.
 10. **Opt-in drafts**: 3–4 sentence messages citing one concrete, returned item (e.g. a specific role step-up or an on-topic post). No invented achievements.
 
-Never fabricate signals or fields; if a field is missing, record `"not on file"`. Stamp every claim with `meta.updatedAt` or the item's own date.
+Never fabricate signals or fields; if a field is missing, record `"not on file"` (and `n/s` for its score component). Stamp every claim with `meta.updatedAt` or the item's own date.
 
 ## Output Format
 
-Markdown table:
+Always deliver the table, a subscores table (one row per candidate, one column per component, `n/s` never shown as 0) and the footer. CSV and JSON only when requested or when the pool is larger than 5.
 
-| Rank | Name | Current Title @ Company | Score | Evidence (progression / tenure) | Skills Match | Profile URL | Data Date |
-|---|---|---|---|---|---|---|---|
+| Rank | Name | Current Title @ Company | Common score | Score (scored on) | Location | Other ongoing roles | Target-company match | Evidence | Skills Match | Profile URL | Data Date |
+|---|---|---|---|---|---|---|---|---|---|---|---|
 
-Footer: candidates supplied, enriched, filtered out (location / preset), not found; estimate vs actual credits (summed `creditCost`).
+Common score is shown only when denominators differ. Location is `match` / `unconfirmed` / `outside`. Other ongoing roles is a count. Evidence and Target-company match cells are capped at about 20 words each.
+
+Footer: candidates supplied, enriched, filtered out (location / preset), not found; estimate vs actual credits (summed `creditCost`), with a separate paging line (`get_more` pages and their credits); and a per-call list (tool, candidate, `creditCost`).
 
 CSV tracker columns:
-`rank,fullName,profile_url,current_title,current_company,score,role_match,skills_match,progression,employer_caliber,activities,tenure_fit,school_match,active_advisory_roles,bonus_not_on_file,work_email,email_validity,updated_at,stage`
+`rank,fullName,profile_url,current_title,current_company,other_ongoing_roles,common_score,score,scorable_points,role_match,skills_match,progression,employer_caliber,activities,tenure_fit,location_match,target_company_match,school_match,active_advisory_roles,bonus_fields,work_email,email_validity,updated_at,stage`
+
+`bonus_fields` lists publications / patents / certifications on file. `stage` is `new` by default; the user updates it (`contacted`, `replied`, `interviewing`, `rejected`).
 
 JSON per candidate:
 ```json
-{"rank":1,"fullName":"","profile_url":"","score":0,"subscores":{"role":0,"skills":0,"progression":0,"employer_caliber":0,"activities":0,"tenure":0},"evidence":[{"field":"experience","value":""}],"school_match":"VERIFIED|UNCONFIRMED|n/a","active_advisory_roles":null,"bonus":{"publications":"not on file","patents":"not on file","certifications":"not on file"},"work_email":null,"email_validity":"not_requested","updated_at":"YYYY-MM-DD"}
+{"rank":1,"fullName":"","profile_url":"","common_score":"40/60","score":0,"scorable_points":100,"subscores":{"role":0,"skills":0,"progression":0,"employer_caliber":0,"activities":"n/s","tenure":0},"location_match":"match|unconfirmed|outside","target_company_match":"","evidence":[{"field":"experience","value":""}],"school_match":"VERIFIED|UNCONFIRMED|n/a","active_advisory_roles":null,"bonus_fields":{"publications":"not on file","patents":"not on file","certifications":"not on file"},"stage":"new","work_email":null,"email_validity":"not_requested","updated_at":"YYYY-MM-DD"}
 ```
 
 ## Error Handling

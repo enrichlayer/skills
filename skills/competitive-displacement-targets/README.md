@@ -12,7 +12,7 @@ Find the accounts most likely to switch away from an incumbent vendor. The skill
 
 ## Credit estimate
 
-1 credit per account profile plus 1 per contact profile you supply, from stored copies. With 5 contacts per account: 6 credits per account, about 30 credits for 5 accounts. Domain resolution and post archives are free; misses (404) are free. Worst case, if every profile must be fetched live: +9 each, up to 300 credits for the same 5 accounts. You see the estimate before anything above 20 credits runs, and the final report gives the actual total.
+1 credit per account profile plus 1 per contact profile you supply (2 when a long work history has to be paged), from stored copies. With 5 contacts per account: 6 credits per account (up to 11), about 30 credits for 5 accounts (up to 55). Domain resolution and post archives are free; misses (404) are free. Worst case, if every profile must be fetched live and paged: up to 550 credits for the same 5 accounts. You see the estimate before anything above 20 credits runs, and the final report gives the actual total.
 
 ## Output preview
 

@@ -55,7 +55,9 @@
       "Quotes 4 credits for the two seed profiles, then lists the similarCompanies[] candidates and quotes 2 per candidate before reading them",
       "Treats similarCompanies[] as suggestions and verifies each with a get_company_profile call before including its rounds",
       "Buckets fundingType case-insensitively so Seed Round, SEED and SEED+ count as Seed and Early Stage VC (Series A) counts as Series A, while showing the raw fundingType",
-      "Lists in-window Venture Round / LATE VC / Later Stage VC rows in a separate stage-not-specified table instead of dropping them",
+      "Before quoting the candidate batch, runs the 0-credit early-stage plausibility check (seed rounds, size, public status), orders candidates smallest first, and if the batch looks late-stage warns and asks for explicit confirmation of that warning",
+      "Shows the Companies scanned block (seeds, candidates read, dropped / not read) with the quote and again in the final answer",
+      "Lists in-window Venture Round / Early Stage VC rows in a separate stage-not-specified table, and counts LATE VC / Later Stage VC rows in the out-of-stage footnote instead",
       "Merges a stage-unspecified record within 7 days of a labelled round into one row, keeping the non-null moneyRaisedUsd",
       "Shows a most-active-investors rollup with rounds led counted only from isLead",
       "States that the feed covers only the seeds and their similar companies, not the market"

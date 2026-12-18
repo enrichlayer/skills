@@ -33,14 +33,15 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 - **Estimate (4 competitors, no execs):** 1 per competitor → **4 credits** from stored copies. Worst case if every profile must be fetched live: 4 × 10 = **40 credits**.
 - **With 2 executives:** 4 + 2 = **6 credits**; worst case 6 × 10 = **60 credits**.
 - Domain resolution, post archives, pasted JDs, 404s and errors cost 0.
+- Never page `employeeCountOverTime` with `get_more`; each page costs the same as the profile lookup.
 - There is no balance check. Quote the estimate (stored and worst case) and wait for confirmation before the paid calls. Report the actual total from the summed `creditCost`.
 
 ## Workflow
 
 1. Quote the estimate (stored-copy and live-fetch worst case); wait for confirmation.
-2. Resolve domains: `search_company_logos(q=<domain>)`. Keep the match whose `domain.resolved` equals the domain and use its `linkedinUrl`. No match → mark "not found"; do not guess a URL. **Verify** once the step-3 profile is back: take the host of `websiteUrl` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm company URL" and skip that competitor.
-3. Per competitor: `get_company_profile(url=<url>)`. Keep `name`, `websiteUrl`, `jobs.count`, `headcountGrowthMetrics` (`trend`, `quarterlyGrowthRate`, `annualGrowthRate`, `lastComputedAt`), the last two points of `companySize.employeeCountOverTime[]` (show each point's own `date`; never interpolate), and `meta.updatedAt`. A missing field is "not on file", never 0.
-4. Per competitor: `get_company_posts(url=<url>, page=1, pageSize=50)`. Posts are newest first, undated last. Request the next page (free) only while the oldest dated post on the page is still inside `window_days` and `page × pageSize < total`. Date each post by `publishedDate`; when it is missing, derive it from the `urn:li:activity:<id>` in `url` (`Number(BigInt(id) >> 22n)` = epoch ms); otherwise label "undated" and exclude it from in-window counts. Keep posts in window with `likes` ≥ `min_likes`. Keep posts without a `url` (cite by date + first sentence of `title`, display `"no link"`). Cluster `title` text into positioning themes (e.g. AI, security, pricing, partner launches).
+2. Resolve domains: `search_company_logos(q=<domain>)`. Keep the match whose `domain.resolved` equals the domain and use its `linkedinUrl`. No match → mark "not found"; do not guess a URL. **Verify** once the step-3 profile is back: take the host of `websiteUrl` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm company URL" and skip that competitor. For URL inputs skip resolution and domain verification; show the returned `name` and `websiteUrl` so the user can confirm.
+3. Per competitor: `get_company_profile(url=<url>)`. Keep `name`, `websiteUrl`, `jobs.count`, `headcountGrowthMetrics` (`trend`, `quarterlyGrowthRate`, `annualGrowthRate`, `lastComputedAt`), and `meta.updatedAt`. Use `companySize.employeeCountOverTime[]` only when it is present in `data`: take the latest point and the point closest to 90 days earlier, each with its own `date` (never interpolate). If it is listed in `more`, do NOT call `get_more`; report `headcountGrowthMetrics` only and write "point history not loaded (N points, paid paging)". If `trend` disagrees in sign with `quarterlyGrowthRate` or `annualGrowthRate`, or adjacent points differ by more than 10%, label the cell "volatile — low confidence" and do not characterise the direction. A missing field is "not on file", never 0.
+4. Per competitor: `get_company_posts(url=<url>, page=1, pageSize=50)`. Posts are newest first, undated last. Request the next page (free) only while the oldest dated post on the page is still inside `window_days` and `page × pageSize < total`. Date each post by `publishedDate`; when it is missing, derive it from the `urn:li:activity:<id>` in `url` (`Number(BigInt(id) >> 22n)` = epoch ms); otherwise label "undated" and exclude it from in-window counts. Keep posts in window with `likes` ≥ `min_likes`. Keep posts without a `url` (cite by date + first sentence of `title`, display `"no link"`). Collapse posts with near-identical titles (cross-posts and translations) and report "kept (unique)". Cluster `title` text into at most 5 positioning themes per competitor (e.g. AI, security, pricing, partner launches), each with post count and total likes; split the window into an earlier and a later half to mark each theme rising, steady or fading. List the top 3 posts per competitor by likes.
 5. Hiring signals: report `jobs.count` as "open postings on the company profile" (0 → "none listed on the profile; may recruit elsewhere"). It gives no titles, locations or descriptions; do not infer roles from it. **Not available on v3 yet: job search and job profiles.** If `jd_texts` were supplied, strip HTML tags and Markdown markers, then extract product, stack and GTM initiatives, citing the title and date the user gave. Without `jd_texts`, leave JD themes empty and say so; do not search for or guess job postings.
 6. Optional `exec_urls`: `get_person_profile(profile=<exec url>, activities="include")`. Use `activities.posts[]` with `publishedDate` (apply `window_days`); summarize from `headline` and posts; never quote `about` verbatim.
 7. Compare: a **hiring-backed bet** is a capability or initiative that appears in user-supplied JDs but not in in-window posts. Cite the JD title and date for every bet. A rising `headcountGrowthMetrics.trend` or a high `jobs.count` is context, not a bet. Never invent roadmap claims.
@@ -52,12 +53,14 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 Credits: quoted 4 (worst case 40), spent N (sum of creditCost)
 
 ### Messaging vs. Hiring Matrix
-| Competitor | Top post themes (in-window) | Posts kept | Open postings (jobs.count) | Headcount trend | JD themes (user-supplied) | Gap |
+| Competitor | Top post themes (in-window) | Posts kept (unique) | Open postings (jobs.count) | Headcount trend | JD themes (user-supplied) | Gap |
 |---|---|---|---|---|---|---|
-| Acme | AI copilots, SOC 2 | 9 | 42 | growing, +6% quarterly (2026-12-01) | data residency, EU sales | data residency not messaged |
-| Globex | pricing, partners | 5 | 3 | stable | not supplied | — |
+| Acme | AI copilots (12 posts, 3.1k likes, rising); SOC 2 (4, 410, steady) | 16 | 42 | growing, +6% quarterly (2026-12-01); 1,210 (2026-09-15) → 1,280 (2026-12-15) | data residency, EU sales | data residency not messaged |
+| Globex | pricing (5, 900, fading) | 5 | 3 | volatile — low confidence; point history not loaded (853 points, paid paging) | not supplied | — |
 
-### Resonant Posts (by likes)
+When no `jd_texts` are supplied, drop the JD themes and Gap columns and replace the bets table with the single line "Hiring-backed bets: not available on v3 yet — paste job descriptions to fill".
+
+### Resonant Posts (top 3 per competitor by likes)
 | Competitor | Published | Likes | Comments | First sentence | Link |
 |---|---|---|---|---|---|
 | Globex | 2026-11-20 | 412 | 37 | "Introducing Globex Flow..." | no link |
@@ -67,6 +70,12 @@ Credits: quoted 4 (worst case 40), spent N (sum of creditCost)
 |---|---|---|---|
 
 Job titles and descriptions are not available on v3 yet; this table only uses JD text you supplied.
+
+### Hiring Mentions in Posts (optional; context, not bets)
+| Competitor | Mention (first sentence) | Published | Link |
+|---|---|---|---|
+
+Only in-window posts; every item needs its date and link ("no link" if the post has no `url`).
 
 ### Executive Posts (opt-in)
 | Exec | Post (first sentence) | Published | Likes |

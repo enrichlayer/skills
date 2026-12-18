@@ -7,12 +7,15 @@
       "get_company_profile"
     ],
     "assertions": [
-      "Quotes up to 3 credits per company from stored copies (about 9 total) and mentions the +9 per live fetch worst case, then waits for confirmation",
+      "Quotes up to 3 credits per company from stored copies plus 1–2 per company over ~100 employees for paging the full oldest-first headcount series (about 9–15 total), mentions the +9 per live fetch worst case, then waits for confirmation",
       "Resolves domains with search_company_logos and keeps only matches whose domain.resolved equals the domain",
       "Calls get_company_profile with funding=\"include\", extra=\"include\", activities=\"include\" and only parameters listed for that tool",
-      "Computes headcount change from employeeCountOverTime points and shows each point's own date without interpolating",
+      "Computes headcount change from employeeCountOverTime points and shows each point's own date without interpolating, quoting the two points bracketing window_start and the baseline gap in days",
+      "Treats any >20% step between consecutive points as an unstable segment, excludes it from baseline/latest selection, and marks a company 'Unrated (unstable headcount data)' with raw points when the latest point is inside one",
+      "Prints the API trend label with annual and quarterly rates and lastComputedAt, notes any conflict with the window change, and never uses the label for status",
       "Reports open roles as jobs.count without inventing job titles or posting dates",
-      "Writes .enrichlayer/portfolio-snapshots/<today>.json, states diffs start next run, and reports the actual total from summed creditCost"
+      "When several logo matches share the domain, keeps only the one whose companyName equals the domain label, else tries search_companies and asks the user to pick while running the other companies",
+      "Writes .enrichlayer/portfolio-snapshots/<today>.json (or prints the snapshot JSON if it cannot be written), states diffs start next run, and reports estimated vs actual credits per companies run, with get_more pages and any companies not run"
     ]
   },
   {
@@ -26,7 +29,7 @@
       "Reuses resolved URLs from the prior snapshot and skips search_company_logos",
       "Reports new funding rounds (fundingType + announcedDate), headcount deltas, and jobs.count deltas versus the prior file",
       "Assigns Green/Amber/Red from headcount, funding, and jobs with dated evidence",
-      "Highlights posts with publishedDate since the prior snapshot, using get_company_posts (free) only when all 10 activities.posts fall inside the window"
+      "Highlights posts with publishedDate later than the prior snapshot's as_of, using get_company_posts (free) only when all 10 activities.posts fall inside the window"
     ]
   },
   {

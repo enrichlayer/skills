@@ -19,7 +19,7 @@ There is no balance check; the skill quotes the estimate and waits for your conf
 
 ## On v3
 
-Website technologies, product listings, post scanning and skills on supplied profiles work. Job-posting text and company-wide counts of employees listing a skill are not available on v3 yet (no job or employee search); supply employee profile URLs (e.g. from your CRM) for the skill check. `technologies` covers the public website, so back-office tools like warehouses rarely show up there.
+Website technologies, product listings, post scanning and skills on supplied profiles work. Job-posting text and company-wide counts of employees listing a skill are not available on v3 yet (no job or employee search); supply employee profile URLs (e.g. from your CRM) for the skill check. `technologies` covers the public website listed on the profile (the report names it), so back-office tools like warehouses rarely show up there. Technology and product lists are short samples and post titles are truncated excerpts, so "no evidence found" never means "not used"; the report shows what was checked and its coverage.
 
 ## Output preview
 

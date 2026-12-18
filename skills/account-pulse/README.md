@@ -15,7 +15,9 @@ Funding, dated company posts, open-posting counts and supplied buyers' role chan
 
 ## Output preview
 
-| Account | Triggers | Open postings | Buyer | Opener |
-|---|---|---|---|---|
-| Example Ledger | Series B (2026-11-20) | 6 | Head of Security (supplied) | "Congrats on the Series B announced 2026-11-20 …" |
-| Sample Freight | No verified trigger | 0 | not supplied | — |
+| Account | Triggers | Funding (last round) | Open postings | Buyer | Opener |
+|---|---|---|---|---|---|
+| Example Ledger | Series B (function, 2026-11-20) | 2026-11-20 | 6 | Head of Security (supplied) | "Congrats on the Series B announced 2026-11-20; teams scaling that fast usually revisit how security reviews keep up with new hires." |
+| Sample Freight | No verified trigger (8 posts in window, none relevant) | 2024-03-02 | 0 | not supplied | — |
+
+Asking for "stored copies" or lowest cost switches to copies up to 30 days old; with a pre-approved budget, the run checks the live worst case against it first.

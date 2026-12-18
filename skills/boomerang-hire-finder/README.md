@@ -12,12 +12,12 @@ Checks a list of former employees ("alumni") for people who left your company 6�
 
 | Scenario | Stored copies | Worst case (all live) |
 |---|---|---|
-| 10 alumni URLs, 5 employer checks (default) | ~15 | 150 |
-| 20 alumni URLs, 5 employer checks | ~25 | 250 |
+| 10 alumni URLs, 5 employer checks (default) | 15–35 | 150+ |
+| 20 alumni URLs, 5 employer checks | 25–65 | 250+ |
 | Domain/name instead of company URL | +0 | +0 |
 | Work email (opt-in) | +1 per shortlisted alum found | same |
 
-Profiles looked up in the last 30 days are served from storage; a live fetch adds 9 credits. Not-found lookups are free. There is no balance check: the skill quotes the estimate, asks before spending, and reports the actual total.
+Profiles looked up in the last 30 days are served from storage; a live fetch adds 9 credits. Long-career profiles can need 1–2 extra credits for additional work-history pages. Not-found lookups are free. There is no balance check: the skill quotes the estimate, asks before spending, and reports the actual total.
 
 ## On v3
 

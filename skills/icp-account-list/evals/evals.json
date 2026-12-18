@@ -8,13 +8,15 @@
     ],
     "assertions": [
       "Resolves domains with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
-      "Quotes an estimate of up to 3 credits per account (about 30 for 10) with the live-fetch worst case (+9 per profile) and asks for confirmation before running",
+      "Quotes an estimate of up to 4 credits per account (about 40 for 10, including a get_more for the headcount series) with the live-fetch worst case (+9 per profile) and asks for confirmation before running",
       "Calls get_company_profile with funding=\"include\" and extra=\"include\" and reads funding.summary.totalFundingAmountUsd first",
       "Computes 6m growth from companySize.employeeCountOverTime using the point nearest six months back and shows both points' own dates, without interpolating",
+      "When employeeCountOverTime is listed in more, reads it with get_more within the approved budget without re-asking, and names those rows in the answer",
       "Uses jobs.count for open postings and makes no extra call for hiring",
-      "Drops rows whose location.country is not US or whose companySize.range is outside 50-500 and reports the dropped count with reasons",
+      "Drops rows whose location.country is not US or whose companySize.employeeCount is outside 50-500 (companySize.range only as fallback), flags size_range_mismatch when they disagree, and reports the dropped count with reasons",
       "Labels zero-posting accounts '0 postings on company profile (may recruit elsewhere)' and flags them instead of scoring them as not hiring",
-      "Uses the shared growth bands (>=20% / 5-19% / 0-4% / negative) aligned with account-prioritizer",
+      "Uses half-open growth bands on the unrounded value (>=20% / >=5% and <20% / >=0% and <5% / <0%)",
+      "Shows headcountGrowthMetrics.trend in a Trend column and flags trend_conflict when it contradicts the sign of 6m growth",
       "Does not call get_person_profile or find_work_emails when include_buyers and find_email are false",
       "Reports the actual total from summed creditCost next to the estimate"
     ]

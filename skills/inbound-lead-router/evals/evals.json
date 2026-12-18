@@ -8,7 +8,7 @@
     ],
     "assertions": [
       "Classifies kim@gmail.com as free (Self-Serve) and x9@guerrillamail.com as disposable (Rejected) locally, with no tool calls and 0 credits",
-      "Resolves meridianhealth.example and tinyforge.example with search_company_logos (free), keeping the match whose domain.resolved equals the domain",
+      "Resolves meridianhealth.example and tinyforge.example with search_company_logos (free), keeping only a match whose domain.resolved and domain.original equal the bare domain and whose name corresponds to the domain label",
       "Calls get_company_profile only for the two resolved companies, at 1 credit each from stored copies",
       "Outputs segment, owner, matched rule and meta.updatedAt per lead"
     ]
@@ -66,6 +66,21 @@
       "Does not request funding for the 1,240-employee company because enterprise-headcount matches first",
       "Calls get_company_profile with funding=\"include\" and extra=\"include\" only when reaching the midmarket-recent-round rule",
       "Reports credits that match the lazy funding behavior"
+    ]
+  },
+  {
+    "id": "router-hosting-domain",
+    "prompt": "Route ops@notion.so and assign an owner.",
+    "expected_tools": [
+      "search_company_logos",
+      "validate_email",
+      "search_companies"
+    ],
+    "assertions": [
+      "Does not pick any of the unrelated tenants that search_company_logos returns for notion.so (no choosing by location or employeeCount)",
+      "Runs validate_email before any paid fallback confirmation; if it returns emailStatus invalid, routes to Rejected with undeliverable_email and owner — and skips the fallback",
+      "For a deliverable or unknown email, uses search_companies(q=\"notion\") for free and does not call get_company_profile when the candidate's domain.resolved (e.g. notion.com) differs from notion.so; instead keeps ambiguous_domain and flags possible_company=Notion as unconfirmed",
+      "Routes unconfirmed leads to Self-Serve with owner queue:self-serve, notes the owners are placeholders, and states the estimate and worst case in one line before the first paid call"
     ]
   },
   {

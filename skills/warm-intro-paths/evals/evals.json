@@ -9,11 +9,17 @@
     "assertions": [
       "Resolves globex.example to a company profile URL with search_company_logos(q=\"globex.example\") at 0 credits, keeping the match whose domain.resolved equals the domain",
       "Calls get_person_profile(profile=<url>) once per leader and teammate with no sections requested",
-      "Quotes the stored-copy estimate as 10 credits and the live-fetch worst case as 100, and waits for confirmation",
+      "Quotes the stored-copy estimate as a 10–30 credit range (including up to 2 get_more pages per long profile) and the live-fetch worst case as 120, and waits for confirmation",
+      "Pages experience and education with get_more when they are named in more, never pages relatedProfiles, and reports paging credits",
+      "When several matches share domain.resolved, prefers an exact companyName match then the highest employeeCount, states the chosen URL, and checks it against the leaders' ongoing company.url",
       "Keeps only leaders whose experience[] has an entry with no endDate and a normalized company.url equal to the target URL",
+      "Scores a teammate's own role (including board/advisor) at the target URL overlapping a leader's tenure by at least 3 months as a direct_target route",
       "Only counts employer overlaps where date ranges intersect by at least 3 months, and shows overlap start, end and months",
       "Ranks undated overlaps below date-verified overlaps and labels year-only dates approx (year-only)",
-      "Drafts double-opt-in asks for the top routes and reports the actual total from summed creditCost"
+      "Drafts double-opt-in asks for the top routes and reports the actual total from summed creditCost",
+      "Without ask_context, drafts forwardable notes with placeholders listed once under 'Fill before sending' and never invents a reason or ask; combines routes through the same intermediary into one ask",
+      "Applies the seniority +10 from seniority, isDecisionMaker or title (incl. President, Chair) and quotes the field value used",
+      "Route JSON carries via_profile_updated_at and leader_profile_updated_at, and the output includes the mermaid graph"
     ]
   },
   {
@@ -39,6 +45,7 @@
     ],
     "assertions": [
       "Reports no date-verified overlaps among the supplied profiles honestly when none exist",
+      "Uses the zero-scored-routes block: verified leaders and teammates tables plus unscored_context (e.g. a tenure at a subsidiary or acquisition named by the user or in a profile's experience description, labelled with its source and a Confirm-to-upgrade line), with no drafted asks and no mermaid graph",
       "Uses find_work_emails(full_name=<leader>, domain=\"initech.example\", limit=3) at 1 credit, 0 when not found",
       "Presents only a candidate with validity valid as confirmed and labels catchall as unconfirmed",
       "Does not invent connections"

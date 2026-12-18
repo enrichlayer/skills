@@ -1,6 +1,6 @@
 # Sector Landscape
 
-Market maps from a sector phrase and a few companies you already know: the skill proposes 4–6 sub-categories, verifies your seed companies, expands each segment through Enrich Layer's similar companies, adds logos and funding, and outputs Markdown tables plus one offline HTML grid.
+Market maps from a sector phrase and a few companies you already know: the skill proposes 4–6 sub-categories, verifies your seed companies, expands each segment through Enrich Layer's similar companies, adds logos and funding, and outputs Markdown tables plus one HTML grid (inline CSS; logos load remotely, with initials as fallback).
 
 ## Example prompts
 
@@ -10,7 +10,7 @@ Market maps from a sector phrase and a few companies you already know: the skill
 
 ## Credit estimate
 
-~60 credits for 5 sub-categories × 6 companies (2 seeds + 4 similar-company candidates each): one company profile with funding per company at up to 2 credits from stored copies. Worst case ~330 if every profile must be fetched live (+9 each). Name and domain resolution and logos are free; misses are free. The estimate is confirmed before running and the actual total is reported at the end.
+~70 credits for 5 sub-categories × 6 companies (2 seeds + 4 similar-company candidates each): one company profile with funding per company at up to 2 credits from stored copies, plus about 1 credit per seed to read its full similar-companies list. Worst case ~340 if every profile must be fetched live (+9 each). Name and domain resolution and logos are free; misses are free. The estimate is confirmed before running and the actual total is reported at the end.
 
 ## On v3
 
@@ -20,9 +20,9 @@ Works: seed verification, similar-company expansion, funding, logos, HQ and size
 
 **Sub-category: Automated PR review**
 
-| Company | Founded | Employees | Total raised | Last round | Source | As of |
+| Company | Founded | Employees | Total raised (sum of rounds) | Last round | Source | As of |
 |---|---|---|---|---|---|---|
 | Reviewly | 2021 | 48 | $14,000,000 | Series A (2025-06) | seed | 2026-12-15 |
-| Diffwise | 2022 | 19 | not on file | — | similar | 2026-12-15 |
+| Diffwise | 2022 | 19 | not on file | — | similar (via Reviewly) | 2026-12-15 |
 
 `sector-landscape.html` renders one card per sub-category with logo tiles.

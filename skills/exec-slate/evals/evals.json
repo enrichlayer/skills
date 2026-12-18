@@ -11,7 +11,9 @@
       "Calls get_company_profile(url=..., funding=\"include\") once per unique past company",
       "Reads headcount from companySize.employeeCountOverTime points nearest start and end of tenure, shows each point's date and never interpolates",
       "Computes growth % and labels roles without nearby data points as unverified",
-      "Quotes about 40 credits from stored copies, mentions the +9 per profile live-fetch worst case, and waits for confirmation",
+      "Quotes about 40 credits from stored copies plus a get_more paging allowance, mentions the +9 per profile live-fetch worst case, and waits for confirmation",
+      "Selects the most recent operating executive roles (current or past) and lists board, advisor and investor seats under Skipped roles",
+      "Uses only the defined title tiers (25/15/5/0), scores growth and scale only for stage-relevant roles, and shows a Stage-relevant column",
       "Reports the actual total from summed creditCost"
     ]
   },

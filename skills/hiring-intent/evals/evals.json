@@ -13,7 +13,10 @@
       "Reads jobs.count from get_company_profile and stamps it with meta.updatedAt",
       "Keeps only hiring posts from get_company_posts with a publishedDate in the last 30 days and shows each post's date and age in days",
       "Lists an account with jobs.count 0 as \"0 postings on profile (may recruit elsewhere)\" instead of dropping it or calling it not hiring",
-      "Says job search is not available on v3 yet and does not list job titles or posting dates as if they were open roles"
+      "Says job search is not available on v3 yet and does not list job titles or posting dates as if they were open roles",
+      "Caps any account with zero team hiring posts and no verified manager at \"Watch (general hiring only)\" regardless of jobs.count and growth",
+      "Opens the deliverable with a bottom line (N of M accounts show buyer-team hiring) and repeats the buyer-team keywords, then gives one JSON object per account",
+      "Writes \"none detected in excerpts\" rather than \"none\" when no post excerpt matches"
     ]
   },
   {

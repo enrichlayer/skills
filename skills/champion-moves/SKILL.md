@@ -27,9 +27,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `search_companies` | 0 | Resolve the customer from a name; say when several match. |
 | `get_person_profile` | 1 (no sections); 404 free; +9 if fetched live | Each supplied person: `experience[]` at the customer and the current role. |
 | `get_company_profile` | 1 + 1 when `funding` returns data; 404 free; +9 if fetched live | Each unique destination company: industry, size, HQ, funding. |
-| `get_more` | Same as the lookup that produced the cursor | Only when `experience[]` or `funding.rounds[]` is left out of `data` and the score needs it. |
+| `get_more` | Same as the lookup that produced the cursor | Only when `experience[]` or `funding.rounds[]` is left out of `data` and the step needs it. |
 
-Budget example (stored copies): 20 supplied people × 1 = 20 + 7 unique destinations × 2 (base + `funding`) = 14 → **~34 credits**. Worst case, every profile fetched live: +9 × 27 = 243 → **~277 credits**. A person not found (404) costs 0, and name/domain resolution is free.
+Long work histories are left out of `data`: add 1 credit per `get_more` page (plan +1–2 per senior or executive profile; pages after a live lookup cost the live price).
+
+Budget example (stored copies): 20 supplied people × 1 = 20 + 6 `get_more` pages (4 executive profiles) = 6 + 7 unique destinations × 2 (base + `funding`) = 14 → **~40 credits**. Worst case, every profile and page fetched live: +9 × 33 = 297 → **~337 credits**. A person not found (404) costs 0, and name/domain resolution is free.
 
 Guardrails:
 - No credit-balance tool exists. Quote the estimate (stored copy and live worst case) and wait for confirmation before more than five paid calls or above 20 credits.
@@ -42,35 +44,39 @@ Guardrails:
 
 1. **Inputs check.** If the user gives only a company and no people, say plainly: "Listing a company's past employees is not available on v3 yet." Ask for a list of profile URLs or a CRM/CSV export of contacts at the customer. Do not guess names, do not use `relatedProfiles[]` or `similarNames[]` as alumni, and do not make extra paid calls to find people.
 2. **Resolve the customer (free).** If no URL: `search_company_logos(q="acme.example")` and keep the match whose `domain.resolved` equals the domain, or `search_companies(q="Acme")`. Use its `linkedinUrl` as the customer URL. If several match, ask.
-3. **Estimate and confirm.** Count people and an upper bound of destinations (one per person). Quote stored-copy and live worst-case totals; wait for confirmation.
-4. **Check each person.** `get_person_profile(profile="https://www.linkedin.com/in/example-cfo", maxAgeSeconds=2592000)`. For an email in the list: `get_person_profile(email="jane@acme.example", maxAgeSeconds=2592000)`.
-   - **Leaver filter:** keep the person only if an `experience[]` entry has a normalized `company.url` equal to the customer URL (strip trailing slash and `www.`) and has an `endDate`. Same-name companies are a different company.
-   - Still at the customer (entry with no `endDate`) → list under "Still at customer", no further calls.
+3. **Estimate and confirm.** Count people, expected `get_more` pages (+1–2 per senior or executive profile) and an upper bound of destinations (one per person). Quote stored-copy and live worst-case totals; wait for confirmation.
+4. **Check each person.** `get_person_profile(profile="https://www.linkedin.com/in/example-cfo", maxAgeSeconds=2592000)`. For an email in the list: `get_person_profile(email="jane@acme.example", maxAgeSeconds=2592000)`. If `experience[]` is in `more`, page it with `get_more` only until a customer entry is found and no further page is needed to confirm that no customer entry is ongoing; then stop.
+   - **Customer entries:** `experience[]` entries whose normalized `company.url` equals the customer URL (strip trailing slash and `www.`). Same-name companies are a different company. None → list under "No customer entry", no further calls.
+   - **Leaver filter:** a person is a leaver only if no customer entry is ongoing (every one has an `endDate`). Any ongoing customer entry → "Still at customer", no further calls.
    - `meta.experienceRestrictedOn` set → work history hidden; mark `HISTORY_HIDDEN`, no further calls.
-   - **Recency:** keep leavers whose `endDate` falls within `lookback_months` of the run date. Show `endDate` as given; a year-only `endDate` is approximate: keep it if that year overlaps the window and label it `approx (year-only)`. Sort leavers by `endDate`, newest first.
-   - **Role filter:** if `role_filter` is set, match it against the customer entry's `title` locally.
-   - **Destination:** an `experience[]` entry with no `endDate` at a different `company.url`. None → "no current role on file", skip.
+   - **Several customer entries:** use the one with the latest `endDate` for recency, the role filter and `former_title`; set `customer_first_startDate` to the earliest `startDate` across customer entries (tenure for the angle). Show earlier titles as "earlier: …" in the Former role cell.
+   - **Recency:** keep leavers whose `endDate` falls within `lookback_months` of the run date; others go under "Left outside window" with their `endDate`. Show `endDate` as given; a year-only `endDate` is approximate: keep it if that year overlaps the window and label it `approx (year-only)`. Sort leavers by `endDate`, newest first.
+   - **Role filter:** if `role_filter` is set, match it against that entry's `title` locally; non-matches go under "Role filtered out".
+   - **Destination:** ongoing `experience[]` entries (no `endDate`) at a different `company.url`. Pick the one with the earliest `startDate` on or after the customer `endDate` → `move_type: NEW_MOVE`. If every ongoing entry started before the customer `endDate` → `move_type: CONCURRENT_ROLE` ("not a new move"): score it but list it under "Pre-existing roles" and write no new-role angle. When several qualify equally, take the one whose `title` equals `jobTitle` and whose company is first in `currentCompanies[]`; list the rest as "other current roles" without profiling them. None → "No current role on file", skip.
 5. **Destination fit.** For each unique destination URL: `get_company_profile(url=<destination>, funding="include", maxAgeSeconds=2592000)`. Score 0–100:
    - Industry (`industries[]`, `primary: true` first) in ICP: 30
    - `companySize.range` overlaps ICP employee range: 25
    - HQ country (`location.country`, `type: "hq"`) in ICP: 15
-   - Funding: `funding.summary.lastRoundDate` within 24 months of run date = 20; any `funding.rounds[]` on file = 10; no funding section returned = "not on file", 0
+   - Funding: if `companyType` is `PUBLIC_COMPANY` → 0, shown "n/a (public company)". Otherwise `funding.summary.lastRoundDate` within 24 months of run date = 20; any `funding.rounds[]` on file = 10; no funding section returned = "not on file", 0. Always print `lastRoundType` and `lastRoundDate` next to the points.
    - Person `experience[].seniority` / `isDecisionMaker` at the destination: Director+ or decision maker = 10, Manager = 5
    Tier: A ≥ 75, B 50–74, C < 50. A missing field scores 0 and is shown as "not on file".
-6. **Angles.** For A/B tiers, write 1–2 sentences grounded only in returned data: years at the customer (`startDate`–`endDate`), new role and its `startDate`, the destination's latest round (`funding.summary.lastRoundType`, `lastRoundDate`). No invented outcomes or quotes; never quote `about`.
+   **Gates:** if the ICP has an employee range and `companySize.range` does not overlap it, cap the tier at C and show "Out of ICP (size)". Same for HQ country when the user states it as a requirement ("Out of ICP (country)"). Add each gate to the row's `flags[]`.
+6. **Angles.** For A/B `NEW_MOVE` rows, write 1–2 sentences grounded only in returned data: tenure at the customer (`customer_first_startDate`–`endDate`), new role and its `startDate`, the destination's latest round (`funding.summary.lastRoundType`, `lastRoundDate`). No invented outcomes or quotes; never quote `about`.
 7. **Report.** Stamp each row with `meta.updatedAt` of the person profile. Report the actual credit total from summed `creditCost` next to the estimate.
 
 ## Output Format
 
 ```markdown
-## Champion moves — Acme alumni (run 2026-12-17; 20 people supplied, 8 left within 12 months)
-| Person | Former role | New company | New role | Since | Fit | Tier | Angle | Data as of |
+## Champion moves — Acme alumni (run 2026-12-17; 20 people supplied, lookback 12 months)
+**8 left in window; 3 destinations fit the ICP (A/B).**
+| Person | Former role | New company | New role | Since | Fit (breakdown) | Tier | Angle | Data as of |
 |---|---|---|---|---|---|---|---|---|
-| Jane Doe | Director RevOps (2021-03 – 2026-05) | Sample Ltd | VP Operations | 2026-08 | 85 | A | Ran our rollout at Acme for five years; Sample Ltd raised a Series B in 2026-06. | 2026-12-02 |
+| Jane Doe | Director RevOps (2023-01 – 2026-05; earlier: RevOps Manager) | Sample Ltd | VP Operations | 2026-08 | 85 (ind 30 · size 25 · country 15 · funding 20: Series B 2026-06 · seniority 10) | A | Ran our rollout at Acme from 2021-03; Sample Ltd raised a Series B in 2026-06. | 2026-12-02 |
 
-Still at customer: 9 · History hidden: 1 · Not found (404): 1 · No current role on file: 1
+Pre-existing roles (CONCURRENT_ROLE, not a new move): same columns, no angle.
+Still at customer: 6 · Left outside window: 2 · Role filtered out: 1 · No customer entry: 1 · History hidden: 1 · Not found (404): 1 · No current role on file: 0
 Not available on v3 yet: alumni discovery. This run covers only the people you supplied.
-Credits: estimate 34 (stored copies; up to 277 if every profile is fetched live) · actual 31
+Credits: estimate 40 (stored copies; up to 337 if everything is fetched live) · actual 38
 ```
 
 ```json
@@ -79,18 +85,27 @@ Credits: estimate 34 (stored copies; up to 277 if every profile is fetched live)
   "source_company": "https://www.linkedin.com/company/acme-example",
   "run_date": "2026-12-17",
   "people_supplied": 20,
+  "lookback_months": 12,
+  "role_filter": null,
   "moves": [{"profile_url": "https://www.linkedin.com/in/example-cfo", "fullName": "Jane Doe",
-    "former_title": "Director RevOps", "former_startDate": "2021-03", "former_endDate": "2026-05",
-    "new_company_url": "https://www.linkedin.com/company/sample-ltd", "new_title": "VP Operations", "new_startDate": "2026-08",
+    "former_title": "Director RevOps", "former_startDate": "2023-01", "former_endDate": "2026-05",
+    "customer_first_startDate": "2021-03", "earlier_customer_titles": ["RevOps Manager"],
+    "move_type": "NEW_MOVE", "new_company_url": "https://www.linkedin.com/company/sample-ltd", "new_title": "VP Operations", "new_startDate": "2026-08",
+    "other_current_roles": [],
     "fit_score": 85, "tier": "A", "fit_breakdown": {"industry": 30, "size": 25, "country": 15, "funding": 20, "seniority": 10},
+    "lastRoundType": "Series B", "lastRoundDate": "2026-06", "flags": [],
     "angle": "...", "updatedAt": "2026-12-02T08:14:00Z"}],
   "still_at_customer": [],
+  "left_outside_window": [{"profile_url": "...", "endDate": "2024-11"}],
+  "role_filtered_out": [],
+  "no_customer_entry": [],
+  "no_current_role": [],
   "history_hidden": [],
   "not_found": [],
   "not_available_on_v3": ["alumni discovery (employee list / person search)"],
-  "credits_estimate": 34,
-  "credits_worst_case": 277,
-  "credits_used": 31
+  "credits_estimate": 40,
+  "credits_worst_case": 337,
+  "credits_used": 38
 }
 ```
 
@@ -106,4 +121,5 @@ Credits: estimate 34 (stored copies; up to 277 if every profile is fetched live)
 | 429 | Back off and retry up to 3 times. |
 | 5xx | Retry once; else mark `retry_later` and continue. |
 | No people supplied | Say alumni discovery is not available on v3 yet; ask for profile URLs or a CRM/CSV export. Make no paid calls. |
+| Supplied person has no `experience[]` entry at the customer URL | List under "No customer entry"; no further calls. |
 | No leavers in window | Say so; suggest a longer `lookback_months` or a wider `role_filter`. |

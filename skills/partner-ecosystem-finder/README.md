@@ -15,7 +15,9 @@ Works: seed expansion via similar companies, profile/post/technology keyword evi
 
 ## Output preview
 
-| Rank | Partner | Size | Ecosystem evidence | Latest keyword post | Open jobs (all roles) | Contact |
-|---|---|---|---|---|---|---|
-| 1 | Acme Consulting | 51-200 | specialties, 3 posts | 2026-12-10 | 14 | Head of Alliances |
-| 2 | Globex Digital | 11-50 | technologies only | — | 0 listed (may recruit elsewhere) | — |
+| Rank | Partner | Size | Evidence tier | Ecosystem evidence | Latest keyword post | Open jobs (all roles) | Contact |
+|---|---|---|---|---|---|---|---|
+| 1 | Acme Consulting | 51-200 | Strong | description, 3 posts | 2026-12-10 | 14 | Head of Alliances |
+| 2 | Globex Digital | 11-50 | Weak | technologies only | — | 0 listed (may recruit elsewhere) | — |
+
+Companies you name are never silently dropped: an HQ outside your country is labelled, and names that cannot be resolved are listed so you can supply the URL.

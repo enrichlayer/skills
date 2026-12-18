@@ -11,6 +11,7 @@ Ranks a cohort of companies by hiring activity. You supply the companies (profil
 - 10 supplied companies: ~10 credits (1 per company profile; domain/name resolution and post scans are free).
 - 2 seeds grown to a 10-company cohort: ~12 credits.
 - Worst case if profiles must be fetched live: +9 each (up to 100 and 120 credits). Not-found companies and errors are free.
+- Optional: +1 per large company if you ask for headcount points that did not fit in the profile answer.
 - The estimate is quoted before running; the report shows the actual total.
 
 ## On v3
@@ -20,4 +21,4 @@ Works: open posting count per company, headcount growth, cohort growth from seed
 | Company | Open postings (all roles) | Demand | Per 100 employees | Annual headcount growth | Keyword hiring posts (90 days) |
 |---|---|---|---|---|---|
 | Acme Example | 42 | High | 6.1 | +18% | 2 (latest 2026-12-09) |
-| Example CFO Labs | 3 | Low | 1.2 | not on file | 0 |
+| Example CFO Labs | 3 | Medium | 1.2 | not on file | 0 |

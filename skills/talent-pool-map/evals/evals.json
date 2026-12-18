@@ -7,9 +7,10 @@
       "get_company_profile"
     ],
     "assertions": [
-      "Quotes about 25 credits (10 x 2 with careerInsight + 5 employer profiles x 1), mentions the +9 per live fetch worst case, and waits for confirmation",
+      "Quotes about 25-45 credits (10 x 2 with careerInsight + 5 employer profiles x 1, plus up to one get_more page per profile), mentions the +9 per live fetch worst case, and waits for confirmation",
       "Calls get_person_profile(profile=..., careerInsight=\"include\") once per supplied profile with no other paid sections",
-      "Derives current employer from experience[] entries with no endDate and groups by company.url",
+      "Picks one primary current role per profile (ongoing experience[] entry whose title equals jobTitle, else the first currentCompanies employer), groups employers by its company.url, and counts other ongoing positions separately",
+      "If experience is named in more, reads one get_more page for that profile; if pages remain unread, counts other affiliations as currentCompanies.length - 1 and flags 'experience partly read'",
       "Calls get_company_profile(url=...) for the top employers and reports companySize.employeeCount and headcountGrowthMetrics",
       "Reports seniority mix, employer and city concentration, tenure, schools and careerInsight.skills as shares of the supplied list",
       "Reports the actual total from summed creditCost"
@@ -34,7 +35,7 @@
     ],
     "assertions": [
       "Calls get_person_profile without careerInsight, at 1 credit each",
-      "Quotes about 8 credits plus the +9 per live fetch worst case",
+      "Quotes about 8-16 credits (including up to one get_more page per profile) plus the +9 per live fetch worst case",
       "Does not call get_company_profile"
     ]
   },
@@ -51,6 +52,21 @@
       "Reports jobs.count per employer as a posting count only and says it gives no titles, so it cannot tell how many openings are for data engineers",
       "Does not attempt a job search or invent open roles; states job search is not available on v3",
       "Uses companySize.employeeCount as total employee profiles, not role headcount"
+    ]
+  },
+  {
+    "id": "tpm-role-category-small-scope",
+    "prompt": "Map these 4 profiles as a tech executive pool, cap 40 credits, quote the estimate first: linkedin.com/in/example-exec-1 through linkedin.com/in/example-exec-4",
+    "expected_tools": [
+      "get_person_profile",
+      "get_company_profile"
+    ],
+    "assertions": [
+      "First line of the answer gives the estimate range, worst case and the 40-credit cap, and proceeds without waiting because the stored range fits",
+      "States the fit rule and tech industry list up front, matches any industries[] entry, and marks exec profiles with an ongoing founder/board/CxO role at a tech employer as borderline rather than out",
+      "Ranks employers on in-scope primary roles, fills spare slots with ongoing affiliations labelled 'affiliation, not primary', and reports employer reach",
+      "If fewer than 3 profiles are in scope, reports each aggregate in 'in scope' and 'all supplied' columns and leads with the fit outcome and the rule change that would widen it",
+      "States how many profiles returned careerInsight.skills"
     ]
   }
 ]

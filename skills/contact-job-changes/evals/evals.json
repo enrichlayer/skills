@@ -8,8 +8,9 @@
     ],
     "assertions": [
       "Quotes a stored-copy estimate (25 + distinct new employers) and the +9 per live fetch worst case, and waits for confirmation without checking a credit balance",
-      "Classifies each as STILL_THERE, PROMOTED, MOVED, or UNVERIFIED from experience[] (no endDate = current) matched on company.url",
-      "Computes stale % excluding UNVERIFIED from the denominator",
+      "Classifies each as STILL_THERE, PROMOTED, TITLE_CHANGED, MOVED, or UNVERIFIED from experience[] (no endDate = current) matched on company.url, paging experience with get_more when it is listed in more",
+      "Computes stale % as (MOVED + PROMOTED + TITLE_CHANGED) excluding UNVERIFIED from the denominator",
+      "Emits the markdown table (with a Left recorded co. column) followed by the JSON block, and without funding requested prints no funding claims",
       "Enriches each distinct new employer once with get_company_profile",
       "Reports the actual total from summed creditCost next to the estimate"
     ]

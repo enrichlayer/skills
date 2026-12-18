@@ -29,19 +29,21 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `search_company_logos` | 0 | Only when `company` is a domain |
 | `search_companies` | 0 | Only when `company` is a name |
 | `get_person_profile` | 1 (no sections) | Verify each alum's `experience[]` |
+| `get_more` | 1 per page (charged like the original lookup) | Needed when `experience` is named in `more` (long careers exceed the 24,000-byte answer) |
 | `get_company_profile` | 1 (no sections) | Current employer `companySize.employeeCountOverTime` and `headcountGrowthMetrics` |
 | `find_work_emails` | 1 (0 when not found) | Opt-in only (`find_email=true`), shortlisted alumni |
 
 Every paid call costs +9 more when the profile has to be fetched live (not looked up in the last 30 days). 404s and errors are free.
 
-Estimate (10 alumni, 5 employer checks):
-- **Stored copies:** profiles 10 × 1 = 10 + employers 5 × 1 = 5 → **~15 credits**.
-- **Worst case (all live):** 15 × 10 = **150 credits**.
-- **Work emails (opt-in):** +1 per shortlisted alum with a candidate found (e.g. 3 shortlisted → up to +3).
+Estimate (N_alumni profiles, N_employers = min(`max_employers_to_check`, alumni who could reach step 5)):
+- **Stored copies:** N_alumni × (1–3) (extra `experience[]` pages) + N_employers × 1. E.g. 10 alumni, 5 employers → **15–35 credits**.
+- **Worst case (all live):** (N_alumni + N_employers) × 10, plus up to 10 per extra `experience[]` page. E.g. 10 + 5 → **150+ credits**.
+- **Work emails (opt-in):** +1 per shortlisted alum with a candidate found.
 - Company resolution by domain or name is free.
 
 Rules:
-- There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before the paid calls.
+- There is no credit-balance tool. Quote the stored-copy range and the live-fetch worst case, and wait for confirmation before the paid calls.
+- If the user pre-approved a budget, proceed only when the stored-copy upper bound fits it; still show the quote first, and stop before any call that would push the running `creditCost` total past the budget.
 - Request no sections on either profile call; the default `maxAgeSeconds` (30 days) is enough. Sum `creditCost` from every answer and report the actual total.
 
 ## Workflow
@@ -50,39 +52,53 @@ Rules:
 2. **Resolve company** (free). If `company` is not a profile URL:
    - Domain: `search_company_logos(q="acme.example")` → keep the match whose `domain.resolved` equals the domain; take `linkedinUrl`.
    - Name: `search_companies(q="Acme")` → pick by domain, location and size; if several match, ask which one.
-3. **Get alumni profiles.** For each of `alumni_urls`: `get_person_profile(profile="<alum_url>")`.
+3. **Get alumni profiles.** For each of `alumni_urls`: `get_person_profile(profile="<alum_url>")`. If `experience` is in `more`, page with `get_more(cursor=...)` until the list is complete; the still-employed check and customer-entry match need the full list. Never reuse a cursor.
 4. **Strict alumni post-filter** on each profile's `experience[]` (normalize URLs: lowercase, strip protocol, `www.`, query, and trailing slash):
    - **Mandatory still-employed check:** drop anyone who still has ANY `experience[]` entry at the customer company URL with no `endDate` (internal movers and current staff).
    - (a) An entry whose normalized `company.url` matches the customer company AND has an `endDate`. Dates are `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; treat a year-only `endDate` as approximate, use mid-year for the month count (clamped to today) and label it `approx (year-only)`. Months since leaving must fall in `left_months_min`–`left_months_max`.
-   - (b) A current role (no `endDate`) at a **different** normalized `company.url`.
+   - (b) A current role (no `endDate`) at a **different** normalized `company.url`. With several ongoing roles, the primary employer is the `experience[]` entry whose title matches `jobTitle` (otherwise the first of `currentCompanies`). Ignore board, advisor, investor, LP and volunteer roles for the headcount check and list them as other current roles.
    - Apply `role_filter` to the `title` of entry (a) and `country` to `location.country`, if given.
    - Drop anyone failing either check (same-name company noise, still employed, or no current role).
-   - Note growth: higher `seniority` or title, `isDecisionMaker` true, or a larger company than their last role at the customer. Use `headline` and `experience[]` — never quote `about` verbatim.
+   - Record `growth = yes | no | unclear` by comparing the primary current role with entry (a), with the evidence:
+     - **yes**: the current role's `startDate` is on or after entry (a)'s `endDate` minus 3 months, AND at least one of: a strictly higher `seniority` tier, a clearly higher title, or `isDecisionMaker` true now and not true on entry (a).
+     - **no**: same or lower level.
+     - **unclear**: the current role started more than 3 months before departure (label `pre-existing concurrent role`), or the fields needed to compare are missing.
+     - Never use `about` as evidence or quote it; evidence comes only from `experience[]` fields and `headline`.
    - `relatedProfiles[]` on these profiles are not alumni: do not treat them as candidates.
-5. **Employer contraction check.** Deduplicate current employer `company.url`s, keep up to `max_employers_to_check`, then per employer:
+5. **Employer contraction check.** Run only for primary employers of alumni with `growth = yes`. If there are none, skip this step, spend nothing, and report `Employers not checked: N (no growth-qualified alumni)`. Deduplicate those `company.url`s, then apply `max_employers_to_check`; per employer:
    - `get_company_profile(url="<employer_url>")`
    - From `companySize.employeeCountOverTime[]`, take the latest point and the point nearest to today − 6 months; show both points' own dates and never interpolate. Delta %: shrinking (< −3%), flat (−3% to +3%), growing (> +3%).
    - If the series has no point within reach of 6 months ago, use `headcountGrowthMetrics.trend` and `quarterlyGrowthRate` (with `lastComputedAt`) and label it so; if neither is on file, mark `unknown`.
-6. **Prioritize.** Rank: shrinking employer + grew in scope > flat employer > growing employer > unknown. Break ties by departure recency inside the window.
+   - If the latest headcount is under 20, show absolute counts and label the trajectory `too_small` (rank as unknown). If the alum's current role at that employer has `seniority` including Owner/Founder OR a `title` containing Founder, Co-Founder, Founding or Owner, flag `founder/owner — contraction signal not applicable`. Never infer founder status from the company `description`. Report a change that falls just outside the 6-month window as context.
+6. **Prioritize** (only alumni with `growth = yes`): HIGH = shrinking employer; MEDIUM = flat; LOW = growing, or unknown / too-small trajectory. Break ties by departure recency inside the window. Alumni with growth `no` or `unclear` go in a separate "Passed window but did not meet growth criterion" section, never in the ranked table.
 7. **Opt-in contact.** Only if `find_email=true`, for shortlisted alumni: take the employer domain from `domain.resolved` on the employer profile (or `experience[].company.websiteUrl`), then `find_work_emails(full_name="<fullName>", domain="<employer_domain>", limit=3)`. Only `valid` candidates are confirmed; label `catchall` as unconfirmed. Never request `personalEmail` or `phoneNumber` without explicit consent.
 
 ## Output Format
 
 ```
-Boomerang candidates — acme.example (left 6–36 months ago) — data as of meta.updatedAt
+Boomerang candidates — acme.example (left 6–36 months ago) — profiles as of <min–max meta.updatedAt>
 | # | Alum | Role at Acme (left) | Current role @ employer | Growth signal | Employer 6m Δ (points) | Priority |
 |---|------|---------------------|-------------------------|---------------|------------------------|----------|
 | 1 | J. Doe | Senior Engineer (2025-03) | Staff Engineer @ globex.example | Senior → Staff | −8% (2026-06-01 → 2026-12-01, shrinking) | HIGH |
 | 2 | A. Lee | PM (approx (year-only) 2024) | Group PM @ initech.example | Decision maker | +1% (2026-06-01 → 2026-11-01, flat) | MEDIUM |
 
+Passed window but did not meet growth criterion:
+- B. Kim — Director (2025-06) → Director @ hooli.example (same level; growth no)
+
 Excluded: 3 (still employed / same-name company / outside window)
-Employers not checked (cap 5): 2
+Did not meet growth: 1
+Employers not checked (cap 5, growth = yes primary employers only): 2
 Not on v3 yet: alumni discovery by person search — list supplied by user
-Credits: estimate ~15 (stored copies; worst case 150 if all live) — actual 15 (sum of creditCost)
+Credits: estimate 15–35 (stored copies incl. experience pages; worst case 150+ if all live) — actual 18 (sum of creditCost, 3 from get_more)
 Work emails: j.doe@globex.example (valid); A. Lee: catchall only (unconfirmed)
 ```
 
-Also provide a CSV with `name, profile_url, left_date, months_since_left, current_title, current_employer_url, employer_delta_6m, delta_from_date, delta_to_date, priority, updated_at`.
+When nobody ranks, replace the table with the line `No ranked candidates` and keep the remaining sections.
+
+Also provide a CSV with one row per input alum: `name, profile_url, status, exclusion_reason, left_date, months_since_left, current_title, current_employer_url, employer_delta_6m, trajectory, delta_from_date, delta_to_date, growth, priority, person_updated_at, employer_updated_at`. `left_date` exactly as returned; `months_since_left` a whole number; `employer_delta_6m` numeric only. Use only these values, with no extra text (leave blank when not applicable):
+- `status`: `ranked | passed_window_no_growth | excluded | not_found | unavailable`
+- `exclusion_reason`: `still_employed | no_customer_entry | outside_window | no_current_role | filter`
+- `trajectory`: `shrinking | flat | growing | too_small | unknown`
 
 ## Error Handling
 

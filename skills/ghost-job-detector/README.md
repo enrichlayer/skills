@@ -15,8 +15,8 @@ Checks whether a company's open job postings look like real, active hiring or st
 
 | Scenario | Credits (stored copy) | Worst case (live fetch) |
 |---|---|---|
-| Per company (URL, domain or name) | 1 | 10 |
-| 10 companies by domain | 10 | 100 |
+| Per company (URL, domain or name) | 1 (2–3 for large companies whose headcount history must be paged) | 10 + paging |
+| 10 companies by domain | 10–30 | 100 + paging |
 | Pasted posting details | 0 | 0 |
 | Opt-in joiner check, per supplied profile | 1 | 10 |
 
@@ -29,5 +29,6 @@ Domain lookup and company posts are free. There is no balance check: the skill q
 |---|---|---|---|---|---|
 | acme.example | 48 | 92d (pasted) | 200+ (pasted) | −4% | EVERGREEN / STALLED SIGNAL |
 | globex.example | 4 | — | — | +9% | LIKELY ACTIVE HIRING |
+| hooli.example | 1,000 (possibly capped) | — | — | +2.4% after a step change | GROWING, HIRING UNCONFIRMED |
 | initech.example | 0 | — | — | +1% | NO POSTINGS LISTED (insufficient data) |
 ```

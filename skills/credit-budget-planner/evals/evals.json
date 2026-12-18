@@ -4,11 +4,11 @@
     "prompt": "How many credits would it take to find 100 Heads of Data in the UK and get their work emails?",
     "expected_tools": [],
     "assertions": [
-      "States that person search is not available on v3 yet and asks for a list of profile URLs (CSV or CRM export) instead",
+      "States that person search is not available on v3 yet and asks for a list of profile URLs (CSV or CRM export), or full names + company domains for emails only, instead",
       "Does not invent a search step, guess profile URLs, or add paid calls to replace person search",
-      "Prices get_person_profile with workEmail=\"include\" at 1 base + 1 per work email returned: 100 best, 160 expected, 200 stored worst for 100 people",
-      "States the live-fetch worst case separately (+9 per profile, 1,100 total)",
-      "Prices find_work_emails at 1 per call and 0 when the person is not found",
+      "Prices get_person_profile with workEmail=\"include\" at 1 base + 1 per work email returned, uncapped: 100 best, 160 expected, 600 stored worst for 100 people (assuming up to 5 per person)",
+      "States the live-fetch worst case separately (+9 per profile, 1,500 total)",
+      "Prices find_work_emails at 1 per call and 0 when the person is not found, and offers find_work_emails(limit=1) alone from names + domains (0–1 per person, no live surcharge) first, and base profile + find_work_emails(limit=1) as the capped route (2 stored / 11 live per person)",
       "Does not execute any paid tool"
     ]
   },
@@ -31,7 +31,7 @@
     "assertions": [
       "Prices get_company_profile with funding=\"include\" at 1 base + 1 only when funding returns data: 400 best, 640 expected, 800 stored worst",
       "States the live-fetch worst case separately (+9 per company, 4,400 total)",
-      "Uses the user-stated 600 as the budget, says the balance cannot be read on v3, and proposes about 300 companies as affordable at the stored worst case",
+      "Uses the user-stated 600 as the budget, says the balance cannot be read on v3, and gives the verdict \"does not fit\" at the worst case, and proposes about 300 companies as affordable stored / about 54 live",
       "Notes that extra=\"include\" alone gives funding.summary.totalFundingAmountUsd when only total funding is needed"
     ]
   },
@@ -64,6 +64,20 @@
       "States that school profiles and student lists are not available on v3 yet",
       "Does not invent an alternative tool or price a workaround",
       "Offers to price get_person_profile calls on profile URLs the user supplies"
+    ]
+  },
+  {
+    "id": "planner-no-execution-with-real-urls",
+    "prompt": "I have 40 credits. Plan: one Head of Data at each of 4 companies, with work emails. Here are 3 sample profile URLs to price. Show me the estimate first.",
+    "expected_tools": [],
+    "assertions": [
+      "Calls no Enrich Layer tool; the sample URLs are counted, not fetched",
+      "Prices the target plan as its own rows (4 profile calls + up to 4 find_work_emails, noted as requiring user-supplied profile URLs) and runs the 40-credit budget check on it",
+      "Does not double-count gap fill: worst per person is max(1 + 5, 2) = 6, so 24 stored / 60 live, with a 40-credit all-live minimum",
+      "Treats live as plausible for the new user-supplied profiles and gives a three-state verdict (fits only if served from storage), quoting each route as stored / live (e.g. capped 8 / 44)",
+      "Offers find_work_emails(limit=1) alone from names + company domains (at most 4, no live surcharge) as the cheapest route",
+      "Prices the 3 sample URLs as a separate labelled scenario",
+      "Ends with the estimate and asks for confirmation before anything runs"
     ]
   }
 ]

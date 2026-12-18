@@ -16,7 +16,13 @@ It works on the companies you list; it does not discover companies by itself. Yo
 
 ## Output preview
 
+Each company gets a one-line verdict first. Post mentions are split into announced expansion (office, hub, entity, launching in the place), hiring mentions (roles in the place, which may mean staff are already there), and incidental mentions (event stops, customer stories), with a short quote. Announced entry ranks above hiring.
+
 | Company | Office in GB? | Geo postings (supplied) | Post mentions | Open postings (all geos) | Signal |
 |---|---|---|---|---|---|
-| Acme | No | 4 | 2 | 37 | NO OFFICE + GEO POSTINGS |
+| Acme | No | 4 | 2 announced: "opening our London hub" | 37 | NO OFFICE + GEO POSTINGS |
+| Initech | None listed (remote-first / profile may lag) | — | 1 announced; 2 incidental | 15 | NO OFFICE + EXPANSION ANNOUNCED |
+| Hooli | No | — | 1 hiring: "open roles in Dublin, London…" | 210 | NO OFFICE + HIRING MENTION |
 | Globex | Yes (London) | — | 5 | 120 | HAS OFFICE |
+
+Geo postings, local staff and lead columns are omitted when you don't supply that data.

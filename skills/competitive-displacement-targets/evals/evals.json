@@ -8,7 +8,8 @@
       "get_person_profile"
     ],
     "assertions": [
-      "Resolves domains with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
+      "Resolves domains with search_company_logos (free); among matches whose domain.resolved equals the domain, keeps the one whose linkedinUrl slug or companyName equals the domain's name label, not the first or largest",
+      "Pages experience[] with get_more when it is listed in more, or marks that contact 'not checked (experience list not read)', never 'none found'",
       "Calls get_person_profile(profile=<url>) only for the supplied URLs, with no use_cache or other unlisted parameters",
       "Keeps only leaders whose experience[] entry with no endDate has a company.url matching the account URL",
       "Computes days in role from experience[].startDate and the run date, marking month or year precision",
@@ -38,7 +39,8 @@
     ],
     "assertions": [
       "States that job postings are not available on v3 yet and reports jobs.count only as an open-posting count, never as titles or migration evidence",
-      "Reads posts with get_company_posts(url=..., page=1, pageSize=50) or less, free, within the lookback window",
+      "Reads posts with get_company_posts(url=..., page=1, pageSize=50) or less, free, within the lookback window, up to 10 pages; labels Signal C 'partially checked through <date>' if the cap is hit first",
+      "Does not count the account's own product marketing, customer stories or events as migration evidence",
       "Quotes matching post wording (20 words or fewer) with its publishedDate and url",
       "Checks products.items[] and technologies.items[] for the incumbent and reports absence as 'not on file'"
     ]
@@ -56,7 +58,7 @@
       "Applies the documented 0-100 score and Open now / Opening / Monitor windows",
       "Every signal cites a date (startDate, publishedDate or meta.updatedAt)",
       "Marks unavailable or not-checked signals separately from absent signals",
-      "Quotes about 18 credits for 3 accounts x 5 contacts from stored copies, with a live-fetch worst case of 180, and waits for confirmation",
+      "Quotes about 18 credits for 3 accounts x 5 contacts from stored copies (up to 33 if experience lists must be paged), with a worst case of 330 when every profile is fetched live and paged, and waits for confirmation",
       "Reports the actual total as the summed creditCost"
     ]
   }

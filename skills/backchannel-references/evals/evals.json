@@ -8,12 +8,14 @@
     ],
     "assertions": [
       "Calls get_person_profile(profile=...) for the candidate without paid sections",
-      "Builds the pool from recommendations[] with a url and relatedProfiles[], deduped and capped at max_verifications",
-      "Quotes the stored-copy estimate (about 13 credits) and the live-fetch worst case before the colleague batch and waits for confirmation",
-      "Keeps a colleague only if an experience[] entry's normalized company.url equals the target employer URL",
+      "Builds the pool from recommendations[] with a url and only those relatedProfiles[] whose headline names a target employer, deduped and capped at max_verifications without padding; lists the other related profiles as not checked",
+      "Quotes the stored-copy estimate (candidate 2 + employers N + colleagues 2 x M) and the live-fetch worst case before the colleague batch and waits for confirmation",
+      "Pages experience[] with get_more when it is named in more, and stops paging a colleague once a target-employer entry is found or the page ends before the candidate's earliest target start",
+      "Keeps a colleague only if an experience[] employment entry's normalized company.url equals the target employer URL; instructor, advisor, investor and similar entries go to 'Affiliated, not a co-worker' and out of the headline count",
       "Computes overlap months from startDate and endDate, treating a missing endDate as ongoing",
       "Buckets each reference as senior, same-level, junior, or cross-functional (title-inferred) and labels relationships as inferred",
-      "Reports the actual total from summed creditCost"
+      "Reports the actual total from summed creditCost",
+      "Closes with the line that employee list and person search are not on v3 yet, asking for colleague profile URLs for the employers"
     ]
   },
   {
@@ -51,7 +53,7 @@
     "assertions": [
       "Says plainly that person search and employee lists are not available on v3 yet and asks for colleague profile URLs instead",
       "Does not work around the missing search with guessed profile URLs, invented names, or extra paid calls",
-      "Treats the year-only endDate as YYYY-12, clamps any future end to today, and labels the overlap \"approx (year-only)\""
+      "Treats the year-only endDate as YYYY-12, clamps any future end to today, and labels the overlap \"approx (year-only)\" (or \"approx (possibly year-only)\" when the date arrives as YYYY-12-31 or a start as YYYY-01-01), consistently in table and JSON"
     ]
   },
   {
@@ -62,7 +64,8 @@
       "get_company_profile"
     ],
     "assertions": [
-      "Takes the companySize.employeeCountOverTime point nearest the overlap midpoint and shows that point's own date, without interpolating",
+      "Takes the companySize.employeeCountOverTime point nearest each reference's own overlap midpoint, inside the overlap window, and shows that point's own date without interpolating; otherwise sets headcount_near_overlap to null with a note",
+      "Does not page employeeCountOverTime with get_more when companySize.range is already above 300",
       "Flags references at the >300-employee employer as 'large employer' unless their function matches the candidate's",
       "Verifies each user-supplied URL with get_person_profile and applies the company.url filter"
     ]

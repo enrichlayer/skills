@@ -10,6 +10,9 @@
     "assertions": [
       "Resolves each domain with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
       "Quotes ~1 credit per company (2 total) and mentions the worst case of 10 per company if fetched live; no balance check",
+      "If employeeCountOverTime is named in `more`, adds ceil(items/680) get_more credits per company to the quote before paging, and itemises profile and paging credits in the Credits line",
+      "Flags a step change when one step accounts for more than half of the 6m Δ, reports and classifies on the post-step Δ, and does not guess its cause",
+      "A positive 6m Δ (above +2%) with postings but no pasted posting and no hiring post in 30 days is labelled GROWING, HIRING UNCONFIRMED",
       "Reads jobs.count and computes the 6m headcount change from the companySize.employeeCountOverTime points nearest today and 6 months ago, showing each point's own date",
       "Does not claim jobs.count can be filtered to engineering roles or gives titles",
       "Frames each classification as a likelihood, not proof, with backfill and recruiting-elsewhere caveats, and reports the actual total from summed creditCost"

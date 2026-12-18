@@ -9,9 +9,12 @@
     ],
     "assertions": [
       "Quotes about 10 credits from stored copies, mentions the live-fetch worst case of 100, and asks for confirmation",
-      "Resolves names and domains with the free search tools and pre-filters on employeeCount and location.country before paid calls, reporting dropped counts",
+      "Resolves names and domains with the free search tools, falling back from search_company_logos to search_companies on a miss, and reports unresolved rows instead of guessing URLs",
+      "Notes when several pages share a domain and which one was profiled",
+      "Keeps user-supplied companies with a non-US HQ, labelled 'HQ outside US', instead of dropping them",
       "Calls get_company_profile with activities=\"include\" and no paid sections",
-      "Matches Salesforce in description, specialties, categories, technologies and activities.posts and ranks companies with evidence first",
+      "Matches Salesforce in description, tagline, specialties, categories, technologies and activities.posts, ranks by the evidence tiers and shows an Evidence tier column",
+      "Reports post misses as no keyword in post excerpts with the count and date range scanned, and adds no aliases the user did not supply",
       "Shows jobs.count as all open postings, not as Salesforce jobs, and reports 0 as possibly recruiting elsewhere",
       "Reports the actual total from summed creditCost"
     ]

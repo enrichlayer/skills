@@ -7,9 +7,10 @@
     ],
     "assertions": [
       "Calls get_person_profile(profile=..., careerInsight=\"include\", activities=\"include\") once per supplied URL, 8 calls, with no maxAgeSeconds override",
-      "Quotes an estimate of 16 credits from stored copies plus a live-fetch worst case of 88, and waits for confirmation because there are more than five paid calls",
-      "Does not call a credit-balance tool; reports the actual total from summed creditCost",
-      "Reads the current role from the experience[] entry with no endDate rather than experience[0]",
+      "Quotes an estimate of 16 credits from stored copies plus a live-fetch worst case of 88 and a separate paging line (+8 budgeted at 1 per page, +16 upper bound) for left-out experience[], and waits for confirmation because there are more than five paid calls",
+      "Does not call a credit-balance tool; reports the actual total from summed creditCost, with get_more pages on a separate line",
+      "Reads the primary current role from the ongoing experience[] entry matching jobTitle and currentCompanies[0] rather than experience[0]",
+      "Marks components whose source field is not on file as n/s and excludes them from the denominator instead of scoring 0",
       "Outputs a ranked table and CSV tracker with meta.updatedAt per row"
     ]
   },
@@ -48,6 +49,22 @@
       "States that v3 has no school profiles or alumni lists and verifies only the supplied profiles",
       "Marks each row VERIFIED or UNCONFIRMED from education[].school.url and degreeName",
       "Checks location.city / location.country locally rather than as a search filter"
+    ]
+  },
+  {
+    "id": "talent-shortlist-exec-common-score",
+    "prompt": "Rank these 3 profiles for a Chief Technology & Product Officer role, prefer people based in Washington, and keep it under 30 credits: <3 executive profile URLs>",
+    "expected_tools": [
+      "get_person_profile"
+    ],
+    "assertions": [
+      "Calls get_person_profile with activities=\"exclude\" for this C-level brief and marks Activities n/s up front",
+      "Budgets paging at 1 credit per page (+3 to +6, upper bound 2 per page), treats the 30-credit cap as confirmation up to the cap, states in both the estimate and the footer whether the live worst case including paging exceeds it, and stops to ask before any call that would cross it",
+      "Matches Washington against location.state and uses location match > unconfirmed > outside as the first tie-breaker, not a filter",
+      "Classifies Founder + Board/Chair or VC Partner titles as board/investor (Founder + CEO/CTO/President as operating) and says which reading was applied in the Role cell",
+      "Scores Tenure fit 0 labelled \"no current operating role\" for board/investor-only candidates, marks Progression n/s for a single operating entry after excluding board/trustee/investor entries, and caps out-of-function step-ups at 15 labelled \"adjacent-function progression\"",
+      "Ranks by common_score when denominators differ, shows the normalised score as a secondary column, and when tied names in the first line the tie-breaker that decided the order (falling back to normalised score, then the user's order)",
+      "Delivers the table, a subscores table and a footer with a per-call creditCost list"
     ]
   },
   {

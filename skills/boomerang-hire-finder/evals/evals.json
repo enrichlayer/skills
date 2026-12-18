@@ -8,10 +8,13 @@
     ],
     "assertions": [
       "Calls get_person_profile(profile=...) for each supplied URL with no sections, at 1 credit each from storage",
-      "Quotes about 15 credits for stored copies (10 profiles + 5 employers) and mentions the live-fetch worst case of 150, then waits for confirmation",
+      "Quotes a stored-copy range of about 15–35 credits (10 profiles at 1–3 each incl. get_more experience pages + 5 employers) and mentions the live-fetch worst case of 150+, then waits for confirmation",
+      "Pages experience[] with get_more when it is named in more, never reusing a cursor",
+      "Ranks only alumni with growth yes (HIGH shrinking, MEDIUM flat, LOW growing/unknown) and lists growth no/unclear alumni separately",
       "Does not claim to check a credit balance",
       "Drops anyone who still has any experience[] entry at the Acme URL with no endDate",
-      "Calls get_company_profile(url=...) per employer and computes the 6-month delta from companySize.employeeCountOverTime points, showing both points' dates without interpolating",
+      "Calls get_company_profile(url=...) only for primary employers of growth-yes alumni (none → skips the step at 0 credits) and computes the 6-month delta from companySize.employeeCountOverTime points, showing both points' dates without interpolating",
+      "Sets growth yes only when the current role started no earlier than 3 months before the customer endDate and shows a higher seniority tier, higher title, or newly true isDecisionMaker; a current role that predates departure is unclear (pre-existing concurrent role); never uses about as evidence",
       "Reports the actual total from the summed creditCost"
     ]
   },

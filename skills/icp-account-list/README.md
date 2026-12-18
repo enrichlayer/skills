@@ -9,9 +9,9 @@ Takes your list of candidate companies (or a few seed customers whose similar co
 - "ICP to outreach: rank these 5 payroll companies, verify the VP Finance profiles I pasted, and draft emails."
 
 ## Credit estimate
-Up to 3 credits per account for a stored profile: 1 base + 1 for funding + 1 for extra data (each section charged only when it returns data). Growth (from the headcount-over-time series) and open postings come from the same profile at no extra cost; resolving names and domains is free. Seeds cost 1 each. 10 accounts ≈ 30 credits; worst case ≈ 120 if every profile has to be fetched live (+9 each).
+Up to 4 credits per account for a stored profile: 1 base + 1 for funding rounds + 1 for extra data (the funding total), each charged only when it returns data, plus 1 when the headcount-over-time series is too long for the first answer and has to be read separately. Open postings come from the same profile at no extra cost; resolving names and domains is free. Seeds cost 1 each. 10 accounts ≈ 40 credits at most; worst case ≈ 130 if every profile has to be fetched live (+9 each).
 
-Opt-in stages: `include_buyers=true` adds 1 credit per buyer profile (2 when you give only a name and it is resolved via work email); `draft_outreach=true` writes drafts from data already fetched (0 credits); `find_email=true` adds 1 per buyer (free when nobody is found). 10 accounts with 5 buyers and emails ≈ 40 credits, up to 175 if everything is fetched live. You confirm before every paid stage, and the run ends with the actual credits charged.
+Opt-in stages: `include_buyers=true` adds 1 credit per buyer profile (2 when you give only a name and it is resolved via work email); `draft_outreach=true` writes drafts from data already fetched (0 credits); `find_email=true` adds 1 per buyer (free when nobody is found). 10 accounts with 5 buyers and emails ≈ 50 credits, up to 185 if everything is fetched live. You confirm before every paid stage, and the run ends with the actual credits charged.
 
 Zero postings show as "0 postings on company profile (may recruit elsewhere)", not "not hiring". Growth scoring uses the same bands as `account-prioritizer`.
 
@@ -19,9 +19,9 @@ Zero postings show as "0 postings on company profile (may recruit elsewhere)", n
 
 ## Output preview
 
-| Rank | Company | 6m growth | Open postings | Score | As of |
-|---|---|---|---|---|---|
-| 1 | Example Ledger | +32% (2026-06-01 → 2026-12-01) | 14 | 100 | 2026-12-15 |
-| 2 | Sample Freight | +11% (2026-06-01 → 2026-12-01) | 0 postings on company profile (may recruit elsewhere) | 40 | 2026-12-15 |
+| Rank | Company | 6m growth | Trend | Open postings | Score | As of |
+|---|---|---|---|---|---|---|
+| 1 | Example Ledger | +32% (2026-06-01 → 2026-12-01) | growing | 14 | 100 | 2026-12-15 |
+| 2 | Sample Freight | +11% (2026-06-01 → 2026-12-01) | stable | 0 postings on company profile (may recruit elsewhere) | 40 | 2026-12-15 |
 
 Dropped 2 rows: HQ outside US.

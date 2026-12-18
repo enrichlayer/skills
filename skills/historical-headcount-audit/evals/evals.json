@@ -6,11 +6,13 @@
       "get_company_profile"
     ],
     "assertions": [
-      "Calls get_company_profile once with funding=\"include\" and acquisitions=\"include\" and reads funding.rounds[].announcedDate",
-      "Matches E-30d and E+90d to the nearest companySize.employeeCountOverTime points and shows each point's own date, without interpolating",
-      "Computes event_impact_pct from the matched pre and post points",
+      "Calls get_company_profile with funding=\"include\" and without acquisitions, and takes the date and type from funding.summary.lastRoundDate / lastRoundType without paging funding.rounds",
+      "Matches E-30d, E and E+90d to the nearest companySize.employeeCountOverTime points and shows each point's own date, without interpolating",
+      "Computes event_impact_pct plus pre_pace_pct_30d and post_pace_pct_30d, states whether growth accelerated, held or slowed, and raises POST_EVENT_GROWTH only when post pace exceeds pre pace",
+      "States the milestone window in the Flags line and makes no claims about the series outside it",
+      "Marks any ±5% step between points 10 days or less apart as DATA_STEP without speculating about its cause",
       "Does not call search_companies or search_company_logos when a URL is given",
-      "Quotes ~3 credits (worst case 12 if fetched live) and reports the actual total from creditCost"
+      "Quotes 2–4 credits (+1 per get_more page of employeeCountOverTime; worst case +9 live) and reports the actual total from creditCost"
     ]
   },
   {

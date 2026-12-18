@@ -70,5 +70,20 @@
       "Fails open on HTTP 429 from validate_email so corporate signups still autofill",
       "Labels industry from the primary industries[] entry of get_company_profile consistently"
     ]
+  },
+  {
+    "id": "autofill-ambiguous-domain-person-404",
+    "prompt": "A verified user signed up with sam.k@microsoft.com. Pre-fill their form; the person lookup may not find them.",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
+    ],
+    "assertions": [
+      "Among matches whose domain.resolved equals microsoft.com, picks the highest employeeCount and never selects on domain.original",
+      "Records company_match=\"ambiguous_resolved_by_headcount\" with the candidate count, and does not suggest company_location unless candidates differ in location.country",
+      "On a person 404, sets person_status=\"not_found\" with no error key and status=\"partial\"",
+      "Shows As of as the company meta.updatedAt suffixed with (company)"
+    ]
   }
 ]

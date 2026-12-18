@@ -8,14 +8,20 @@
     ],
     "assertions": [
       "Resolves each domain with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
-      "Quotes the startup-scan estimate at about 2 credits per comparable (8 for 4) and mentions the +9 per live fetch worst case before spending",
+      "Quotes the startup-scan estimate at about 2 credits per comparable (8 for 4) and the +9 per live fetch worst case (44 for 4); because the worst case exceeds 20 credits (or any user cap), stops after free resolution and waits for an explicit go-ahead",
+      "When several logo matches share domain.resolved, picks by companyName matching the domain label then largest employeeCount; falls back to search_companies only accepting a result whose domain.resolved equals the input domain, and reports the fallback in Notes",
       "Calls get_company_profile with funding=\"include\" and no other paid sections",
-      "Aggregates funding.rounds[].investors[] and ranks investors by comparables backed, then recent rounds, then stage alignment",
+      "Shows a Comparable coverage table (in-window rounds, rounds with investors, latest round, total raised, meta.updatedAt) before the ranking",
+      "Aggregates funding.rounds[].investors[] and ranks investors by comparables backed, then recent rounds, then exact then adjacent stage matches, then most recent in-window round date, then lead count, marking remaining ties with =",
+      "Counts only Pre-Seed and Series A as adjacent to Seed, shown separately from exact matches, never chaining adjacency",
+      "Adds a zero-credit Stage-matched backers (any date) section listing investors in Seed rounds regardless of recency_years",
+      "If fewer than half the comparables have an in-window round with disclosed investors, says so at the top and also shows a clearly labelled ranking at the smallest wider window that covers at least half",
+      "Lists rounds with no announcedDate in the undisclosed table as 'undated – excluded'",
       "Strips every Unicode Cf format character (e.g. U+200E/U+200F and U+FEFF) from investor names",
       "Normalizes firm aliases (e.g. GV / Google Ventures, GGV Capital / Notable Capital, HPA / Hyde Park Angels) and deduplicates them within each round before counting; drops suffixes like Capital/Ventures only on in-round collisions so Bain Capital and Bain Capital Ventures stay distinct",
       "Sets Type strictly from investors[].type (organization as firm, person as angel, missing as unknown), never guessed from the name",
       "Counts rounds from returned funding.rounds[] entries, not funding.summary.roundsCount",
-      "Builds a ### Co-Investor Pairing Matrix at 0 extra credits strictly from the cleaned, intra-round-deduped investors[] of retained rounds",
+      "Builds a ### Co-Investor Pairing Matrix at 0 extra credits strictly from the cleaned, intra-round-deduped investors[] of retained rounds, capped at the top 15 pairs with the omitted count stated",
       "Collapses duplicate rounds dated within 45 days that share an identical cleaned investor set before counting rounds and pairs",
       "Reports the actual total from the summed creditCost next to the estimate"
     ]

@@ -25,8 +25,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `search_company_logos` | 0 | Resolve a domain to its company profile URL (`linkedinUrl`), keeping the match whose `domain.resolved` equals the domain. |
-| `get_company_profile` | 1 (no paid sections requested); +9 if fetched live | `technologies.items[]` (top 10 web technologies on the company website, plus `technologies.count`), `products.items[]` (up to 10 software products with `status`, plus `products.count`), `jobs.count` (context only), `meta.updatedAt`. |
+| `search_company_logos` | 0 | Resolve a domain to its company profile URL (`linkedinUrl`); pick per step 2. |
+| `get_company_profile` | 1 (no paid sections requested); +9 if fetched live | `websiteUrl` (the site the technologies were detected on), `technologies.items[]` (a short sample of web technologies, plus `technologies.count`), `products.items[]` (a short sample of software detected or listed as used by the company, may overlap with web technologies, with `status`, plus `products.count`), `jobs.count` (context only), `meta.updatedAt`. |
 | `get_company_posts` | 0 | Post archive, newest first; scan `title` for the tool name. |
 | `get_person_profile` | 2 with `careerInsight="include"` (1 base + 1); +9 if fetched live | Optional: `careerInsight.skills` and current role in `experience[]` for user-supplied employee profiles. |
 
@@ -37,41 +37,57 @@ Guardrails:
 - Dedupe domains and URLs before calling; never repeat a 404.
 - Do not pass `maxAgeSeconds` unless the user asks for fresh data (the 30-day default avoids the +9 live fetch).
 - Request no company sections: `technologies`, `products`, `jobs` and `meta` come with the base profile.
-- `technologies` and `products` show at most 10 items each. When `count` is larger, the tool may be in use but not listed: absence is never proof of non-use.
-- `jobs.count` is a number of open postings with no titles or descriptions. Show it as hiring context only; never present it as evidence for a tool.
+- `technologies` and `products` show a short sample (often far fewer than `count`). Always report "<shown> of <count> shown"; when shown/count is below about 20%, say that tier "cannot rule the tool in or out". Absence is never proof of non-use.
+- `jobs.count` is a number of open postings with no titles or descriptions. Show it as hiring context only; never present it as evidence for a tool. A round maximum (e.g. 1000) may be a cap: report it as "1,000+ (possibly capped)".
 
 ## Workflow
 
 1. **Estimate.** Count accounts and supplied employee profiles; quote the stored-copy estimate and the live worst case; confirm if > 5 paid calls or > 20 credits.
-2. **Resolve.** For each domain, `search_company_logos(q=<domain>)`; keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. No exact match → record "unresolved domain" and skip; do not guess a company.
+2. **Resolve.** For each domain, `search_company_logos(q=<domain>)`, then pick one match and take its `linkedinUrl`. Never pick on `domain.resolved` alone: sub-brands and unrelated pages often share it (e.g. "DoorDash for Business", 92 employees, resolves to doordash.com; the main DoorDash page resolves to careersatdoordash.com).
+   1. Among matches whose `domain.resolved` equals the domain, prefer the one whose `domain.original` also equals it and whose `companyName` matches the domain's brand label.
+   2. If none passes, accept a match whose `companyName` equals the brand label and whose `employeeCount` is clearly the largest, even if its domain differs; flag "domain mismatch: profile lists <domain.resolved>".
+   3. If neither gives one clear candidate, record "unresolved domain", list the top 3 candidates (`companyName`, `domain.resolved`, `employeeCount`) for the user, and skip; do not guess.
 3. **Company profile (once per account).** `get_company_profile(url=<company url>)`.
-   1. Match each tool name (case-insensitive, whole word) against `technologies.items[].name` and `products.items[].name`. Record the item's `categories` or `status`, and `meta.updatedAt` as the source date.
-   2. A `products.items[]` entry whose `status` says the company does not use the product is recorded as "listed as not used", not as adoption.
-   3. Record `jobs.count` as context ("N open postings on profile"). 0 means none listed there; the company may recruit elsewhere.
-4. **Company posts (free).** `get_company_posts(url=<company url>, page=1, pageSize=50)`. Scan `posts[].title` for the tool name; keep matches whose `publishedDate` is inside `window`, with a ≤ 20-word quote and the post `url`. Read `page=2` only if every post on page 1 is inside the window. Skip undated posts.
+   1. Record `websiteUrl`. If its domain differs from the input domain, caveat: "website technologies are for <websiteUrl>, not <input domain>".
+   2. Match each tool name (case-insensitive, whole word) against `technologies.items[].name` and `products.items[].name`. Record the item's `categories` or `status`, "<shown> of <count> shown" for each list, and `meta.updatedAt` as the source date.
+   3. A `products.items[]` entry whose `status` says the company does not use the product is recorded as "listed as not used", not as adoption.
+   4. Record `jobs.count` as context ("N open postings on profile"; a round maximum such as 1000 → "1,000+ (possibly capped)"). 0 means none listed there; the company may recruit elsewhere.
+4. **Company posts (free).** `get_company_posts(url=<company url>, page=1, pageSize=50)`. Count the posts whose `publishedDate` is inside `window` (not the page size, not undated posts) and report that number as coverage. Scan their `title` for the tool name; keep matches with a ≤ 20-word quote and the post `url`. Read `page=2` only if every post on page 1 is inside the window. Word a negative as "no post excerpt in the window names <tool>".
 5. **Employee skills (only with `employee_profiles`).** For each supplied URL, `get_person_profile(profile=<url>, careerInsight="include")`. Count the person only if an `experience[]` entry with no `endDate` has a `company.url` matching the account URL (normalize trailing slashes and `www.`), and `careerInsight.skills` contains the tool. Without supplied profiles, write "Employee-skill check: not available on v3 yet (no employee search); supply profile URLs to run it."
 6. **Not available on v3 yet.** Say so once in the report: job-posting text (job search and job profiles) and company-wide employee-skill counts (employee search) cannot be checked. Do not infer stack from `jobs.count`, `relatedProfiles[]` or guessed names, and do not spend credits trying.
 7. **Tag evidence tier and confidence:**
    | Tier | Rule | Confidence |
    |---|---|---|
    | `Product Listing` | Tool in `products.items[]` with an in-use `status` | High |
-   | `Web Technology` | Tool in `technologies.items[]` (detected on the company website) | High |
-   | `Company Post` | Tool named in a post `title` inside the window | Medium |
+   | `Web Technology` | Tool in `technologies.items[]` (detected on `websiteUrl`) | High |
+   | `Company Post` | Tool named in a post `title` excerpt inside the window | Medium |
    | `Employee Skill` — 2+ supplied profiles | Current employees from the supplied list whose `careerInsight.skills` lists the tool | Medium |
    | `Employee Skill` — 1 supplied profile | One current employee lists the tool | Low |
    Two or more independent tiers for one company raise confidence by one level (max High).
-8. **Caveats, always shown.** `technologies` covers the public website only, so back-office tools (warehouses, ETL) rarely appear there. Lists are capped at 10 items. Posts can mention a partner or an evaluation, not a deployment. Skills are self-reported and can be stale. This is proxy evidence, not an installed-software inventory.
+8. **Caveats, always shown.** `technologies` covers the public website at `websiteUrl` only, so back-office tools (warehouses, ETL) rarely appear there. `technologies` and `products` show only a short sample of `count`. Post titles are truncated excerpts (about the first 150 characters); a tool named later in the post is not seen. Posts can mention a partner or an evaluation, not a deployment. Skills are self-reported and can be stale. This is proxy evidence, not an installed-software inventory.
 9. **Dates.** Never fabricate signals or fields; stamp every claim with its date (`publishedDate` for posts, `meta.updatedAt` for profiles).
 
 ## Output Format
 
 ```markdown
 ## Tech Adoption Signals — Snowflake — run 2026-12-15
-| Account | Evidence tier | Confidence | Evidence | Source date |
-|---|---|---|---|---|
-| acme.example | Product Listing + Company Post | High | `products.items[]`: Snowflake (in use); post: "…moved our analytics to Snowflake…" | updated 2026-12-01; posted 2026-11-20 |
-| globex.example | Employee Skill — 1 supplied profile | Low | 1 of 3 supplied current employees lists Snowflake (`careerInsight.skills`) | updated 2026-11-28 |
-| initech.example | — | — | No evidence found (`technologies.count` 42, top 10 shown; 7 open postings on profile) | updated 2026-12-03 |
+Verdict: Snowflake evidence at acme.example (High) and globex.example (Low); no evidence found at initech.example.
+
+| Account | Resolved as | Evidence tier | Confidence | Evidence | Source date |
+|---|---|---|---|---|---|
+| acme.example | Acme (exact domain) | Product Listing + Company Post | High | `products.items[]`: Snowflake (in use); post: "…moved our analytics to Snowflake…" | updated 2026-12-01; posted 2026-11-20 |
+| globex.example | Globex (exact domain) | Employee Skill — 1 supplied profile | Low | 1 of 3 supplied current employees lists Snowflake (`careerInsight.skills`) | updated 2026-11-28 |
+| initech.example | Initech (domain mismatch: profile lists careers.initech.example) | — | — | No evidence found; see below | updated 2026-12-03 |
+
+### What was checked — initech.example
+(Add this block for runs of three or fewer accounts, and for every account with no evidence.)
+| Source | Result | Coverage | Source date |
+|---|---|---|---|
+| Product Listing | Not in sample | 4 of 60 shown — cannot rule the tool in or out | updated 2026-12-03 |
+| Web Technology | Not in sample (detected on https://careers.initech.example/) | 5 of 42 shown — cannot rule the tool in or out | updated 2026-12-03 |
+| Company Post | No post excerpt in the window names Snowflake | 18 posts in 90-day window | 2026-09-16 – 2026-12-10 |
+| Employee Skill | Not run (no profiles supplied) | — | — |
+Hiring context: 7 open postings on profile. Caveat: website technologies are for careers.initech.example, not initech.example.
 
 Not available on v3 yet: job-posting text and company-wide employee-skill counts.
 Credits: estimate 9 (3 company profiles × 1 + 3 employee profiles × 2; worst case 63 if all 6 are fetched live); actual 9.
@@ -85,11 +101,21 @@ Credits: estimate 9 (3 company profiles × 1 + 3 employee profiles × 2; worst c
     {
       "company": "acme.example",
       "company_url": "",
+      "resolved_domain": "acme.example",
+      "match_note": "exact domain",
+      "website_scanned": "https://acme.example/",
       "confidence": "High",
       "jobs_count": 12,
+      "jobs_count_possibly_capped": false,
       "evidence": [
         {"tier": "Product Listing", "source": "products.items[]", "item": "Snowflake", "status": "", "date": "2026-12-01"},
         {"tier": "Company Post", "source_url": "", "quote": "", "date": "2026-11-20"}
+      ],
+      "checked": [
+        {"source": "Product Listing", "result": "match", "shown": 4, "count": 60, "date": "2026-12-01"},
+        {"source": "Web Technology", "result": "not in sample", "shown": 5, "count": 42, "date": "2026-12-01"},
+        {"source": "Company Post", "result": "match", "shown": 18, "count": 18, "date": "2026-11-20"},
+        {"source": "Employee Skill", "result": "not run", "shown": 0, "count": 0, "date": ""}
       ]
     }
   ],
@@ -114,5 +140,5 @@ Credits: estimate 9 (3 company profiles × 1 + 3 employee profiles × 2; worst c
 | 5xx | Retry once after a pause; then mark "temporarily unavailable". |
 | `technologies` / `products` missing | Report "not on file", not "none". |
 | No matches in any tier | Report "no evidence found" — absence is not proof of non-use. |
-| Unresolved domain | Record "unresolved domain"; do not guess a company. |
+| Unresolved domain | Record "unresolved domain" and list the top candidates (step 2.3); do not guess a company. |
 | Asked for job-posting or employee-count evidence | State it is not available on v3 yet; offer the employee-skill check on supplied profile URLs instead. |

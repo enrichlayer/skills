@@ -7,11 +7,13 @@
       "get_company_profile"
     ],
     "assertions": [
-      "Quotes a stored-copy estimate (1 credit per person + up to 2 per unique destination) and the +9 per live fetch worst case, and waits for confirmation before calling",
+      "Quotes a stored-copy estimate (1 credit per person + 1-2 get_more pages per senior profile + up to 2 per unique destination) and the +9 per live fetch worst case, and waits for confirmation before calling",
       "Does not call any credit-balance step",
-      "Keeps a leaver only when an experience[] entry's normalized company.url equals the customer URL and has an endDate within lookback_months",
+      "Treats a person as a leaver only when no customer experience[] entry (normalized company.url) is ongoing, and uses the customer entry with the latest endDate for recency within lookback_months",
       "Applies the sales-leadership filter locally on experience[].title with no extra calls",
-      "Calls get_company_profile(url=..., funding=\"include\") once per unique destination and scores funding from funding.summary.lastRoundDate / funding.rounds[]",
+      "Labels each destination NEW_MOVE or CONCURRENT_ROLE by comparing its startDate to the customer endDate, and lists CONCURRENT_ROLE rows separately with no new-role angle",
+      "Calls get_company_profile(url=..., funding=\"include\") once per unique destination, scores funding 0 for PUBLIC_COMPANY, and caps the tier at C when companySize.range is outside the ICP employee range",
+      "Opens with a one-line verdict (N left in window; M destinations fit the ICP) and lists left_outside_window, role_filtered_out and no_customer_entry",
       "Reports the actual credit total from summed creditCost next to the estimate"
     ]
   },

@@ -11,7 +11,7 @@ Get a partner-meeting-ready brief on one company in a single run. It pulls the v
 - "Founder diligence on acme.example — the CEO (https://www.linkedin.com/in/example-ceo) says they sold their last company. Verify it."
 
 ## Credit estimate
-About **18 credits** with 5 leader URLs and 3 peers (company profile ≤ 4 + 5 leaders × 1 + 3 peers × ≤ 3), **16** with 3 leaders, **13** with no leader URLs. Domain lookup and posts are free; 404s are free. If profiles have not been looked up in the last 30 days they are fetched live at +9 each (worst case about 99 for the 18-credit run). Founder diligence (`deep_founders`) adds up to 3 per prior employer checked (about +30 for 5 leaders × 2). Work emails are opt-in (+1 per email returned). The skill quotes the estimate and waits for your go-ahead, then reports the actual total.
+About **18 credits** with 5 leader URLs and 3 peers (company profile ≤ 4 + 5 leaders × 1 + 3 peers × ≤ 3), **16** with 3 leaders, **13** with no leader URLs. For large companies whose funding rounds or headcount history don't fit in one answer, add about 2–4 for paging (13–17 with no leaders); the skill says so before paging past the quote. You can name your own peers (`peer_urls`) instead of the suggested similar companies. Domain lookup and posts are free; 404s are free. If profiles have not been looked up in the last 30 days they are fetched live at +9 each (worst case about 99 for the 18-credit run). Founder diligence (`deep_founders`) adds up to 3 per prior employer checked (about +30 for 5 leaders × 2). Work emails are opt-in (+1 per email returned). The skill quotes the estimate and waits for your go-ahead, then reports the actual total.
 
 ## Output preview
 

@@ -1,6 +1,6 @@
 ---
 name: account-dossier
-description: Builds a dated, single-account pre-deal brief covering firmographics, funding, M&A, headcount trend, recent company posts, and open-posting count for up to 4 credits (stored copy), with an opt-in leadership slice and recommended buyer built from leader profile URLs you supply. Use for "account dossier", "account brief", "research this company before the deal", or "everything about <domain>".
+description: Builds a dated, single-account pre-deal brief covering firmographics, funding, M&A, headcount trend, recent company posts, and open-posting count for up to 4 credits (stored copy; 5–8 for large accounts whose funding rounds overflow), with an opt-in leadership slice and recommended buyer built from leader profile URLs you supply. Use for "account dossier", "account brief", "research this company before the deal", or "everything about <domain>".
 ---
 
 # Account Dossier
@@ -32,25 +32,28 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `get_company_posts` | 0 | Fallback for recent posts when `activities.posts[]` is missing. |
 | `get_person_profile` | 1 per supplied leader; +9 each if fetched live | Opt-in leadership slice. |
 | `find_work_emails` | 1 (0 when the person is not found) | Opt-in work email for the chosen buyer. |
-| `get_more` | Same as the lookup that produced the cursor | Only if `companySize.employeeCountOverTime` is left out of the answer; quote the cost first. |
+| `get_more` | Same as the lookup that produced the cursor | Only for lists named in `more`: `funding.rounds` (+2 per page: base + funding) or, on request, `companySize.employeeCountOverTime` (+1 per page); quote the cost first. |
 
-**Estimate (stored copy):** company dossier = resolve 0 + profile up to 4 (1 base + `funding` 1 + `extra` 1 + `acquisitions` 1, each only when non-empty) = **up to 4 credits**; a company with no funding or M&A on file costs 2. `include_leaders=true` adds **+1 per supplied profile** (3 leaders = +3, 5 = +5); `include_contact` adds 1. Full run with 5 leaders and contact: up to **10 credits**. Worst case: +9 for each profile fetched live (company dossier up to 13; with 5 leaders and contact up to 64). 404s and errors are free.
+**Estimate (stored copy):** company dossier = resolve 0 + profile up to 4 (1 base + `funding` 1 + `extra` 1 + `acquisitions` 1, each only when non-empty) = **up to 4 credits**; a company with no funding or M&A on file costs 2. **Large accounts** (`employeeCount` above ~5,000 or many funding rounds) can overflow the 24 KB answer: +2 for a `funding.rounds` page, and +1 per headcount-series page (~680 points per page, oldest first, so every page is needed to reach the latest point). The headcount series is not paged by default (step 4), so a typical large account costs 4–6; with the series paged, 7–8. `include_leaders=true` adds **+1 per supplied profile** (3 leaders = +3, 5 = +5); `include_contact` adds 1. Full run with 5 leaders and contact: up to **10 credits**. Worst case: +9 for each profile fetched live (company dossier up to 13; with 5 leaders and contact up to 64). 404s and errors are free.
 
 Guardrails: there is no credit-balance tool, so quote the estimate (stored copy and live worst case) and wait for confirmation before any paid call. Report the actual total as the sum of `creditCost`. For the full buying committee use `deal-war-room` (which can import this dossier's JSON) or `buying-org-chart`.
 
 ## Workflow
 
-1. **Quote.** State the estimate and the live worst case; wait for confirmation.
-2. **Resolve (free).** If a company profile URL was supplied, skip this. Domain: `search_company_logos(q=<domain>)`; keep the match whose `domain.resolved` equals the domain. Name: `search_companies(q=<name>)`; pick by domain, location and `employeeCount`, and ask the user when several match. No match → stop and report; nothing was charged.
-3. **Profile.** `get_company_profile(url=<url>, funding="include", extra="include", acquisitions="include", activities="include")`. Extract: `name`, `websiteUrl`, `industries[]` (primary), `companySize.range`, `location` (hq), `foundedYear`, `specialties`, `categories[]`, `technologies.items[]`, `funding.rounds[]`, `funding.summary`, `stock`, `acquisitions`, `affiliatedCompanies[]`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `activities.posts[]`, `jobs.count`, and `meta.updatedAt`.
-   - **Total funding:** read `funding.summary.totalFundingAmountUsd` first. If it is missing, sum the non-null `funding.rounds[].moneyRaisedUsd` and label it `"partial (N undisclosed rounds)"`.
+1. **Resolve (free).** If a company profile URL was supplied, skip this. Domain: `search_company_logos(q=<domain>)`; keep the match whose `domain.resolved` equals the domain. Name: `search_companies(q=<name>)`; pick by domain, location and `employeeCount`, and ask the user when several match. No match → stop and report; nothing was charged.
+2. **Quote.** State the estimate and the live worst case; if the resolved `employeeCount` is above ~5,000, quote the large-account range too. Wait for confirmation.
+3. **Profile.** `get_company_profile(url=<url>, funding="include", extra="include", acquisitions="include", activities="include")`. For a large account, pass `activities="exclude"` instead and take posts from the free `get_company_posts` (step 6), which leaves more room for `funding.rounds` inline. Extract: `name`, `websiteUrl`, `industries[]` (primary), `companySize.range`, `companySize.employeeCount`, `location` (hq), `foundedYear`, `specialties`, `categories[]`, `technologies.items[]` and `technologies.count`, `funding.rounds[]`, `funding.summary`, `stock`, `acquisitions`, `affiliatedCompanies[]`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `activities.posts[]`, `jobs.count`, and `meta.updatedAt`.
+   - **Left-out rounds:** if `funding.rounds` is named in `more`, quote +2 credits and page it once with `get_more` after confirmation or within a pre-approved budget. If declined, render total, round count and last round from `funding.summary` and mark the table "rounds not fetched".
+   - **Total funding:** read `funding.summary.totalFundingAmountUsd` first. If it is missing, sum the non-null `funding.rounds[].moneyRaisedUsd` and label it `"partial (N undisclosed rounds)"`. Even when the summary total exists, append "(N rounds have no amount on file)" and note any gap between `funding.summary.roundsCount` and the rounds returned.
    - **Investors:** strip Unicode format characters, normalize firm aliases, collapse duplicate rounds; firm vs angel only from `investors[].type`.
    - **M&A:** list `acquisitions.acquired[]` (company, `announcedDate`, `priceUsd`) and `acquisitions.acquiredBy`. Missing → "not on file".
    - **Affiliates:** drop `affiliatedCompanies[]` entries with `/showcase/` URLs as brand pages (never subsidiaries or corporate-activity evidence). Label the rest with their `relationship`, or "declared affiliate (unverified ownership)" when it is missing.
+   - **Size & tech:** when `companySize.range` conflicts with the latest headcount figure, lead with the headcount figure and mark the range as stale. Render tech as "Website technologies detected: N (first three listed: …; site tooling, not product stack)".
 4. **Headcount delta.** From `companySize.employeeCountOverTime[]`: `now` = the latest point, `then` = the point nearest (run date − lookback months). Show each point's own `date`; never interpolate. Delta % = (now − then) / then × 100, one decimal. If the series is missing, has one point, or `then` is 0, show "n/a". Add `headcountGrowthMetrics.trend` and `annualGrowthRate` with `lastComputedAt` when present.
+   - If the series is in `more` rather than `data` and the lookback is 12 months, do not page it: report `headcountGrowthMetrics.annualGrowthRate` and `trend` with `lastComputedAt`, plus `companySize.employeeCount`, labelled "dated series not fetched (N pages, N credits)". Page the series only when the user asks for dated points or a non-12-month lookback, and after quoting the cost.
 5. **Leadership slice (only if `include_leaders=true`).** Finding leaders at a company is not available on v3 yet. If `leader_profiles` is empty, say so, ask for profile URLs, and render "Leadership: not fetched (needs leader profile URLs)"; never guess URLs or names. For each supplied profile: `get_person_profile(profile=<url>)`. Keep it only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the target URL; drop same-name companies, subsidiaries and parents. Record `fullName`, `headline`, `title`, `startDate` of the current role, tenure in months, `seniority`, `isDecisionMaker`. Never quote `about` verbatim; ground descriptions in `headline` and `experience[]`.
-6. **Company updates.** From `activities.posts[]`, take the 5 most recent with their `publishedDate`; summarize each in ≤ 15 words without going beyond the text. If `activities` is missing, `get_company_posts(url=<url>, page=1, pageSize=10)` (free).
-7. **Open roles.** Report `jobs.count` as "N open postings on the company profile as of <meta.updatedAt>". Job titles, functions and posting dates are not available on v3 yet; do not infer them. If the count is 0 (especially alongside headcount growth), write "0 postings listed on the company profile as of <date> (company may recruit elsewhere)". Missing → "not on file".
+6. **Company updates.** From `activities.posts[]`, take the 5 most recent with their `publishedDate`; summarize each in ≤ 15 words without going beyond the text. If `activities` was excluded or is missing, `get_company_posts(url=<url>, page=1, pageSize=10)` (free).
+7. **Open roles.** Report `jobs.count` as "N open postings on the company profile as of <meta.updatedAt>"; if N is a round ceiling (e.g. exactly 1000), render "1,000+ (likely capped by the source)". Job titles, functions and posting dates are not available on v3 yet; do not infer them. If the count is 0 (especially alongside headcount growth), write "0 postings listed on the company profile as of <date> (company may recruit elsewhere)". Missing → "not on file".
 8. **Target buyer (only with kept leaders).** Pick the leader whose title best matches `buyer_titles`, preferring `isDecisionMaker` and higher `seniority`; give a one-line reason. Do not cite open-role functions as the reason.
 9. **Opt-in contact.** If `include_contact=true`: `find_work_emails(full_name=<buyer fullName>, domain=<company domain>, limit=3)`. Show only `validity: "valid"` as confirmed; label `catchall` as "domain accepts any address". None found → "not found" (0 credits).
 10. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its date (`meta.updatedAt`, round `announcedDate`, post `publishedDate`, headcount point `date`).
@@ -62,7 +65,7 @@ Guardrails: there is no credit-balance tool, so quote the estimate (stored copy 
 # Account Dossier — Acme Corp — run 2026-12-15 (profile updated 2026-12-02)
 **Snapshot:** Software · 501–1000 employees · San Francisco, US · founded 2014
 **Headcount:** 742 on 2026-12-01 vs. 655 on 2025-12-01 (+13.3%) · trend: growing (computed 2026-11-30)
-**Tech:** 48 technologies detected; top: React, Segment, HubSpot
+**Website technologies detected:** 48 (first three listed: React, Segment, HubSpot; site tooling, not product stack)
 
 ## Funding & M&A
 **Total funding:** $2.2B (`funding.summary.totalFundingAmountUsd`) · last round Series E, 2025-06
@@ -93,7 +96,7 @@ Credits: 7 spent (estimate up to 8 stored copy with 3 leaders + contact; up to 4
 ```json
 {
   "company": {"name": "", "url": "", "domain": "", "updated_at": "2026-12-02"},
-  "headcount": {"now": 742, "now_date": "2026-12-01", "then": 655, "then_date": "2025-12-01", "delta_pct": 13.3, "trend": "", "annual_growth_rate": null},
+  "headcount": {"now": 742, "now_date": "2026-12-01", "then": 655, "then_date": "2025-12-01", "delta_pct": 13.3, "trend": "", "annual_growth_rate_pct": null, "series": "in answer | not fetched (N pages, N credits) | paged"},
   "total_funding": {"amount_usd": null, "source": "funding.summary.totalFundingAmountUsd | partial (N undisclosed rounds)"},
   "funding": [{"type": "", "announced_date": "", "amount_usd": null, "investors": []}],
   "m_and_a": {"acquired": [{"name": "", "announced_date": "", "price_usd": null}], "acquired_by": null},
@@ -106,6 +109,8 @@ Credits: 7 spent (estimate up to 8 stored copy with 3 leaders + contact; up to 4
   "credits_spent": 7
 }
 ```
+
+Emit every key above, using `[]` for empty arrays. `annual_growth_rate_pct` is `headcountGrowthMetrics.annualGrowthRate` × 100, one decimal (the API returns a ratio).
 
 ## Error Handling
 

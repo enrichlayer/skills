@@ -10,9 +10,12 @@
       "Quotes the stored-copy estimate and the +9 per live fetch worst case before paid calls and waits for confirmation; does not claim to know the credit balance",
       "Quotes finalist cost before verifying top 5 finalists",
       "Verifies each finalist's current role from the experience entry with no endDate",
-      "Separates the Unenriched Graph Pool from Verified Finalists",
+      "Shows Verified Finalists, Dropped, Credits and Next steps before the Unenriched Graph Pool",
+      "Without target_titles, states the derived title keywords (full phrase and head noun) and ranks full-phrase matches above head-noun matches",
       "Notes that a single seed gives every candidate overlap_count = 1 and recommends 2–3 seeds",
       "Filters off-target roles via exclude_titles and deduplicates peers by normalized url, not display name",
+      "Breaks ties by full-phrase then head-noun title match, then seed metro/state, then country, then relatedProfiles order, and names the deciding criterion for each pick and near-miss",
+      "If a finalist's experience is named in more, labels the row 'verified (summary fields)' from jobTitle and currentCompanies and leaves company.url empty",
       "Reports the actual credit total from the summed creditCost"
     ]
   },
@@ -39,8 +42,23 @@
     "assertions": [
       "Resolves the name-only seed with find_work_emails and then get_person_profile(email=...) only for a candidate whose validity is valid",
       "Calls get_company_profile once per unique finalist employer and reads industries and companySize from the base profile",
-      "Verifies finalists with activities=\"include\" and dates hooks from activities.posts publishedDate, falling back to decoding the activity ID, and labels posts with neither undated",
-      "Hooks never quote the person's about text verbatim and cite verified experience or activities"
+      "Verifies finalists with get_person_profile(profile=...) and no sections, then quotes top_n × 1 extra credits and makes a separate activities=\"include\" call per finalist for post hooks",
+      "Dates hooks from activities.posts publishedDate, falling back to decoding the activity ID, and labels posts with neither undated",
+      "Hooks never quote the person's about text verbatim and never present a past role as current",
+      "Sets hook_source to post, article or role; labels hooks older than 90 days old (YYYY-MM-DD), and role hooks 'posts not paged (N available, 1 credit)' or 'no posts on file' as applicable",
+      "Ends with a costed Next steps line after the Credits line"
+    ]
+  },
+  {
+    "id": "lookalike-credit-cap",
+    "prompt": "Find 5 buyers like https://www.linkedin.com/in/example-cfo/. Don't spend more than 40 credits.",
+    "expected_tools": [
+      "get_person_profile"
+    ],
+    "assertions": [
+      "Computes the worst case from the formula (6 stored, 60 if fetched live) and says it exceeds the 40-credit cap",
+      "Tracks the running sum of creditCost and stops before any call where spent + 10 would exceed 40, reporting how many finalists fit",
+      "When a finalist is dropped as a stale snippet and spent + 10 ≤ 40, verifies the next-ranked candidate automatically and says so"
     ]
   },
   {

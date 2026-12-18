@@ -28,10 +28,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `search_company_logos` | 0 | Resolve a domain to a profile URL: keep the match whose `domain.resolved` equals the domain. |
+| `search_company_logos` | 0 | Resolve a domain to a profile URL (selection rule in step 2). |
 | `search_companies` | 0 | Resolve a company name to a profile URL; pick by domain, location and size, and ask when several match. |
 | `get_company_profile` | 1 base (no sections needed); +9 when fetched live | `jobs.count`, `companySize`, `headcountGrowthMetrics`, `location`, `locations[]`, `similarCompanies[]`, `meta.updatedAt`. |
-| `get_company_posts` | 0 | Recent posts (`title`, `url`, `publishedDate`) for keyword + hiring mentions. |
+| `get_company_posts` | 0 | Recent posts (`title`, `url`, `publishedDate`) for keyword + hiring mentions; every page is free. |
+| `get_more` | 1 per company (optional) | Only if the user asks for headcount points and `employeeCountOverTime` was left out into `more`. |
 
 No sections (`funding`, `exits`, `acquisitions`, `extra`, `activities`) are requested: every field this skill reads is in the base profile.
 
@@ -39,30 +40,33 @@ Budget (stored copies): 1 credit per company profiled.
 - 10 supplied companies: 10 profiles = **~10 credits**; post scans and name/domain resolution are free.
 - 2 seeds grown to a 10-company cohort: 2 seed profiles + 10 candidate profiles = **~12 credits**.
 - Worst case: +9 per profile that must be fetched live (not looked up in the last 30 days, or a small `maxAgeSeconds`): 10 companies → up to 100 credits; 2 seeds + 10 → up to 120.
+- Optional: +1 per company whose `employeeCountOverTime` is in `more` and the user asks for headcount points (`get_more`).
 - 404s and errors are free.
 
 Guardrails:
 - There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits.
 - Sum `creditCost` from every answer and report the actual total next to the estimate.
 - `jobs.count` is the number of open postings on the company profile, for all roles and all locations. Never present it as a count for the keyword or region, and never infer titles from it. 0 means none listed there; the company may recruit elsewhere.
+- When `companySize.employeeCount` falls outside `companySize.range`, mark the per-100 figure with `*` and note "employee count and size range disagree"; do not judge which is right.
+- When `jobs.count` is exactly 1,000, show "1,000 (possible display cap)" and do not speculate further.
 - Post mentions are posts, not job listings. Never present them as open roles.
 - Salary and applicant counts are not available on v3. Do not estimate them.
 
 ## Workflow
 
 1. **Scope check.** If the user asks for job counts or listings by keyword or region with no company list ("who is hiring nurses in Manchester"), say plainly: job search and filtered company search are not available on v3 yet. Ask for a company list (URLs, domains, names, or a CSV export) or 1–3 seed companies. Do not guess companies and do not spend credits until the user supplies them. If the user asks for applicant counts, job descriptions or pay, say those are not available on v3 yet.
-2. **Resolve the cohort (free).** Domains → `search_company_logos(q="acme.example")`; names → `search_companies(q="Acme")`. List anything unresolved or ambiguous under "Unresolved" rather than picking a guess.
+2. **Resolve the cohort (free).** Domains → `search_company_logos(q="acme.example")`; names → `search_companies(q="Acme")`. For a domain, among matches where both `domain.resolved` and `domain.original` equal the input domain, take the one whose name matches the brand with the largest `employeeCount`; if still ambiguous, list it under "Unresolved". List anything unresolved or ambiguous under "Unresolved" rather than picking a guess.
 3. **Grow from seeds (optional).** For each seed, `get_company_profile(url="https://www.linkedin.com/company/acme-example")`; collect `similarCompanies[].url`, drop duplicates and the seeds themselves, and keep the first candidates up to `cohort_size`. These are suggestions: each one is verified by its own profile call in step 5 before it is ranked.
 4. **Estimate and confirm.** 1 credit per company to profile (stored copy), worst case +9 each if fetched live. Quote both and wait for confirmation when over five paid calls or 20 credits.
 5. **Profile each company.** `get_company_profile(url=..., maxAgeSeconds=2592000)`. Record:
    - `jobs.count` (missing → "not on file", never 0)
    - `companySize.employeeCount`, `companySize.range`
    - `headcountGrowthMetrics.annualGrowthRate`, `quarterlyGrowthRate`, `trend`, `lastComputedAt`
-   - from `companySize.employeeCountOverTime[]`: the latest point and the point nearest 12 months earlier, each with its own `date` (never interpolate)
+   - from `companySize.employeeCountOverTime[]`, only when it is in `data`: the latest point and the point nearest 12 months earlier, each with its own `date` (never interpolate). If it is listed in `more`, do not call `get_more` unless the user asks for headcount points; write "headcount points: not retrieved (extra 1 credit per company)".
    - `location` (HQ), `locations[]`, `meta.updatedAt`
    - If `region` is set, drop companies with no HQ or `locations[]` entry matching it and list them as "No office in <region>".
-6. **Scan posts (free).** If `scan_posts` and `keyword` are set: `get_company_posts(url=..., page=1, pageSize=50)`. Keep posts with a `publishedDate` inside `posts_lookback_days` whose `title` contains the keyword (case-insensitive) and a hiring term ("hiring", "join our team", "open role", "we're looking for", "apply"). Record count, newest `publishedDate`, `url`, and a snippet of at most 200 characters. Posts without a `publishedDate` are skipped.
-7. **Score.** Bucket `jobs.count`: High (≥ 20), Medium (5–19), Low (1–4), None listed (0), Not on file (missing). Also show postings per 100 employees (`jobs.count / companySize.employeeCount * 100`) when both are present. Sort by bucket, then postings per 100 employees, then `annualGrowthRate`, then keyword post mentions.
+6. **Scan posts (free).** If `scan_posts` and `keyword` are set: `get_company_posts(url=..., page=1, pageSize=50)`, then page=2, 3, … (all free) until the oldest `publishedDate` on a page is older than `posts_lookback_days` or the archive ends, capped at 6 pages per company. Record `posts_scanned_back_to` (oldest `publishedDate` seen). If the cap stops the scan inside the window, show the count as "0 (scanned to YYYY-MM-DD)" (or "N (scanned to …)"), never a bare number. Keep posts with a `publishedDate` inside `posts_lookback_days` whose `title` contains the keyword (case-insensitive) and a hiring term ("hiring", "join our team", "open role", "we're looking for", "apply"). Record count, newest `publishedDate`, `url`, and a snippet of at most 200 characters. Posts without a `publishedDate` are skipped.
+7. **Score.** Compute postings per 100 employees (`jobs.count / companySize.employeeCount * 100`) and bucket on it: High (≥ 5), Medium (1–4.9), Low (> 0 and < 1), None listed (`jobs.count` 0), Not on file (missing). Only when `employeeCount` is missing, bucket on `jobs.count` (High ≥ 20, Medium 5–19, Low 1–4) and mark the bucket "(absolute)". If every row lands in the same bucket, drop the Demand column and say so in one line. Sort by bucket, then postings per 100 employees, then `annualGrowthRate`, then keyword post mentions.
 8. **Stamp and report.** Show the run date (UTC) and each company's `meta.updatedAt`. Report the estimate and the actual credit total from summed `creditCost`. Never fabricate listings, counts, titles or salary figures; anything not in a response is "not on file".
 
 ## Output Format
@@ -77,7 +81,7 @@ Not available on v3 yet: job counts by keyword or region, job listings, applican
 | Acme Example | 42 | High | 6.1 | +18% (trend: growing) | 2 (latest 2026-12-09) | 2026-12-01 |
 
 Post mention: Acme Example, 2026-12-09 — "We're hiring data engineers in Berlin to build…" (url)
-Headcount: 690 on 2026-11 vs 584 on 2025-11 (employeeCountOverTime points)
+Headcount (optional): 690 on 2026-11 vs 584 on 2025-11 (employeeCountOverTime points), or "headcount points: not retrieved (extra 1 credit per company)"
 For a side-by-side peer comparison, run `job-posting-benchmark`.
 
 Credits: estimate 10 (worst case 100 if fetched live); actual 10.
@@ -97,6 +101,7 @@ Credits: estimate 10 (worst case 100 if fetched live); actual 10.
      "employee_count": 690, "size_range": [501, 1000],
      "headcount_growth": {"annualGrowthRate": 0.18, "quarterlyGrowthRate": 0.04, "trend": "growing", "lastComputedAt": "2026-12-01"},
      "employee_count_points": [{"date": "2025-11", "value": 584}, {"date": "2026-11", "value": 690}],
+     "posts_scanned_back_to": "2026-09-10",
      "keyword_hiring_posts": [{"publishedDate": "2026-12-09", "url": "...", "snippet": "We're hiring data engineers in Berlin…"}],
      "updated_at": "2026-12-01T00:00:00Z"}
   ],
@@ -107,6 +112,8 @@ Credits: estimate 10 (worst case 100 if fetched live); actual 10.
   "credits_actual": 10
 }
 ```
+
+`employee_count_points` is optional (omit when not retrieved). Per-100 figures flagged `*` carry the note "employee count and size range disagree".
 
 ## Error Handling
 

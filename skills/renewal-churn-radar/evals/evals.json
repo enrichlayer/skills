@@ -9,12 +9,13 @@
     ],
     "assertions": [
       "Resolves acme.example with search_company_logos and keeps the match whose domain.resolved equals the domain",
-      "Quotes a stored-copy estimate (up to 5 credits) and the +9 per live fetch worst case, then waits for confirmation; does not call or mention a credit-balance tool",
-      "Calls get_company_profile with funding, acquisitions, extra and activities as \"include\"",
+      "Quotes a stored-copy estimate (up to 4 credits, +1–3 for large accounts whose headcount curve needs paging) and the +9 per live fetch worst case, then waits for confirmation; does not call or mention a credit-balance tool",
+      "Calls get_company_profile with funding and acquisitions as \"include\" and does not request extra or activities",
       "Classifies the champion as IN_ROLE, PROMOTED, LEFT_COMPANY or UNKNOWN from experience[] entries with no endDate at the matching company.url",
+      "Treats a current title that contains the signing title, or a title change dated before lookback_months, as IN_ROLE (noting the difference) and never tiers it YELLOW",
       "Reports both a churn risk tier (RED/YELLOW/GREEN) and an expansion tier (HIGH/MEDIUM/NONE) from the same calls without extra credits",
       "Renders a missing acquisitions.acquiredBy as 'acquisition data not on file (not a clean signal)', never as clean or not acquired",
-      "Reports the actual credit total from the summed creditCost"
+      "Prints a credits line listing each paid call with its creditCost, the total versus the estimate (including paging), and whether any call was a live fetch (+9)"
     ]
   },
   {
@@ -25,9 +26,12 @@
     ],
     "assertions": [
       "Computes the headcount delta from companySize.employeeCountOverTime using the latest point and the point nearest 12 months ago, showing each point's own date and never interpolating",
+      "Treats a now/then point that differs by more than 50% from both neighbours as a bad point: uses the adjacent valid point with its date, adds a Data quirk line, and marks headcount 'not on file' if no valid point is within ±30 days",
       "Treats jobs.count 0 as freeze risk only alongside flat or declining headcount",
       "Labels jobs.count 0 as '0 open postings on profile (may recruit elsewhere)'",
-      "Flags a present acquisitions.acquiredBy as RED"
+      "Flags a present acquisitions.acquiredBy as RED",
+      "When employeeCountOverTime is in more, re-quotes before paging it with get_more (1 credit per page) or marks headcount 'not paged' and caps the tier at YELLOW",
+      "Dates jobs.count and renders a round ceiling such as 2,000 as '2,000+ (may be capped)'"
     ]
   },
   {
@@ -50,10 +54,12 @@
     ],
     "assertions": [
       "Flags SEAT GROWTH when the headcount delta is at least +15% and FUNDING UNLOCK for a funding.rounds[] announcedDate within lookback_months",
+      "For a companyType PUBLIC_COMPANY, does not evaluate FUNDING UNLOCK and renders Recent round as 'n/a (public company)'; never converts currencies itself",
       "Says department-level (Data) hiring is not available on v3 yet and shows jobs.count only as the total open-posting count, never as Data hiring",
       "Drops affiliatedCompanies[] with /showcase/ URLs and labels the rest with relationship or 'declared affiliate (unverified ownership)'",
       "Excludes affiliates from scoring and ranking and does not size them with extra get_company_profile calls by default",
-      "Never describes affiliates as subsidiaries or sister brands"
+      "Never describes affiliates as subsidiaries or sister brands",
+      "Lists at most 10 affiliates; when affiliatedCompanies is in more, does not page it and reports the count with declared_affiliates null, not []"
     ]
   },
   {

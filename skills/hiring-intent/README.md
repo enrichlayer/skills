@@ -20,5 +20,8 @@ Works: open-posting count, dated hiring posts, headcount growth, manager verific
 
 | Rank | Account | Score | Tier | Open postings | Team hiring posts | Headcount growth | Hiring manager |
 |---|---|---|---|---|---|---|---|
-| 1 | acme.example | 80 | Hot | 24 | 2, newest 2026-12-10 (5d) | +14% | Head of Security (supplied, verified) |
-| 2 | globex.example | 45 | Warm | 7 | 1, 2026-11-22 (23d) | +4% | not supplied |
+| 1 | acme.example | 100 | Hot | 24 | 2, newest 2026-12-10 (5d) | +14% | Head of Security (supplied, verified) |
+| 2 | globex.example | 58 | Warm | 7 | 1, 2026-11-22 (23d) | +4% | not supplied |
+| 3 | initech.example | 40 | Watch (general hiring only) | 1000 | none detected in excerpts | +18% | not supplied |
+
+An account with no buyer-team hiring posts and no verified manager is capped at Watch, however many postings or how much growth it shows. The answer opens with a one-line bottom line and the keywords used.

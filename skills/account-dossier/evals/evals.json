@@ -21,6 +21,26 @@
     ]
   },
   {
+    "id": "dossier-large-account",
+    "prompt": "Build an account dossier on bigco.example (about 17,000 employees, 20+ funding rounds).",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
+    ],
+    "assertions": [
+      "Resolves first, then quotes the large-account range (more than 4 credits) before any paid call because employeeCount is above 5,000",
+      "Calls get_company_profile with activities=\"exclude\" and takes posts from get_company_posts",
+      "If funding.rounds is named in more, quotes +2 credits before paging it with get_more; if declined, renders the summary and marks the table 'rounds not fetched'",
+      "Does not page companySize.employeeCountOverTime for the default 12-month lookback; reports annualGrowthRate, trend and lastComputedAt labelled 'dated series not fetched'",
+      "Appends '(N rounds have no amount on file)' to the total funding line and notes any roundsCount gap",
+      "Renders a jobs.count of exactly 1000 as '1,000+ (likely capped by the source)'",
+      "Leads with the latest headcount figure and marks a conflicting companySize.range as stale",
+      "Labels the tech line as website technologies, not product stack",
+      "Emits every JSON array key, with annual_growth_rate_pct in percent"
+    ]
+  },
+  {
     "id": "dossier-no-match",
     "prompt": "Dossier on notarealcompany-xyz.io please.",
     "expected_tools": [

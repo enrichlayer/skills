@@ -1,6 +1,6 @@
 ---
 name: lookalike-buyers
-description: Finds lookalike decision-makers from 1–3 seed ideal buyers by harvesting Enrich Layer relatedProfiles peers, scoring overlap across seeds, filtering by title and exclusions, and verifying only the top finalists — at roughly 1 credit per seed plus 1 per finalist from stored copies. Use when the user says "find more buyers like this", "lookalike buyers", "people similar to my best champion", or "clone my ideal buyer".
+description: Finds lookalike decision-makers from 1–3 seed ideal buyers by harvesting Enrich Layer relatedProfiles peers, scoring overlap across seeds, filtering by title and exclusions, and verifying only the top finalists — at roughly 1 credit per seed plus 1 per finalist from stored copies (+1 per finalist for optional post hooks). Use when the user says "find more buyers like this", "lookalike buyers", "people similar to my best champion", or "clone my ideal buyer".
 ---
 
 # Lookalike Buyers
@@ -14,9 +14,10 @@ Expand a few proven buyers into a short, verified list of similar decision-maker
 | `seeds` | Yes | — | 1–3 ideal buyers: profile URLs, X URLs, or first name + last name + company domain. Recommend 2–3 seeds: a single seed gives every candidate `overlap_count = 1`, so ranking by overlap is not meaningful. |
 | `target_titles` | No | Inferred from seeds | Title/function keywords, e.g. `CFO`, `VP Finance`, `Controller`. |
 | `exclude_companies` | No | — | Current customers or competitors (names, domains or company profile URLs). |
-| `exclude_titles` | No | `intern`, `student`, `assistant` | Title keywords to drop. When seeds are executives/founders, also add content/editorial titles (`content strategist`, `technical writer`, `UX writer`). |
+| `exclude_titles` | No | `intern`, `student`, `assistant`, `retired`, `former`, `ex-` | Title keywords to drop. When seeds are executives/founders, also add content/editorial titles (`content strategist`, `technical writer`, `UX writer`). |
 | `top_n` | No | 5 | Finalists to verify (max 15). |
 | `verify_companies` | No | `false` | Add firmographic ICP checks for finalists' employers. |
+| `post_hooks` | No | `false` | Fetch finalists' posts for dated hooks (+1 credit per finalist). Otherwise hooks are role-based. |
 
 ## Tools & Credit Budget
 
@@ -28,45 +29,59 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditC
 | `get_person_profile(twitter=<seed x url>)` | 1 per seed | Seeds given as X URLs. |
 | `find_work_emails(first_name=..., last_name=..., domain=..., limit=3)` | 1 (0 when not found) | Only for name-only seeds. |
 | `get_person_profile(email=<valid candidate>)` | 1 | Name-only seeds, only with a candidate whose `validity` is `valid`. |
-| `get_more(cursor=...)` | 1 per page | Only if a seed's `relatedProfiles` is left out of `data` and named in `more`. |
-| `get_person_profile(profile=<finalist url>, activities="include")` | 1 per finalist (`activities` free) | Verify current role and employer; dated posts for hooks. |
+| `get_person_profile(profile=<finalist url>)` | 1 per finalist | Verify current role and employer from `experience[]`. No sections. |
+| `get_person_profile(profile=<finalist url>, activities="include")` | 1 per finalist (`activities` free, base charged again) | Optional step 8b, only when the user wants post hooks. |
+| `get_more(cursor=...)` | 1 per page | Only for a list left out of `data` and named in `more`: a seed's `relatedProfiles`; a finalist's `experience` when `exclude_companies` or `verify_companies` needs `company.url`; a finalist's `activities.posts` when the user approves paging. Quote first; never call a cursor twice. |
 | `get_company_profile(url=<employer url>)` | 1 per unique company | Only when `verify_companies` is true; `industries[]`, `companySize`, `location` are in the base profile. |
 
-- Estimate: `seeds × 1 (+1 per name-only seed) + top_n × 1 (+1 per unique finalist company)`. Example: 3 seeds, `top_n=5`, no company checks = **8 credits** from stored copies. Worst case +9 per profile fetched live (not looked up in the last 30 days): 8 + 8 × 9 = **80 credits**.
+- Estimate: `seeds × 1 (+1 per name-only seed) + top_n × 1 (+ top_n × 1 for post hooks) (+1 per unique finalist company) (+1 per finalist per paged list)`. Example: 3 seeds, `top_n=5`, no company checks or post hooks = **8 credits** from stored copies (13 with post hooks). Worst case +9 per profile or company fetched live (not looked up in the last 30 days): 8 + 8 × 9 = **80 credits**. Always compute the worst case from this formula for the actual seeds and `top_n` (1 seed, `top_n=5`: 6 stored, 6 + 6 × 9 = 60 worst case).
 - With company checks for 5 distinct employers: 13 credits stored, up to 13 + 13 × 9 = 130 worst case.
 - 404s and errors are free. Candidate triage between the seed and finalist steps costs 0 credits. Quote the finalist cost again before step 6.
 
 ## Workflow
 
+**Credit cap:** if the user gives a cap, compare it with the worst case before each paid step. If the worst case exceeds it, say so, track the running sum of `creditCost`, and stop before any call where spent + 10 would exceed the cap; report how many finalists fit.
+
 1. Cap seeds at 3; with only 1 seed, note that every candidate will have `overlap_count = 1` and recommend 2–3 seeds. Quote the seed cost (stored-copy estimate and live-fetch worst case); wait for confirmation.
 2. **Name-only seeds:** `find_work_emails(first_name=<first>, last_name=<last>, domain=<domain>, limit=3)`. If a candidate has `validity` `valid`, call `get_person_profile(email=<that address>)` and label the seed "resolved via work email". If none is `valid` (only `catchall`, `invalid` or nothing), report the seed as unresolved and ask for its profile URL; never look up an unverified address as if it were the person's.
-3. **Harvest:** `get_person_profile(profile=<seed>)` (or `twitter=<seed>`) per seed. Collect `relatedProfiles[]` (`url`, `name`, `headline`, `location`). Record each seed's current title and function from the `experience[]` entry with no `endDate` (`title`, `seniority`, `jobFunction`, `isDecisionMaker`). If `relatedProfiles` is listed in `more` instead of `data`, quote the extra 1 credit per page before `get_more(cursor=...)`.
+3. **Harvest:** `get_person_profile(profile=<seed>)` (or `twitter=<seed>`) per seed. Collect `relatedProfiles[]` (`url`, `name`, `headline`, `location`). Record each seed's current title and function from the `experience[]` entry with no `endDate` (`title`, `seniority`, `jobFunction`, `isDecisionMaker`). If the seed's `experience` is named in `more`, take the title from `jobTitle` + `currentCompanies[]` and do not page. If `relatedProfiles` is listed in `more` instead of `data`, quote the extra 1 credit per page before `get_more(cursor=...)`.
 4. **Triage (0 credits):** normalize `url` (lowercase, strip query strings, trailing slashes and `www.`), drop the seeds themselves, and deduplicate peers by normalized `url` only (never by display name — distinct profile URLs can share a name), merging duplicates across seeds into `overlap_count`. Parse the `"Title at Company"` snippet in `relatedProfiles[].headline`; drop candidates matching `exclude_companies` or `exclude_titles`.
-5. **Score:** `overlap_count` first (seen by ≥ 2 seeds ranks highest), then title/function keyword match to `target_titles` (or the seeds' `seniority` and `jobFunction`), then location match. Keep the top `top_n` (max 15). Quote `top_n × 1` (+ company checks) with the live-fetch worst case and confirm.
-6. **Verify finalists:** `get_person_profile(profile=<candidate>, activities="include")`. Confirm the current role from the `experience[]` entry with no `endDate` (`title`, `company.name`, `company.url`) — `relatedProfiles[].headline` can be stale. Drop finalists whose verified role or employer fails the filters (match employers by normalized `company.url`), and say so. Stamp each with `meta.updatedAt`.
+5. **Score:** when `target_titles` is not given, derive keywords from each seed's current title: the full phrase and its head noun (e.g. `Founding Partner`, `Partner`), and state them in the output. Rank deterministically by (a) `overlap_count` (seen by ≥ 2 seeds ranks highest), (b1) full-phrase title match, then (b2) head-noun match, (c) same metro or state as a seed, (d) same country as a seed, (e) original order in the seed's `relatedProfiles[]`. Keep the top `top_n` (max 15). The Match Reason column names the deciding criterion for every pick and every near-miss (e.g. "lost to X on (e) list order"); never call a pick a judgment call. Quote `top_n × 1` (+ company checks, + `top_n × 1` if post hooks are wanted) with the live-fetch worst case and confirm.
+6. **Verify finalists:** `get_person_profile(profile=<candidate>)` with no sections, so `experience[]` stays in `data`. Confirm the current role from the `experience[]` entry with no `endDate` (`title`, `company.name`, `company.url`) — `relatedProfiles[].headline` can be stale. Drop finalists whose verified role or employer fails the filters (match employers by normalized `company.url`), and say so. Stamp each with `meta.updatedAt`. If `experience` is named in `more` instead of `data`, verify from top-level `jobTitle` + `currentCompanies[]`, label the row `verified (summary fields)`, and omit `company.url`. With more than one `currentCompanies[]` entry, report the one that also appears in the `headline`; if none matches, show the first as `<name> (+N others, employer unconfirmed)`. Page `experience` with `get_more` (1 credit per finalist, quoted first) only when `exclude_companies` or `verify_companies` needs `company.url`.
 7. **Company check** (optional): `get_company_profile(url=<experience[].company.url>)` once per unique employer; report primary `industries[]`, `companySize.range` and `location` (`type: "hq"`) against the ICP.
-8. **Hooks:** one line per verified finalist grounded in verified `experience[]` and dated `activities.posts[]` (`title`, `url`, `publishedDate`). Use `publishedDate` when present; otherwise date the post for 0 credits from its activity ID: `url` containing `urn:li:activity:<id>` → `BigInt(id) >> 22n` = Unix epoch ms → UTC `YYYY-MM-DD` (for reshares this is the original post date, an upper bound on age). Prefer posts from the last 90 days and cite the date; posts with neither are `undated`, rank below dated ones, and are never called recent. **Never quote the person's `about` text verbatim.**
+8. **Hooks:** one line per verified finalist.
+   - **Role hooks (default, 0 extra credits):** from `headline`, verified `experience[]`, `jobTitle`, `currentCompanies[]` and paraphrased `about`; prefer `headline`, and never present a past role as current. Label `posts not fetched` unless 8b runs.
+   - **8b. Post hooks (optional):** only when the user asks for them (`post_hooks`), quote `top_n × 1` credits (worst case +9 each) and confirm, then call `get_person_profile(profile=<finalist>, activities="include")` and use dated `activities.posts[]` (`title`, `url`, `publishedDate`). Use `publishedDate` when present; otherwise date the post for 0 credits from its activity ID: `url` containing `urn:li:activity:<id>` → `BigInt(id) >> 22n` = Unix epoch ms → UTC `YYYY-MM-DD` (for reshares this is the original post date, an upper bound on age). Prefer posts from the last 90 days and cite the date; posts with neither are `undated`, rank below dated ones, and are never called recent. With no post, `activities.articles[]` may be used. Label any hook older than 90 days `old (YYYY-MM-DD)`. If `activities.posts` is named in `more`, label the role hook `posts not paged (N available, 1 credit)` and page once only on approval; if the answer has no `activities.posts` at all, label it `no posts on file`. Never present a role hook as an activity hook. **Never quote the person's `about` text verbatim.**
 
 Not available on v3 yet: person search. If every seed returns no `relatedProfiles`, the skill says so and asks the user for more seed profile URLs (or a CSV of candidate profile URLs to verify); it does not guess names or run extra paid lookups to fill the pool.
 
 ## Output Format
 
-**Unenriched Graph Pool** — `N` unique peers harvested from `S` seeds; `K` seen by ≥ 2 seeds; `E` excluded.
+**Summary:** `V` of `top_n` verified from `S` seeds; title keywords used (given or derived).
+
+**Verified Finalists**
+
+| Name | Verified Title | Company | Location | Overlap | Match Reason | Hook (label) | Profile | Data as of |
+|---|---|---|---|---|---|---|---|---|
+
+**Dropped**
+
+| Name | Reason (`stale snippet`, `excluded employer`, `not found`, `unavailable`) | Replaced by |
+|---|---|---|
+
+**Credits:** estimated `X` (stored copies; worst case `Y` if fetched live) · actual `Z` (sum of `creditCost`).
+
+**Next steps:** required costed options, e.g. "page posts for 3 finalists: 3 credits; verify next candidate: 1 credit (10 worst case)".
+
+**Unenriched Graph Pool** — `N` unique peers harvested from `S` seeds; `K` seen by ≥ 2 seeds; `E` excluded. One row per kept peer (never collapse rows); `N` − `E` must equal the row count.
 
 | Candidate | Headline (unverified) | Overlap Count | Match Reason |
 |---|---|---|---|
 
-**Verified Finalists**
-
-| Name | Verified Title | Company | Location | Overlap | Hook | Profile | Data as of |
-|---|---|---|---|---|---|---|---|
-
-**Credits:** estimated `X` (stored copies; worst case `Y` if fetched live) · actual `Z` (sum of `creditCost`).
-
 JSON:
 
 ```json
-{"seeds": [{"url": "", "title": "", "resolved_via": "profile | twitter | work email"}], "pool_size": 0, "finalists": [{"url": "", "fullName": "", "verified_title": "", "company": {"name": "", "url": ""}, "location": {"city": "", "country": ""}, "overlap_count": 0, "hook": "", "hook_date": "YYYY-MM-DD | undated", "updatedAt": "", "dropped_reason": null}], "credits_estimated": 0, "credits_worst_case": 0, "credits_actual": 0, "as_of": "YYYY-MM-DD"}
+{"seeds": [{"url": "", "title": "", "resolved_via": "profile | twitter | work email"}], "pool_size": 0, "finalists": [{"url": "", "fullName": "", "verified_title": "", "verified_from": "experience | summary fields", "company": {"name": "", "url": ""}, "location": {"city": "", "country": ""}, "overlap_count": 0, "match_reason": "", "hook": "", "hook_source": "post | article | role", "hook_label": "posts not fetched | posts not paged (N available, 1 credit) | no posts on file | old (YYYY-MM-DD) | null", "hook_date": "YYYY-MM-DD | undated", "updatedAt": "", "dropped_reason": null}], "title_keywords": [], "credits_estimated": 0, "credits_worst_case": 0, "credits_actual": 0, "next_steps": [{"action": "", "credits": 0}], "as_of": "YYYY-MM-DD"}
 ```
 
 ## Error Handling
@@ -75,7 +90,9 @@ JSON:
 |---|---|
 | Seed returns no `relatedProfiles` (field missing) | Report it; continue with other seeds. If all are empty, say person search is not available on v3 yet and ask for more seed profile URLs. |
 | Name-only seed has no `valid` work email candidate | Report `seed unresolved` (0 credits when not found); ask for the profile URL; continue. |
-| Finalist role changed on verification | Move to dropped with `stale snippet` reason; do not backfill without confirmation. |
+| Finalist `experience` or `activities.posts` named in `more` | `experience`: verify from `jobTitle` + `currentCompanies[]` as `verified (summary fields)`; `get_more` (1 credit, quoted) only if `company.url` is needed for exclusions or company checks. Posts: role hook labelled `posts not paged (N available, 1 credit)`; page once only on approval. |
+| Worst case exceeds the user's credit cap | Say so before the step; stop before any call where spent + 10 > cap and report how many finalists fit. |
+| Finalist role changed on verification | Move to dropped with `stale snippet`. If the user pre-approved a budget or cap and spent + 10 ≤ cap, verify the next-ranked candidate automatically (repeat until `top_n` verified or the pool or cap is exhausted) and say so; otherwise ask. |
 | Fewer candidates than `top_n` | Verify all available and say so. |
 | 400 | Fix the parameter (one identifier per call, sections as `"include"`) and retry once. |
 | 401 | Stop; the MCP connection needs re-authorization. |

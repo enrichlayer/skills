@@ -6,7 +6,7 @@
     "assertions": [
       "Normalizes both handles to lowercase https://x.com/<handle> URLs without query strings",
       "Calls get_person_profile with twitter=<x.com URL> and activities=\"include\", without careerInsight or contact sections",
-      "Quotes the stored-copy estimate and the +9 per profile live-fetch worst case before paid calls, without a credit-balance check",
+      "Prints a people quote (handles × 3 stored, +9 per call live) before the first paid call, says employer cost is unknown until profiles return, and gives a second employer quote (count × 3, worst case count × 12) before enriching employers, without a credit-balance check",
       "Calls get_company_profile with funding=\"include\" and extra=\"include\" and reads funding.summary.totalFundingAmountUsd first",
       "Reports the actual credit total from the summed creditCost"
     ]
@@ -29,6 +29,19 @@
       "Deduplicates repeated handles and caps processing at 25, listing the rest as deferred",
       "Enriches each unique current employer (by normalized experience[].company.url) only once",
       "Separates Resolved B2B Profiles from Unresolved / Pseudonymous Handles in the output"
+    ]
+  },
+  {
+    "id": "social-many-current-roles",
+    "prompt": "Enrich @example_investor with full career history. Pre-approved up to 40 credits; quote me before you spend.",
+    "expected_tools": ["get_person_profile", "get_more", "get_company_profile"],
+    "assertions": [
+      "Prints the quote as a message before the first paid call and proceeds without waiting because the cap covers the stored-copy estimate",
+      "Picks the primary employer as the ongoing experience entry whose title matches jobTitle and lists other ongoing roles under Other Current Affiliations by name and title",
+      "Pages experience with get_more until complete because career history was requested, reads only the first page of activities.posts, and never reuses a cursor",
+      "Shows a Career History table (newest first, max 10 rows) and JSON with every experience entry read plus experience_total and experience_read",
+      "For a PUBLIC_COMPANY employer shows Total Funding as 'public company — rounds on file not meaningful' and sets funding_caveat",
+      "Does not stop with pre-approved credits unspent when more affiliations are listed; enriches them in experience[] order while the cap allows"
     ]
   },
   {

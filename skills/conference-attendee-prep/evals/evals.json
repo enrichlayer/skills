@@ -8,7 +8,7 @@
       "Uses get_person_profile(profile=..., activities=\"include\") for the profile URL and get_person_profile(twitter=..., activities=\"include\") for the X handle",
       "Uses get_person_profile(email=\"sarah@acme.example\", activities=\"include\") for the work email",
       "Resolves Jordan Example with find_work_emails(full_name=\"Jordan Example\", domain=\"globex.example\", ...) and looks up only a candidate whose validity is \"valid\", labeled \"resolved via work email\"",
-      "Calls get_company_profile once per unique employer with funding=\"include\", extra=\"include\", activities=\"include\"",
+      "Calls get_company_profile once per unique employer (skipping attendees with role fit 0) with funding=\"include\", extra=\"include\", activities=\"include\"",
       "Reports the actual total from the summed creditCost next to the quote"
     ]
   },

@@ -8,7 +8,7 @@ Turn X/Twitter handles or Facebook profile URLs into B2B profiles — role, empl
 - "Turn this Facebook profile URL into a work profile and company snapshot."
 
 ## Credit estimate
-1 credit per handle found (recent posts are free; handles that return 404 cost nothing) plus up to 3 credits per unique current employer (base + `funding` + `extra`, each charged only when it returns data). Example: 10 handles across 7 employers ≈ 31 credits from stored copies; worst case 184 credits if all 17 profiles must be fetched live (+9 each). Name-only employer matching and pictures are free. The estimate is quoted and confirmed before any paid call, and the actual total is reported at the end.
+Up to 3 credits per handle found (1 base, plus 1 page each of experience or posts when a long profile leaves them out; 404s cost nothing) and up to 3 per unique primary employer (base + `funding` + `extra`, each charged only when it returns data). Worst case is 12 each if fetched live. The quote comes in two stages: people first (10 handles ≈ 30 credits, worst case 120), then employers once profiles show who they are (7 employers ≈ 21, worst case 84). Board, advisory and other current affiliations are listed but only enriched on request. Name-only employer matching and pictures are free. Each quote is shown before spending (a pre-approved cap skips the wait), and the actual total is reported at the end.
 
 ## On v3
 Handle-to-profile resolution, employer firmographics, funding, and recent posts all work. There is no credit-balance check, and finding other people at an employer (employee lists, person search) is not available yet — supply their profile URLs instead.

@@ -28,57 +28,65 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 | Step | Tool | Credits (stored copy) |
 |---|---|---|
 | 1 | `search_company_logos(q=<domain>)` | 0 |
-| 2 | `get_company_profile(url=..., funding="include", acquisitions="include", extra="include", activities="include")` | 1 base + 1 each for `funding`, `acquisitions`, `extra` when non-empty → 1–4 per account |
+| 2 | `get_company_profile(url=..., funding="include", acquisitions="include")` | 1 base + 1 each for `funding`, `acquisitions` when non-empty → 1–3 per account |
 | 3 | `get_person_profile(profile=...)` per champion | 1 each |
-| 4 | Headcount curve, open postings, affiliates | 0 (read from step 2) |
+| 4 | Headcount curve, open postings, affiliates when in `data` | 0 (read from step 2) |
+| 4 | `get_more(cursor=...)` for `companySize.employeeCountOverTime` when it is in `more` (large accounts) | 1 per page, ≈ `ceil(items/640)` pages → +1–3 |
 | 5 | `get_person_profile(profile=...)` per candidate (opt-in) | 1 each |
 | 5 | `get_person_profile(profile=..., workEmail="include")` (opt-in `find_email`) | 1 + 1 per work email returned |
 | 5 | `find_work_emails(full_name=..., domain=..., limit=3)` when no work email came back | 1 (0 if not found) |
 | 6 | `get_company_profile(url=...)` per declared affiliate (opt-in) | 1 each; default 0 |
 
-- Default (1 champion per account, no candidates): up to **5 credits per account** from stored copies (often 3–4: sections that return nothing are free). 15 accounts ≈ up to 75.
-- Worst case: +9 per profile fetched live (not looked up in the last 30 days, or `fresh=true`) → up to 23 per account, 345 for 15 accounts.
-- Domain resolution, the headcount curve, `jobs.count`, company posts and 404s are free. Errors are never charged.
-- There is no credit-balance tool. Quote the stored-copy estimate and the live worst case, then wait for confirmation (always when > 5 paid calls or > 20 credits). Candidate checks and emails are quoted separately.
+- Default (1 champion per account, no candidates): up to **4 credits per account** from stored copies (sections that return nothing are free), **+1–3 for large accounts** whose headcount curve must be paged. 15 accounts ≈ up to 60 (+ paging).
+- Worst case: +9 per profile fetched live (not looked up in the last 30 days, or `fresh=true`) → up to 22 per account (+ paging), 330 for 15 accounts.
+- Domain resolution, `jobs.count` and 404s are free; the headcount curve is free only when it is in `data`. Errors are never charged.
+- There is no credit-balance tool. Quote the stored-copy estimate, the paging add-on and the live worst case (including paging), then wait for confirmation (always when > 5 paid calls or > 20 credits). Candidate checks and emails are quoted separately.
 
 ## Workflow
 
-1. **Quote:** count accounts, champions, candidates and affiliates; quote the stored-copy estimate and the live worst case; wait for confirmation.
-2. **Resolve domains:** `search_company_logos(q="<domain>")`; keep the match whose `domain.resolved` equals the domain and use its `linkedinUrl`. No match → `unresolved` (free; do not guess a URL).
-3. **Account profile:** `get_company_profile(url="<company_url>", funding="include", acquisitions="include", extra="include", activities="include")` (add `maxAgeSeconds=604800` when `fresh=true`). Read:
-   - `acquisitions.acquiredBy` (`company.name`, `announcedDate`) — present is an ownership-change risk. Missing renders as `"acquisition data not on file (not a clean signal)"`, never "clean" or "not acquired". `stock.ipoStatus` `"delisted"` is shown as context.
-   - `funding.rounds[]` (`fundingType`, `moneyRaisedUsd`, `announcedDate` within `lookback_months` = recent round) and `funding.summary.totalFundingAmountUsd`; no rounds → `no funding data on file` (never `0`).
-   - `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count`, `activities.posts[]` (dated by `publishedDate`), `affiliatedCompanies[]`, `meta.updatedAt`.
+1. **Quote:** count accounts, champions, candidates and affiliates; quote the stored-copy estimate, "+1–3 for large accounts" for headcount paging, and the live worst case including paging; wait for confirmation. If the user pre-approves a credit cap, state this quote as the first output before any paid call; proceed without waiting only if the live worst case including paging fits the cap, otherwise stop and ask. Stop before any call that would exceed the cap.
+2. **Resolve domains:** `search_company_logos(q="<domain>")`; keep the match whose `domain.resolved` equals the domain and use its `linkedinUrl`. Several matches share `domain.resolved` (brand, program or partner pages) → take the highest `employeeCount`, cross-check against the champion's ongoing `experience[].company.url` when available. In the output name the chosen page and at most 3 rejected same-domain pages by `employeeCount`, then "+N more", using the `linkedinUrl` slug consistently in prose and JSON. Never tie-break on `domain.original`. No match → `unresolved` (free; do not guess a URL).
+3. **Account profile:** `get_company_profile(url="<company_url>", funding="include", acquisitions="include")` (add `maxAgeSeconds=604800` when `fresh=true`; `extra` and `activities` are not requested — nothing in the output uses them). Read:
+   - `acquisitions.acquiredBy` (`company.name`, `announcedDate`) — present is an ownership-change risk. Missing renders as `"acquisition data not on file (not a clean signal)"`, never "clean" or "not acquired".
+   - `funding.rounds[]` (`fundingType`, `moneyRaisedUsd`, `announcedDate` within `lookback_months` = recent round) and `funding.summary.totalFundingAmountUsd`; no rounds → `no funding data on file` (never `0`). Report `moneyRaisedUsd` only as returned; never convert currencies yourself — if only a local-currency amount (`moneyRaised`, `currency`) is on file, show it as is. When `companyType` is `PUBLIC_COMPANY`, render Recent round as `n/a (public company)` and do not use funding rounds as expansion signals.
+   - `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count`, `affiliatedCompanies[]`, `meta.updatedAt`.
 4. **Champions:** `get_person_profile(profile="<champion_url>")`. Compare `experience[]` against the customer's normalized URL (trailing slash, `www.`) on `company.url`:
-   - Ongoing entry at the customer (no `endDate`; a future `endDate` counts as ongoing, labelled `approx (year-only)` when year-only) with the same title as at signing → `IN_ROLE`.
-   - Ongoing entry at the customer with a different or more senior title, or a newer entry than an ended one at the same company → `PROMOTED` (sponsor role change).
+   - Ongoing entry at the customer (no `endDate`; a future `endDate` counts as ongoing, labelled `approx (year-only)` when year-only) whose title contains or is equivalent to the signing title (case-insensitive; "CEO" ⊂ "Chairman and CEO") → `IN_ROLE`.
+   - `PROMOTED` (sponsor role change) only when a newer `experience[]` entry at the customer has a `startDate` within `lookback_months`, or a `headlineOverTime` change is dated within it.
+   - Any other title difference (older or undated change on the same ongoing entry) → `IN_ROLE (title differs from signing, changed <date>)`; not tiered.
    - No ongoing entry at the customer → `LEFT_COMPANY`, naming the new employer from `currentCompanies` / the ongoing `experience[]` entry.
    - `meta.experienceRestrictedOn` set or 404 → `UNKNOWN`, never `LEFT_COMPANY`.
    Never quote `about`. Stamp each status with `meta.updatedAt`.
-5. **Headcount curve:** from `companySize.employeeCountOverTime[]`, take the latest point as `now` and the point nearest today − `lookback_months` as `then`, each with its own `date`. Never interpolate. Delta % = (now − then) / then × 100. If the curve has fewer than two points, mark headcount `not on file` and show `headcountGrowthMetrics` (`trend`, `annualGrowthRate`, `lastComputedAt`) as context only. The same delta drives contraction risk and `SEAT GROWTH`.
-6. **Hiring pulse:** `jobs.count` is the open-posting count on the company profile now, across all departments. Department or keyword hiring and posting dates are not available on v3 yet: say so when the user names a department, and do not infer department hiring from the total. `0` → `0 open postings on profile (may recruit elsewhere)`: a freeze risk **only** alongside flat or declining headcount.
-7. **Declared affiliates (display only):** drop `affiliatedCompanies[]` with `/showcase/` URLs (brand pages). Label the rest with `relationship`, or `"declared affiliate (unverified ownership)"` when it is missing. Affiliates are **excluded from scoring and ranking**. Size them with `get_company_profile(url="<affiliate_url>")` only when `max_affiliates_to_size` > 0.
+5. **Headcount curve:** from `companySize.employeeCountOverTime[]`, take the latest point as `now` and the point nearest today − `lookback_months` as `then`, each with its own `date`. Never interpolate. If the `now` or `then` point differs by more than 50% from both of its neighbours, it is a bad point: use the adjacent valid point, give its date, and add a `Data quirk` line; never score on a bad point. If no valid point lies within ±30 days of the target date, mark headcount `not on file`. Delta % = (now − then) / then × 100. If the curve is named in `more` instead of `data` (large accounts), it must be paged with `get_more(cursor=...)`, 1 credit per page (≈ `ceil(items/640)`); re-quote before paging if it breaks the confirmed estimate. If the user declines, mark headcount `not paged`, show `headcountGrowthMetrics` as context, and cap the tier at YELLOW. If the curve has fewer than two points, mark headcount `not on file` and show `headcountGrowthMetrics` (`trend`, `annualGrowthRate`, `lastComputedAt`) as context only. The same delta drives contraction risk and `SEAT GROWTH`.
+6. **Hiring pulse:** `jobs.count` is the open-posting count on the company profile across all departments, stamped with its own date when the profile carries one, otherwise `meta.updatedAt`. A count at a round ceiling (e.g. exactly 2,000) renders as `2,000+ (may be capped)`. Department or keyword hiring and posting dates are not available on v3 yet: say so when the user names a department, and do not infer department hiring from the total. `0` → `0 open postings on profile (may recruit elsewhere)`: a freeze risk **only** alongside flat or declining headcount.
+7. **Declared affiliates (display only):** drop `affiliatedCompanies[]` with `/showcase/` URLs (brand pages). Label the rest with `relationship`, or `"declared affiliate (unverified ownership)"` when it is missing. Affiliates are **excluded from scoring and ranking**. List at most 10 when `affiliatedCompanies[]` is in `data`; when it is in `more`, do not page it — report `N declared affiliates on file, not listed`. Size them with `get_company_profile(url="<affiliate_url>")` only when `max_affiliates_to_size` > 0.
 8. **New buyers and execs (not available on v3 yet):** v3 cannot list a company's employees, search by role or sort by join date. State this when asked, and run the step only on `candidate_profiles` the user supplies — never on guessed names or URLs. For each (confirmed): `get_person_profile(profile="<url>")`; keep only an ongoing `experience[]` entry at the exact customer URL.
    - `startDate` within `lookback_months` → `NEW ARRIVAL` (report title and `startDate`).
    - Title matches `dept_titles` → `NEW DEPT BUYER`.
    - If `find_email=true`, use `workEmail="include"` on that call; no `type: "work"` address → `find_work_emails(full_name="<fullName>", domain="<customer domain>", limit=3)`. Only `valid` is confirmed; `catchall` is labelled as such.
 9. **Churn risk tier:**
    - **RED:** champion `LEFT_COMPANY`, OR `acquisitions.acquiredBy` present, OR headcount ≤ −10%.
-   - **YELLOW:** headcount −2% to −9.9%, OR flat (−2% to +2%) + `jobs.count` 0, OR sponsor `PROMOTED`.
-   - **GREEN:** champions `IN_ROLE` and steady or growing headcount.
-   Missing `acquiredBy` never contributes to GREEN; it is shown as "not on file". Headcount `not on file` caps the tier at YELLOW unless a RED signal applies.
+   - **YELLOW:** headcount > −10% and ≤ −2%, OR flat (> −2% and < +2%) + `jobs.count` 0, OR sponsor `PROMOTED` dated within `lookback_months`.
+   - **GREEN:** champions `IN_ROLE` (including `title differs from signing`) and flat or growing (≥ +2%) headcount.
+   Missing `acquiredBy` never contributes to GREEN; it is shown as "not on file". Headcount `not on file` or `not paged` caps the tier at YELLOW unless a RED signal applies.
 10. **Expansion flags (same data, independent of risk tier):**
     - `SEAT GROWTH` — headcount delta ≥ +15%.
-    - `FUNDING UNLOCK` — round with `announcedDate` within `lookback_months`.
+    - `FUNDING UNLOCK` — round with `announcedDate` within `lookback_months`; not evaluated when `companyType` is `PUBLIC_COMPANY`.
     - `NEW DEPT BUYER` — verified user-supplied candidate (opt-in only).
     Expansion tier: **HIGH** ≥ 2 flags, **MEDIUM** 1 flag, **NONE** 0. A RED account with expansion flags is shown as "save first, expand later".
-11. Sort by risk (RED first), then expansion tier. Never fabricate signals or fields; stamp every signal with its API date. Report actual credits as the sum of `creditCost` next to the estimate.
+11. Sort by risk (RED first), then expansion tier. Never fabricate signals or fields; stamp every signal with its API date. Print a credits line listing each paid call with its `creditCost` (e.g. `company 3, champion 1, headcount pages 3, total 7`) next to the estimate, and say whether any call was a live fetch (+9).
 
 ## Output Format
 
-| Account | Risk | Expansion | Champion status | Headcount Δ (point dates) | Ownership change | Open postings (now) | Recent round (date) | Key evidence (dated) |
+| Account | Risk | Expansion | Champion status | Headcount Δ (point dates) | Ownership change | Open postings (as of date) | Recent round (date) | Key evidence (dated) |
 |---|---|---|---|---|---|---|---|---|
-| Globex | YELLOW | HIGH (SEAT GROWTH, FUNDING UNLOCK) | PROMOTED | +18% (2026-06-01 → 2026-12-01) | acquisition data not on file (not a clean signal) | 0 open postings on profile (may recruit elsewhere) | Series C (2026-10-02) | … |
+| Globex | YELLOW | HIGH (SEAT GROWTH, FUNDING UNLOCK) | PROMOTED (2026-09) | +18% (2026-06-01 → 2026-12-01) | acquisition data not on file (not a clean signal) | 0 open postings on profile (may recruit elsewhere) (2026-12-01) | Series C (2026-10-02) | … |
+
+Resolved page: the chosen `linkedinUrl` slug plus at most 3 rejected same-domain pages by `employeeCount`, then "+N more".
+
+Data quirks: any bad curve point skipped (value, date, point used instead).
+
+Credits: per paid call with `creditCost`, total vs estimate (incl. paging), live fetches yes/no.
 
 Declared affiliates (not scored): `Globex Labs — declared affiliate (unverified ownership)`.
 
@@ -87,8 +95,10 @@ Not available on v3 yet: department hiring, employee search for new buyers / exe
 JSON:
 
 ```json
-{"lookback_months": 6, "accounts": [{"name": "", "url": "", "risk": "RED|YELLOW|GREEN", "expansion_tier": "HIGH|MEDIUM|NONE", "expansion_flags": ["SEAT GROWTH", "FUNDING UNLOCK", "NEW DEPT BUYER"], "champions": [{"profile_url": "", "status": "IN_ROLE|PROMOTED|LEFT_COMPANY|UNKNOWN", "jobTitle": "", "new_company": null, "updatedAt": ""}], "headcount": {"now": 0, "now_date": "YYYY-MM-DD", "then": 0, "then_date": "YYYY-MM-DD", "delta_pct": 0}, "acquiredBy": "acquisition data not on file (not a clean signal)", "jobs_count": "0 open postings on profile (may recruit elsewhere)|N", "recent_round": {"fundingType": "", "moneyRaisedUsd": null, "announcedDate": "YYYY-MM-DD"}, "totalFundingAmountUsd": null, "declared_affiliates": [{"name": "", "url": "https://www.linkedin.com/company/...", "label": "declared affiliate (unverified ownership)", "scored": false}], "candidates": [{"profile_url": "", "status": "NEW ARRIVAL|NEW DEPT BUYER|NOT CURRENT", "title": "", "startDate": "", "email": null, "validity": null}], "reasons": [], "updatedAt": ""}], "unresolved": [], "not_available_on_v3": ["department hiring", "new buyer / exec search"], "credits": {"estimate": 0, "worst_case": 0, "actual": 0}}
+{"lookback_months": 6, "accounts": [{"name": "", "url": "", "risk": "RED|YELLOW|GREEN", "expansion_tier": "HIGH|MEDIUM|NONE", "expansion_flags": ["SEAT GROWTH", "FUNDING UNLOCK", "NEW DEPT BUYER"], "champions": [{"profile_url": "", "status": "IN_ROLE|PROMOTED|LEFT_COMPANY|UNKNOWN", "title_note": null, "jobTitle": "", "new_company": null, "updatedAt": ""}], "headcount": {"status": "ok|not on file|not paged", "now": 0, "now_date": "YYYY-MM-DD", "then": 0, "then_date": "YYYY-MM-DD", "delta_pct": 0}, "acquiredBy": "acquisition data not on file (not a clean signal)", "jobs_count": "0 open postings on profile (may recruit elsewhere)|N|2,000+ (may be capped)", "jobs_count_date": "YYYY-MM-DD", "recent_round": {"fundingType": "", "moneyRaisedUsd": null, "announcedDate": "YYYY-MM-DD"}, "totalFundingAmountUsd": null, "rejected_pages": [], "declared_affiliates_count": null, "declared_affiliates": [{"name": "", "url": "https://www.linkedin.com/company/...", "label": "declared affiliate (unverified ownership)", "scored": false}], "candidates": [{"profile_url": "", "status": "NEW ARRIVAL|NEW DEPT BUYER|NOT CURRENT", "title": "", "startDate": "", "email": null, "validity": null}], "reasons": [], "updatedAt": ""}], "unresolved": [], "not_available_on_v3": ["department hiring", "new buyer / exec search"], "data_quirks": [], "credits": {"estimate": 0, "estimate_paging": 0, "worst_case": 0, "actual": 0, "live_fetches": 0, "by_call": [{"call": "get_company_profile acme", "creditCost": 0}]}}
 ```
+
+`declared_affiliates` is `null` (not `[]`) when the list was not read; `[]` means none on file. `worst_case` includes paging; `recent_round` is `"n/a (public company)"` for a `PUBLIC_COMPANY`.
 
 ## Error Handling
 

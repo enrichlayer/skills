@@ -12,8 +12,25 @@
       "Uses funding.rounds[].announcedDate and activities.posts[].publishedDate compared to the cutoff for triggers",
       "Reports jobs.count as a current, undated open-posting count and not as a dated hiring trigger or by function",
       "Calls get_person_profile only for the supplied buyer URL and keeps the buyer only if an experience[] entry with no endDate has company.url matching the account",
-      "Each opener cites exactly one dated trigger or is labelled role-based",
+      "Labels each trigger 'function' (funding, role change, incident, security-related post) or 'general'; launches unrelated to security are reported as 'N general launches in window', not triggers; ranks by function count, then general count, then date",
+      "Calls get_company_posts (free) whenever every returned activities.posts[] item is inside the window, regardless of count, and states 'posts checked back to <date> only' if the oldest post read is still after the cutoff",
+      "Each opener is one complete sentence of 35 words or fewer citing exactly one dated trigger (the most security-related, else the newest) described only in words from its title or fields (no ellipses), or is labelled role-based",
       "Reports the actual credit total as the sum of creditCost"
+    ]
+  },
+  {
+    "id": "pulse-stored-budget",
+    "prompt": "Account pulse for microsoft.com and stripe.com, we sell security. Use stored copies where you can; you're pre-approved for up to 30 credits.",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile"
+    ],
+    "assertions": [
+      "Uses maxAgeSeconds=2592000 (max_age_days=30) on every profile call and states once in the footer that events after each account's As of date may be missing",
+      "States the live worst case (estimate + 9 per profile) and compares it to the 30-credit budget before running; if it still exceeds 30, checks running sum + call maximum (11 company, 10 person) before each call, skips calls that fail, and says so in the footer",
+      "Does not page funding.rounds; uses funding.summary.lastRoundDate when the list is left out, or reports funding as not on file",
+      "Reads only page 1 of get_company_posts and reports '50+ posts (first page only)' when all 50 are in the window",
+      "Defaults to the table with short notes (no JSON/CSV) and states credits once as 'estimated X (worst case W), actual Y'"
     ]
   },
   {

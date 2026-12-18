@@ -7,11 +7,14 @@
       "get_company_profile"
     ],
     "assertions": [
-      "Quotes about 2 credits and mentions the worst case of 11 if fetched live, then waits for confirmation",
+      "Quotes about 2 credits (typically 4–5 if the headcount curve is paged) and mentions the worst case of 11 if fetched live, then waits for confirmation",
+      "If employeeCountOverTime is listed in more, reads it with get_more only until a page covers today − 18m, never repeating a cursor, and counts those pages in the actual total",
       "Resolves the domain with search_company_logos (free) and keeps the match whose domain.resolved equals acme.example",
       "Calls get_company_profile once with funding=\"include\" and no other paid sections",
       "Builds the curve from companySize.employeeCountOverTime using the nearest points to 18m/12m/6m ago and the latest, showing each point's own date and never interpolating",
-      "Uses jobs.count as the open-posting count and does not claim it gives titles or past-month postings",
+      "Uses jobs.count as the open-posting count, scores it by postings per 100 employees, reports exactly 1,000 as \"1,000+ (may be capped)\", and does not claim it gives titles or past-month postings",
+      "Scores momentum in tiers (positive but slower growth earns 17/25, not the same as a decline) and shows whole-number points",
+      "Names any null JSON field (e.g. total funding) as \"not on file\" in the prose",
       "Ends with a plain verdict label, the caveat that verified headcount can lag announced layoffs, and the actual credit total from summed creditCost"
     ]
   },

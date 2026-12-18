@@ -10,11 +10,11 @@ Side-by-side comparison of your company vs 3–5 competitors: funding, 6- and 12
 
 ## Credit estimate
 
-Default core matrix: at most **3 credits per company** from stored copies (1 profile + 1 funding + 1 extra, each section charged only when it returns data). Domain resolution, headcount history, `jobs.count` and recent posts are free. A 5-company benchmark is **≤ 15 credits** (≤ 25 with M&A/exit data). Worst case, if every profile has to be fetched live: +9 per company, ≤ 60 (≤ 70 with M&A). The opt-in senior-hire check costs 1 per supplied profile URL. The skill quotes the estimate, waits for confirmation, and reports the actual total from `creditCost`.
+Default core matrix: at most **3 credits per company** from stored copies (1 profile + 1 funding + 1 extra, each section charged only when it returns data), or up to 6 if a long answer leaves the headcount series out and it must be read with a paid `get_more`. Domain resolution and the latest post (`get_company_posts`) are free. A 5-company benchmark is **≤ 15–30 credits** (≤ 25–50 with M&A/exit data). Worst case, with live fetches: ≤ 24 per company (≤ 28 with M&A). The opt-in senior-hire check costs 1 per supplied profile URL. The skill quotes the estimate, waits for confirmation, and reports the actual total from `creditCost`.
 
 ## On v3
 
-Funding, M&A, headcount growth, open-postings count and domain checks work fully. Job search by date window and employee lists are not available yet: hiring is the current `jobs.count` (no titles or dates), and senior hires are checked only for profile URLs you supply.
+Funding, M&A, headcount growth, open-postings count and domain checks work fully. A website that differs from the input domain (alias TLD, rebrand, shortlink) is flagged, not dropped: the matrix is always shown, with unconfirmed matches marked. Job search by date window and employee lists are not available yet: hiring is the current `jobs.count` (no titles or dates), and senior hires are checked only for profile URLs you supply.
 
 ## Output preview
 

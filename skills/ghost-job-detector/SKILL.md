@@ -29,12 +29,13 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `search_company_logos` | 0 | Domain → company profile URL (`linkedinUrl`, match on `domain.resolved`) |
 | `search_companies` | 0 | Name → company profile URL when only a name is given |
 | `get_company_profile` | 1 base (no paid sections asked); +9 if fetched live | `jobs.count`, `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `meta.updatedAt` |
+| `get_more` | 1 per page of `employeeCountOverTime`; 0 for posts pages | Read the headcount series when it is left out of the profile answer and named in `more` |
 | `get_company_posts` | 0 | Recent company-page posts with `publishedDate`, scanned for hiring wording |
 | `get_person_profile` | 1 base; +9 if fetched live | Opt-in only: verify user-supplied joiner profiles via `experience[]` |
 
 Estimate (stored copies):
-- Per company: **1 credit** (domain resolution and posts are free). Worst case 10 if the profile has to be fetched live.
-- 10 companies by domain: **10 credits**, worst case 100.
+- Per company: **1 credit**; **2–3** for large companies whose headcount series must be paged with `get_more` (domain resolution and posts are free). Worst case +9 if the profile has to be fetched live.
+- 10 companies by domain: **10–30 credits**, worst case 100 if all fetched live, plus paging.
 - Opt-in joiner check: **1 per supplied profile**, so up to 5 per company; worst case 50.
 - Pasted posting details are scored locally: 0 credits.
 
@@ -42,30 +43,33 @@ Rules:
 - No credit-balance tool exists. Quote the estimate (stored copy and live worst case) and wait for confirmation before more than five paid calls or above 20 credits; confirm the joiner check separately.
 - Ask for no paid sections: `funding`, `exits`, `acquisitions` and `extra` are not used.
 - Keep the default `maxAgeSeconds` (30 days) unless the user asks for fresh data; a small value forces a live fetch (+9, up to 5 minutes).
-- Sum `creditCost` from every answer and report the actual total next to the estimate.
+- Sum `creditCost` from every answer and report the actual total next to the estimate, itemising profile credits and `get_more` paging credits separately.
 
 ## Workflow
 
-1. **Say what v3 cannot do.** Open with one line: "v3 has no job search or job posting lookup; posting age, applicants and wording come only from details you paste." If the user gave only a job URL, ask for the company URL or domain (and optionally the posting details) and stop until they reply.
-2. **Quote and confirm.** Show the estimate (1/company, worst case 10/company; +1 per joiner profile) and wait for confirmation when the thresholds above are crossed.
+1. **Say what v3 cannot do.** A one-sentence verdict may come first; directly after it (or first, if there is no verdict) put: "v3 has no job search or job posting lookup; posting age, applicants and wording come only from details you paste." If the user gave only a job URL, ask for the company URL or domain (and optionally the posting details) and stop until they reply.
+2. **Quote and confirm.** Show the estimate (1/company, 2–3 for large companies needing headcount paging, worst case +9/company live; +1 per joiner profile) and wait for confirmation when the thresholds above are crossed.
 3. **Resolve companies (free).**
    - Domain: `search_company_logos(q="acme.example")`; keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`.
    - Name: `search_companies(q="Acme")`; pick by domain, location and size, and say when several match.
    - No match: report `company not resolved` (0 credits) and skip it.
 4. **Profile.** `get_company_profile(url="<company_url>")` and read:
-   - `jobs.count`: open postings on the company profile. No titles, locations, dates or descriptions. Missing means "not on file"; 0 means none listed there.
-   - `companySize.employeeCountOverTime[]`: take the latest point and the point nearest 6 months before it. Show both points' own dates. Never interpolate. If no point lies within about 45 days of the 6-month mark, mark the 6m Δ `not on file` and show `headcountGrowthMetrics.quarterlyGrowthRate` / `annualGrowthRate` / `trend` instead, labelled as such.
-   - `companySize.employeeCount` for scale, and `meta.updatedAt` as the record date.
-5. **Hiring posts (free).** `get_company_posts(url="<company_url>", page=1, pageSize=50)`. Scan `posts[].title` for "hiring", "join our team", "open roles", or `role_keyword`; report the count and the newest matching `publishedDate`. These are company-page posts, not job postings; never present them as postings.
+   - `jobs.count`: open postings on the company profile, a single undated number. v3 has no dated job-count history: never cite earlier counts or a posting trend. No titles, locations, dates or descriptions. Missing means "not on file"; 0 means none listed there. Exactly 1,000 may be a cap: render it "1,000 (possibly capped)" and compute no ratios from it.
+   - `companySize.employeeCountOverTime[]`: if it is named in `more` instead of `data` (large companies), each `get_more(cursor=...)` page costs 1 credit, the list is oldest-first, and the latest points are on the last page (about 680 points per page). Add ceil(items/680) credits per company to the quote before paging. If that pushes the run over the confirmed budget, skip paging and use `headcountGrowthMetrics`, labelled as such.
+   - Take the latest point and the point nearest 6 months before it. Show both points' own dates. Never interpolate. If no point lies within about 45 days of the 6-month mark, mark the 6m Δ `not on file` and show `headcountGrowthMetrics.quarterlyGrowthRate` / `annualGrowthRate` / `trend` instead, labelled as such.
+   - **Step changes:** scan the points inside the 6-month window. If one step between consecutive points accounts for more than half of the Δ, flag a "step change" (dates and values), also report the Δ from the first point after the step to the latest point, and classify on that post-step Δ. Do not guess the cause of the step.
+   - `companySize.employeeCount` for scale, and `meta.updatedAt` as the record date (shown per company in the output).
+5. **Hiring posts (free).** `get_company_posts(url="<company_url>", page=1, pageSize=50)`. If the oldest `publishedDate` on the page is newer than 90 days ago, fetch the next page (free), up to 4 pages, until 90 days are covered. Always state the date span scanned. Scan `posts[].title` for "hiring", "join our team", "open roles", or `role_keyword`; report the count and the newest matching `publishedDate`. These are company-page posts, not job postings; never present them as postings.
 6. **Score pasted posting details (free, only if supplied).**
    - Age in days from the posted date the user gave.
    - Applicants: render 200 or more as `"200+"`.
    - Description: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings), then look for "evergreen", "pipeline", "talent pool" or "future opportunities" wording.
    - Mark these columns "user-supplied". Without pasted details show `—`, never a guessed value.
 7. **Opt-in joiner check** (only when the user supplies `joiner_profiles` and confirms the cost): `get_person_profile(profile="<profile_url>")` per URL, up to 5. Keep only profiles with an `experience[]` entry with no `endDate` whose `company.url` matches the company URL (normalize trailing slashes and `www.`); report its `title` and `startDate` as evidence of real hiring. Same-name companies do not count. v3 cannot find recent joiners on its own; do not guess profile URLs.
-8. **Classify** (likelihood, not proof):
+8. **Classify** (likelihood, not proof). 6m Δ (post-step Δ when a step change was flagged) is positive above +2%, flat within ±2%, negative below −2%.
    - **LIKELY ACTIVE HIRING**: `jobs.count` > 0 AND positive 6m headcount Δ, with any pasted posting ≤ 14 days old or a hiring post in the last 30 days.
-   - **MIXED / COMPETITIVE**: pasted applicants `200+`, OR flat 6m Δ (within ±2%) with postings open.
+   - **GROWING, HIRING UNCONFIRMED**: `jobs.count` > 0 AND positive 6m Δ, with no pasted posting and no hiring post in the last 30 days. Say the signal rests on posting count and headcount only.
+   - **MIXED / COMPETITIVE**: pasted applicants `200+`, OR flat 6m Δ with postings open.
    - **EVERGREEN / STALLED SIGNAL**: `jobs.count` > 0 AND flat or negative 6m Δ with a pasted posting older than 45–60 days or evergreen/pipeline wording; OR `jobs.count` > 0 with a negative 6m Δ and no hiring post in 90 days. Always state caveats: replacement backfills, reposting cadence, recruiting elsewhere.
    - **NO POSTINGS LISTED (insufficient data)**: `jobs.count` is 0 or not on file. Report the 6m Δ alone and note the company may recruit elsewhere. Never label it MIXED or EVERGREEN.
    - Without pasted details, say the signal rests on posting count and headcount only. Headcount can lag announced layoffs.
@@ -76,16 +80,19 @@ Rules:
 Ghost job audit — 2026-12-17 (likelihood, not proof)
 v3 has no job search or job posting lookup: posting age, applicants and wording are user-supplied where shown.
 
-| Company | Open postings (jobs.count) | Posting age (user-supplied) | Applicants (user-supplied) | JD wording | Hiring posts (newest) | 6m Δ headcount | Signal |
-|---|---|---|---|---|---|---|---|
-| acme.example | 48 | 92d | 200+ | "talent pool" | 0 in 90d | −4% (2026-06-01 → 2026-12-01) | EVERGREEN / STALLED SIGNAL |
-| globex.example | 4 | — | — | — | 2 (2026-12-09) | +9% (2026-06-01 → 2026-12-01) | LIKELY ACTIVE HIRING |
-| initech.example | 0 | — | — | — | 0 | +1% (2026-06-01 → 2026-12-01) | NO POSTINGS LISTED (insufficient data) |
+| Company | Record date (meta.updatedAt) | Open postings (jobs.count) | Posting age (user-supplied) | Applicants (user-supplied) | JD wording | Hiring posts (newest; span scanned) | 6m Δ headcount | Signal |
+|---|---|---|---|---|---|---|---|---|
+| acme.example | 2026-12-02 | 48 | 92d | 200+ | "talent pool" | 0 (2026-09-10 → 2026-12-16) | −4% (2026-06-01 → 2026-12-01) | EVERGREEN / STALLED SIGNAL |
+| globex.example | 2026-12-05 | 4 | — | — | — | 2, newest 2026-12-09 (2026-08-01 → 2026-12-15) | +9% (2026-06-01 → 2026-12-01) | LIKELY ACTIVE HIRING |
+| hooli.example | 2026-12-08 | 1,000 (possibly capped) | — | — | — | 0 (2026-09-12 → 2026-12-14) | +8% (2026-06-08 → 2026-12-07); step change 2026-07-07 (15,850 → 16,700); post-step +2.4% (2026-07-07 → 2026-12-07) | GROWING, HIRING UNCONFIRMED |
+| initech.example | 2026-11-20 | 0 | — | — | — | 0 (2026-05-02 → 2026-12-01) | +1% (2026-06-01 → 2026-12-01) | NO POSTINGS LISTED (insufficient data) |
 
 Joiners checked (user-supplied, acme.example): 1 of 3 current, Data Engineer since 2026-10
 Caveats: stale postings can be real backfills; companies may recruit elsewhere; jobs.count has no titles or dates.
-Credits: estimate 6 = 3 companies + 3 joiner profiles (worst case 60 if all fetched live); actual 6 (sum of creditCost)
+Credits: estimate 9 = 4 profiles + 2 headcount pages + 3 joiner profiles (worst case +9 per profile fetched live); actual 9 = 4 profile + 2 paging + 3 joiner (sum of creditCost)
 ```
+
+Omit the Posting age, Applicants and JD wording columns when no posting details were pasted; the v3 limitation line covers them.
 
 ## Error Handling
 

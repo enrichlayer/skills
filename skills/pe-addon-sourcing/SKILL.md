@@ -39,6 +39,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `get_person_profile(profile=<owner url>)` | 1 | 1 × owner profile (≤ `ownership_check_top_n`) |
 | `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` | 1 (0 when not found) | Owner names without a URL, and opt-in emails |
 
+- `extra="include"` is requested because the Private and Funding filters read `stock.ipoStatus` and `funding.summary.totalFundingAmountUsd` from it.
+- Free pre-screen (Step 1) drops candidates whose search-result `employeeCount` or `location.country` already fails, so no credits go on them.
 - Headcount now and 12 months ago comes from `companySize.employeeCountOverTime[]` and `headcountGrowthMetrics` on the same company profile: 0 extra credits.
 - **Estimate (10 candidates, ownership check on top 3, stored copies):** `≤ 40 + 3` = **≤ 43 credits**; with one seed company **≤ 44**. Companies with no funding and no acquisitions on file cost less (1–2 each), so screening a bootstrapped list often lands around 20–30. Worst case if every profile must be fetched live: +9 per profile (+117 for 13 profiles, ≤ 160 total; ≤ 170 with a seed). Opt-in emails +1 per owner found.
 - Quote the estimate and wait for confirmation (> 20 credits or > 5 paid calls). There is no balance check; report the actual total from the summed `creditCost`.
@@ -47,19 +49,22 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 1. **Build the candidate list.**
    - From `candidates`: resolve names with `search_companies(q=<name>)` and domains with `search_company_logos(q=<domain>)` (keep the match whose `domain.resolved` equals the domain); both free. When several names match, pick by domain and location and list the ambiguity.
+   - **Domain with no match:** up to two free `search_companies` calls: first the stripped stem (the domain label minus generic trade/suffix words: hvac, plumbing, heating, cooling, air, services, inc, co — e.g. `hiller` for hillerplumbing.com, `isaac` for isaachvac.com), then the full label (`isaachvac`). Never search for or display a company name recalled from memory; label unresolved rows by the supplied domain only. If the only match has a different `domain.resolved`, list it as a possible match (see Output Format), show its free fields, and do not fetch its profile or apply filters to it without confirmation.
+   - **Free pre-screen (supplied candidates):** after resolution, read the search result's `employeeCount` and `location.country`. Drop candidates in another country. If `employeeCount` is more than 25% outside `employee_count_min`–`employee_count_max`, exclude without a paid call as "size (search index): N employees, outside band — not profile-verified". Fetch profiles only for candidates in or near the band or with no count.
+   - **Every candidate pre-dropped:** state that size was read from the search index only, and add "funding, acquirer, ownership evidence: not checked". Show the threshold ladder (see Output Format) and offer two priced options: (a) verify the N candidates closest to the band as-is (≤ 4 credits each; +9 each if fetched live) to confirm size and read ownership, funding and founded year; (b) widen the band per the ladder. Even with pre-approved credits, do not spend until the user picks (a) or (b).
    - From `seed_companies`: `get_company_profile(url=<seed url>)` and take `similarCompanies[]` (suggestions only; every one is verified in Step 3). Pre-drop for free any whose `location.rawLocationString` plainly names another country.
    - With neither: say that filtered company search (industry, country, founding year, size) is not available on v3 yet and ask for a candidate list or a platform/seed company. Do not guess company names.
    - Cap at `max_companies`; quote the estimate and confirm.
 2. Use the default 30-day cache (no `maxAgeSeconds`); a deal-flow screen does not need live data.
 3. **Verify each candidate** with `get_company_profile(url=<url>, funding="include", acquisitions="include", extra="include")`, then apply the filters on the profile (0 extra credits):
    - **HQ:** drop if `location.country` (`type: "hq"`) differs from `country`, or `region` is given and does not match → "HQ outside <country/region>".
-   - **Private:** drop if `stock.ipoStatus` is `public` or `delisted`; show `companyType` as given.
+   - **Private:** drop if `stock.ipoStatus` (from `extra`) is `public` or `delisted`; show `companyType` as given.
    - **Maturity:** drop if `foundedYear` ≥ `founded_before_year`; missing `foundedYear` → keep, label "founded not on file".
    - **Size:** use `companySize.employeeCount`, else `companySize.range`; drop outside `employee_count_min`–`employee_count_max`.
    - **Industry:** when `industry` is given, drop if neither `industries[].value` nor `categories[].name` matches; note the primary industry.
    - **Acquirer:** drop if `acquisitions.acquiredBy` is present. Missing means **"not on file"**, not "independent".
-   - **Ownership evidence:** scan `description`, `aliases[]` and `affiliatedCompanies[]` (names, `relationship`; drop `/showcase/` URLs) for "portfolio company of", "part of", "a subsidiary of", "a division of", "backed by", or a parent/sponsor name. Any hit → exclude with reason "sponsor/parent ownership evidence: <short quote>".
-   - **Funding:** `funding.summary.totalFundingAmountUsd` first; else sum known `funding.rounds[].moneyRaisedUsd` (label `"partial (N undisclosed rounds)"`). Drop if funding > `max_funding_usd`. With `max_funding_usd=0`, also drop any company with a round whose `investors[]` holds a firm (by `type`).
+   - **Ownership evidence:** scan `description`, `aliases[]` and `affiliatedCompanies[]` (names, `relationship`; drop `/showcase/` URLs) for "portfolio company of", "part of", "a subsidiary of", "a division of", "backed by", or a parent/sponsor name. Any hit → exclude with reason "sponsor/parent ownership evidence: <short quote>". Also scan `funding.rounds[]`: a round whose `fundingType` is private equity, growth equity, buyout or secondary and that has an investor with a firm `type` → exclude as "sponsor ownership evidence: <round type> <date>, <investor>".
+   - **Funding:** `funding.summary.totalFundingAmountUsd` (from `extra`) first; else sum known `funding.rounds[].moneyRaisedUsd` (label `"partial (N undisclosed rounds)"`). Drop only if the known total > `max_funding_usd`. Rounds with no amount never fail the funding filter on their own; label "partial (N undisclosed rounds)" and flag "funding amount unknown". Describe investors only by their `type` field. With `max_funding_usd=0`, also drop any company with a round whose `investors[]` holds a firm (by `type`).
    - Count rounds strictly from `funding.rounds[]`. When showing small rounds, clean investor names (strip Unicode format characters U+FEFF/U+200E/U+200F, normalize firm aliases, dedupe within a round, collapse duplicate rounds within 45 days sharing identical investors; firm vs angel only from `type`, else `unknown`).
    - Missing `acquisitions.acquired` → `"no acquisition data on file"` (never `0`); a non-empty list marks the target as an acquirer itself (note it).
    - Label survivors `no VC funding on file` or `low funding ($X)` — never "bootstrapped".
@@ -79,21 +84,30 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|---|---|---|---|---|---|
 | 1 | Acme | 2004 | Austin, TX | 86 (2026-11) / 80 (2025-12) | stable | no VC funding on file | not on file | founder/owner on file (20 years) |
 
+If nothing survives, replace this table with one line ("0 of N passed; N failed on <filter>") and a threshold ladder built from the observed values, e.g. `employee_count_max ≥ 331 admits 1, ≥ 423 admits 2, ≥ 698 admits 3`. Count unconfirmed possible matches separately and label them (e.g. "+1 possible match at 437, URL unconfirmed"). Admitted candidates only become eligible for paid verification; never say they pass. Quote the stored-copy cost (≤ 4 per candidate) and the +9 per profile live worst case.
+
 ### Excluded
-| Company | Reason |
-|---|---|
-| Globex | acquiredBy: Example Holdings |
-| Initech | total funding $14,000,000 > max_funding_usd |
-| Hooli | sponsor/parent ownership evidence: "a portfolio company of Example Equity" |
-| Umbrella | HQ outside US |
+| Company | Reason | As of |
+|---|---|---|
+| Globex | acquiredBy: Example Holdings | 2026-11-02 |
+| Initech | funding: $14,000,000 > max_funding_usd; size: 310 > 250 | 2026-10-18 |
+| Hooli | sponsor/parent ownership evidence: "a portfolio company of Example Equity" | 2026-11-20 |
+| umbrella.example | possible match (domain differs: x.com): Nashville, TN; 437 employees — confirm URL | search index |
+| vandelay.example | not resolved | — |
+
+List every failed filter as a short "filter: value" phrase separated by semicolons; no prose. As of = `meta.updatedAt` (or "search index" for pre-screened rows). Unresolved and possible-match rows use the supplied domain only. For each row still not resolved, add under the table: "To screen <domain>, send its company profile URL or exact legal name."
 
 Note under the table: "Candidates came from <supplied list | similar companies of <seed>>; filtered search is not available on v3 yet." Credits: estimate vs actual.
 
 JSON:
 
 ```json
-[{"company": "", "url": "", "domain": "", "founded_year": null, "hq": "", "source": "supplied | similarCompanies of <seed>", "funding": {"amount_usd": null, "source": "funding.summary.totalFundingAmountUsd | partial (N undisclosed rounds) | no VC funding on file"}, "acquired_by": "not on file", "acquisitions": "no acquisition data on file", "ownership_evidence": "founder/owner on file (N years) | operator CEO only | no owner evidence on file | not checked (owner profile needed)", "headcount": {"now": null, "now_date": "", "twelve_months_ago": null, "twelve_months_ago_date": "", "trend": "growing|stable|shrinking|n/a", "annual_growth_rate": null}, "owners": [{"name": "", "url": "", "title": "", "tenure_years": null, "email": "", "email_validity": "", "match": "profile | resolved via work email"}], "as_of": "<meta.updatedAt>"}]
+{"targets": [{"company": "", "url": "", "domain": "", "founded_year": null, "hq": "", "source": "supplied | similarCompanies of <seed>", "funding": {"amount_usd": null, "source": "funding.summary.totalFundingAmountUsd | partial (N undisclosed rounds) | no VC funding on file"}, "acquired_by": "not on file", "acquisitions": "no acquisition data on file", "ownership_evidence": "founder/owner on file (N years) | operator CEO only | no owner evidence on file | not checked (owner profile needed)", "headcount": {"now": null, "now_date": "", "twelve_months_ago": null, "twelve_months_ago_date": "", "trend": "growing|stable|shrinking|n/a", "annual_growth_rate": null}, "owners": [{"name": "", "url": "", "title": "", "tenure_years": null, "email": "", "email_validity": "", "match": "profile | resolved via work email"}], "as_of": "<meta.updatedAt>"}],
+ "excluded": [{"input": "", "company": "", "url": "", "status": "excluded | not resolved | possible match", "failed_filters": ["size: 350 > 250"], "employee_count": null, "founded_year": null, "as_of": "", "possible_match": {"company": "", "url": "", "domain": "", "employee_count": null, "hq": ""}}],
+ "credits": {"estimate": 0, "actual": 0}}
 ```
+
+For status `possible match`, put the unconfirmed entity only in `possible_match`; top-level `company` and `url` stay empty and `failed_filters` stays empty until the URL is confirmed.
 
 ## Error Handling
 
@@ -107,6 +121,8 @@ JSON:
 | 429 | Back off 2s/4s/8s, max 3 retries. |
 | 5xx | Retry once; mark "unverified". |
 | No candidates or seed | Say filtered search is not available on v3 yet; ask for a list or a platform/seed company. |
+| Domain returns no match | Up to two free `search_companies` calls: stripped stem (minus hvac, plumbing, heating, cooling, air, services, inc, co), then full label; never use a name recalled from memory; label the row by the supplied domain. A match with a different `domain.resolved` → possible match in `possible_match`; no profile call without confirmation. Still unresolved → "To screen <domain>, send its company profile URL or exact legal name." |
+| Every candidate pre-dropped on search-index size/country | Say size is search-index only; "funding, acquirer, ownership evidence: not checked"; show the ladder; offer (a) verify closest N as-is or (b) widen the band, priced; wait for the choice. |
 | Empty `similarCompanies[]` | Say so; ask for another seed or a candidate list. |
 | No usable `employeeCountOverTime` point near 12 months ago | Trend `n/a`; never interpolate. |
 | No owner profile or name supplied | `not checked (owner profile needed)`; never guess people. |

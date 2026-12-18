@@ -12,7 +12,11 @@
       "Keeps posts without a url and displays \"no link\"",
       "Reports jobs.count as open postings on the company profile and does not infer job titles from it",
       "States that job search and job descriptions are not available on v3 yet and does not search for or guess postings",
-      "Outputs a Messaging vs. Hiring Matrix, Resonant Posts by likes, and a Hiring-Backed Bets section",
+      "Outputs a Messaging vs. Hiring Matrix without JD themes and Gap columns, the top 3 Resonant Posts per competitor by likes, and a single 'not available on v3 yet — paste job descriptions to fill' line instead of the bets table",
+      "Collapses near-identical cross-posts, reports kept (unique), and gives at most 5 themes per competitor with post count, total likes, and rising/steady/fading",
+      "Never calls get_more for employeeCountOverTime; when it is in more, reports headcountGrowthMetrics only with 'point history not loaded (N points, paid paging)'",
+      "Labels headcount 'volatile — low confidence' when trend disagrees in sign with quarterlyGrowthRate or annualGrowthRate",
+      "Shows each profile's returned name and websiteUrl for confirmation instead of domain verification",
       "Reports the actual total from the summed creditCost"
     ]
   },

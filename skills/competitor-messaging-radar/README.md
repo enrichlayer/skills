@@ -8,7 +8,7 @@ See how competitors are positioning themselves and what their hiring suggests. I
 - "Compare these competitors' recent posts with these AI job descriptions I pasted — include their CEOs' posts."
 
 ## Credit estimate
-About **1 credit per competitor** (company profile from a stored copy; posts and domain resolution are free) — 4 competitors ≈ **4 credits**. Add 1 per executive profile. Worst case, if every profile has to be fetched live: +9 each, so 4 competitors ≈ 40 credits. The skill quotes the estimate, waits for your confirmation, and reports the actual total.
+About **1 credit per competitor** (company profile from a stored copy; posts and domain resolution are free) — 4 competitors ≈ **4 credits**. Add 1 per executive profile. Worst case, if every profile has to be fetched live: +9 each, so 4 competitors ≈ 40 credits. The skill quotes the estimate, waits for your confirmation, and reports the actual total. It never pays to page long headcount histories; for large companies it reports the growth rates only.
 
 ## On v3
 Posts, engagement, themes, executive posts, open posting count and headcount trend work. Job titles and job descriptions are not available yet: paste or export the JDs you want analysed for the hiring-backed bets.
@@ -17,5 +17,7 @@ Posts, engagement, themes, executive posts, open posting count and headcount tre
 
 | Competitor | Top post themes | Open postings | Headcount trend | JD themes (pasted) | Gap |
 |---|---|---|---|---|---|
-| Acme | AI copilots, SOC 2 | 42 | growing | data residency, EU sales | data residency not messaged |
-| Globex | pricing, partners | 3 | stable | not supplied | — |
+| Acme | AI copilots (12 posts, 3.1k likes, rising); SOC 2 (4, 410, steady) | 42 | growing | data residency, EU sales | data residency not messaged |
+| Globex | pricing (5, 900, fading) | 3 | volatile — low confidence | not supplied | — |
+
+Without pasted JDs, the JD themes and Gap columns are dropped.

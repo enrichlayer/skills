@@ -13,7 +13,8 @@ Send every inbound signup to the right team. Free and disposable emails are filt
 - 0 for free, disposable and malformed emails, and for domain → company resolution (`search_company_logos`)
 - 1 per unique company (`get_company_profile`)
 - up to +3 per company only when funding is actually needed to decide its segment (`funding="include"`, `extra="include"`; each section charges 1 only when it returns data). A company already matched by a headcount rule never triggers it
-- 1 per unmatched domain checked with `validate_email` (optional)
+- 1 per unmatched domain checked with `validate_email` (optional, run first); undeliverable or disposable addresses are finished there
+- 0 for the `search_companies` name fallback on unresolved or hosting domains (e.g. notion.so); +1 only to confirm a candidate whose search-result domain matches the email domain or is absent (mismatches are flagged as `possible_company`, not paid for)
 - 1 per identified person in qualification mode (`get_person_profile(email=...)`, 0 on 404)
 - 30 signups, 22 corporate domains (20 resolve to a company, 2 don't), 4 funding checks → 20×1 + 4×3 + 2×1 = **34 credits** from stored copies. Worst case, if all 20 companies need a live fetch: +9 each → 214 credits.
 

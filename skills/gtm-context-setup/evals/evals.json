@@ -7,11 +7,12 @@
       "get_company_profile"
     ],
     "assertions": [
-      "Quotes a stored-copy estimate (about 3 credits) and the live-fetch worst case before the first paid call, and does not claim to know the credit balance",
+      "Quotes a stored-copy estimate (2–4 credits, including a possible get_more page for posts) and the live-fetch worst case before the first paid call, and does not claim to know the credit balance",
       "Calls get_person_profile with profile=<seed_url> and activities=\"include\"",
-      "Derives the company URL from the experience[] entry with no endDate",
+      "Derives the company URL from the experience[] entry with no endDate; with several ongoing roles, picks by jobTitle/headline match then currentCompanies[] order (never by latest startDate alone) and states the rule used",
+      "If activities.posts is named in more, calls get_more at most once for it",
       "Calls get_company_profile with extra=\"include\" and activities=\"include\" but without funding, exits or acquisitions",
-      "Writes .enrichlayer/gtm-context.md with Persona, Voice, Positioning, Company Facts, Peers, and ICP sections",
+      "Writes .enrichlayer/gtm-context.md with Persona, Voice, Positioning, Company Facts, Peers, and ICP sections, and echoes the structured JSON to chat; if the file cannot be written, says so first and prints the complete file verbatim",
       "Never quotes the person's about text verbatim",
       "Every claim carries meta.updatedAt or a publishedDate",
       "Reports the actual credits as the sum of creditCost"

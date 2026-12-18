@@ -13,7 +13,7 @@ Optional add-ons: verify candidate buyers or new execs from profile URLs you sup
 - "Did any of my champions leave? Also check whether linkedin.com/in/example-cfo is a new finance exec at Acme."
 
 ## Credit estimate
-Up to 5 credits per account from stored copies (1 company profile + up to 3 sections that return data + 1 champion); often 3–4. +1 per extra champion, +1 per candidate profile, +1 per work email. Domain resolution, headcount curve and open-posting count are free. 15 accounts ≈ up to 75 credits. Worst case, if every profile has to be fetched live: +9 per profile (up to 23 per account, 345 for 15). You get the estimate first and the actual total at the end.
+Up to 4 credits per account from stored copies (1 company profile + up to 2 sections that return data + 1 champion); +1–3 for large accounts whose headcount curve must be paged. +1 per extra champion, +1 per candidate profile, +1 per work email. Domain resolution and open-posting count are free. 15 accounts ≈ up to 60 credits plus any paging. Worst case, if every profile has to be fetched live: +9 per profile (up to 22 per account, 330 for 15, plus any paging). You get the estimate first and a per-call credit breakdown at the end.
 
 ## On v3
 Champion checks, headcount trend, ownership change, funding and total open postings work as before. Department-level hiring is not available (only the total posting count), and new buyers or execs cannot be searched: supply their profile URLs and the skill verifies them.

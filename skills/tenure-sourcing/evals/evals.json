@@ -9,10 +9,11 @@
     ],
     "assertions": [
       "Resolves the domain with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example",
-      "Calls get_company_profile(url=...) once with no paid sections and reads companySize.employeeCountOverTime, showing the dates of the points used without interpolating",
+      "Calls get_company_profile(url=...) once with no paid sections and reads companySize.employeeCountOverTime, showing the dates of the points used without interpolating; if the series is named in `more`, uses headcountGrowthMetrics instead of paging it",
       "Calls get_person_profile(profile=...) for each supplied URL and keeps only people with an experience[] entry at the company URL with no endDate",
       "Scores 42-54 month tenure as the 4-year vest completion window and never says vesting cliff",
-      "Quotes about 4 credits from stored copies, mentions the +9 per profile live-fetch worst case, and reports the actual total from summed creditCost"
+      "Does not rank people with a vest sub-score of 0; lists them under 'Outside vest window', and the first line states how many candidates are inside the 42-54 month window",
+      "Quotes about 4 credits from stored copies, an upper range of +1 per profile for get_more paging, the +9 per profile live-fetch worst case, and reports the actual total from summed creditCost"
     ]
   },
   {

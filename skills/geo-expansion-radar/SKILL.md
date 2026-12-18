@@ -28,9 +28,9 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 | Step | Tool | Credits |
 |---|---|---|
-| 1 | `search_company_logos(q="<domain>")` (domains only) | 0 |
+| 1 | `search_company_logos(q="<domain>")`, fallback `search_companies(q="<domain root>")` (domains only) | 0 |
 | 2 | `get_company_profile(url="<company_url>", activities="include")` | 1 per company (stored copy); `activities` free; +9 if fetched live |
-| 3 | `get_company_posts(url="<company_url>", page=1, pageSize=50)` | 0 |
+| 3 | `get_company_posts(url="<company_url>", page=1..6, pageSize=50)` | 0 |
 | 4 | `get_person_profile(profile="<profile_url>")` (only for `local_profiles`) | 1 per profile (stored copy); +9 if fetched live |
 
 - Not available on v3 yet: job search by location, person search by company and country, employee lists. These steps are skipped unless the user supplies the data.
@@ -40,29 +40,46 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 ## Workflow
 
 1. **Validate the geography:** `target_country` must be an ISO alpha-2 code. A city alone that is ambiguous (e.g. "London" could be GB or CA) → ask which country. Build `target_places` from the country full name plus any cities the user gave. Quote the estimate and wait for confirmation.
-2. **Resolve domains (free):** `search_company_logos(q="<domain>")`; keep the match whose `domain.resolved` equals the domain and use its `linkedinUrl`. No match → list under `unresolved`.
-3. **Profile:** `get_company_profile(url="<company_url>", activities="include")`. Read `location` (`type: "hq"`), `locations[]` (`country`, `countryFullName`, `city`, `type`), `companySize.range`, `companySize.employeeCount`, `headcountGrowthMetrics` (`quarterlyGrowthRate`, `annualGrowthRate`, `trend`, `lastComputedAt`), `jobs.count`, `meta.updatedAt`. Set `has_target_office` when any `locations[].country` equals `target_country`, or `countryFullName`/`city` matches `target_places`.
-4. **Post mentions (free):** `get_company_posts(url="<company_url>", page=1, pageSize=50)`. Keep posts within `posts_window_days` whose `title` mentions a `target_places` name (word match, case-insensitive). Record count, latest `publishedDate` and up to 3 `url`s. Undated posts do not count toward the window.
-5. **Geo hiring:** v3 cannot search postings by location. If `geo_postings` is supplied, count rows per company whose location matches `target_places`, keep the latest date and up to 3 titles, and label the source "user-supplied". Otherwise report `not checked (no job search by location on v3)`. `jobs.count` is the company's total open postings on its profile — show it as context, never as postings in the target geo.
+2. **Resolve domains (free):** `search_company_logos(q="<domain>")`. Many tenants can share a domain (sites hosted on notion.so, vercel.com, etc.), so:
+   a. Keep matches whose `domain.original` equals the input domain; among them prefer the one whose `companyName` matches the domain root (`vercel.com` → "Vercel" among hosted tenants), then the highest `employeeCount`. Use its `linkedinUrl`.
+   b. No plausible match (e.g. `notion.so` returns only unrelated tenants) → `search_companies(q="<domain root>")` (free) and pick by name, domain and size.
+   c. After step 3, confirm the profile's `websiteUrl` host (or `domain.resolved`) equals the input domain. If it differs, keep the candidate only when it came from `search_companies`, its `companyName` equals the domain root exactly, and either the host's root label equals the input's (`notion.so` → profile on `notion.com`) or the input domain appears in the profile's `aliases[]`. Mark it "matched by name; domain on file is <host>" in the row and in `resolution_note`; ask no confirmation question. Otherwise discard it and try the next candidate.
+   d. List under `unresolved` only when both searches fail; name the candidates seen.
+3. **Profile:** `get_company_profile(url="<company_url>", activities="include")`. Read `description`, `tagline`, `websiteUrl`, `location` (`type: "hq"`), `locations[]` (`country`, `countryFullName`, `city`, `type`), `companySize.range`, `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics` (`quarterlyGrowthRate`, `annualGrowthRate`, `trend`, `lastComputedAt`), `jobs.count`, `meta.updatedAt`. Set `has_target_office` when any `locations[].country` equals `target_country`, or `countryFullName`/`city` matches `target_places`. If there is no target office but `description`/`tagline` says remote-first or distributed, or an `expansion-announced` post (step 4) names an office or hub there, show the office as "none listed (remote-first / profile may lag, as of `meta.updatedAt`)" instead of a plain No.
+   **Headcount:** show `companySize.employeeCount` with `meta.updatedAt`. Use `annualGrowthRate` for trend. If quarterly and annual rates have opposite signs, or `employeeCountOverTime` has a single step change above ~20%, label the trend "series discontinuity, treat as unreliable" and do not rank on it.
+4. **Post mentions (free):** `get_company_posts(url="<company_url>", page=1, pageSize=50)`, then `page=2, 3, …` until the oldest `publishedDate` on a page is older than `posts_window_days`, the archive ends, or 6 pages are read. Keep posts within the window whose `title` mentions a `target_places` name (word match, case-insensitive); undated posts do not count. Classify each:
+   - `expansion-announced` — office, hub, entity, new team, opening, "launching in" or "moving to" the place.
+   - `expansion-hiring` — roles or hiring in the place, including the place in a list of hiring locations.
+   - `incidental` — event or tour stop, customer story, list of cities.
+   - `ambiguous` — cannot tell; rank with `incidental` and show the quote.
+   "Coming to" / "starting in" counts as announced only when the same title names an office, hub, team, entity or hiring. If it names only an event, date, tour or tickets → `incidental`. If both → announced, quoting the words that name the office or hub.
+   Record per type: count, latest `publishedDate`, up to 3 `url`s, and a short quote (≤ 15 words) from the best post. Record `scanned_back_to` (oldest date read); if the cap stopped the scan before the window start, report the count as "at least N".
+5. **Geo hiring:** v3 cannot search postings by location. If `geo_postings` is supplied, count rows per company whose location matches `target_places`, keep the latest date and up to 3 titles, and label the source "user-supplied". Otherwise report `not checked (no job search by location on v3)`. `jobs.count` is the company's total open postings on its profile — show it as context, never as postings in the target geo. Absent → "not on file"; 0 → "0 on profile (roles on the company's own careers site are not counted)". Stamp it with the `jobs` section's own date if present, else `meta.updatedAt`, the same way in every row.
 6. **Local staff / lead (only `local_profiles`):** v3 cannot list employees or search people by country. For each supplied URL, `get_person_profile(profile="<profile_url>")`. Count it only if an `experience[]` entry with no `endDate` has a `company.url` matching the company (normalize trailing slash and `www.`) and `location.country` equals `target_country`. Report `verified_local_staff` as "at least N of M supplied", never as a headcount. Pick a lead from verified profiles by `title`/`seniority`/`isDecisionMaker`; never quote `about`. Without `local_profiles`, report `not checked (no person search on v3)` and do not guess names.
 7. **Signal and rank:**
    - `NO OFFICE + GEO POSTINGS` — no target office, ≥ 1 supplied posting in the geo.
-   - `NO OFFICE + POST MENTIONS` — no target office, ≥ 1 recent post naming the place.
+   - `NO OFFICE + EXPANSION ANNOUNCED` — no target office, ≥ 1 `expansion-announced` post in the window.
+   - `NO OFFICE + HIRING MENTION` — no target office, ≥ 1 `expansion-hiring` post, none announced.
+   - `NO OFFICE + INCIDENTAL MENTION` — no target office, only `incidental` or `ambiguous` posts.
    - `NO OFFICE (no geo evidence)` — no target office, nothing else found or checked.
    - `HAS OFFICE` — target listed in `locations[]`.
-   Rank in that order; within a tier, higher `headcountGrowthMetrics.quarterlyGrowthRate` first. Stamp every claim with `meta.updatedAt`, a post's `publishedDate` or the supplied posting date. Sum `creditCost` for the actual total.
+   Rank in that order (announced always above hiring); within a tier, by count of that tier's post type, then most recent mention, then `annualGrowthRate` (skip when flagged unreliable). Stamp every claim with `meta.updatedAt`, a post's `publishedDate` or the supplied posting date. Sum `creditCost` for the actual total.
 
 ## Output Format
 
-Target: `<target_country>` (`<target_places>`). Not checked on v3: geo job search, local staff search (unless supplied).
+Lead with a one-line verdict per company, worded by its strongest class: announced → "Acme — announced entry into London: '<quote>' (`publishedDate`)"; hiring → "Initech — hiring in London, no office listed (may already have staff there): '<quote>' (`publishedDate`)"; otherwise "Globex — incidental mention only". Never write "likely entering" on hiring evidence alone.
 
-| Rank | Company | HQ | Office in target? | Geo postings (supplied) | Post mentions | Open postings (all geos) | Headcount trend | Verified local staff | Signal | Lead |
+Header: Target: `<target_country>` (`<target_places>`). Offices come from self-reported `locations[]` and can trail announcements. Not checked on v3: geo job search, local staff search (unless supplied).
+
+| Rank | Company | HQ | Office in target? | Geo postings (supplied) | Post mentions (type, quote, scanned back to) | Open postings (all geos) | Headcount (annual trend) | Verified local staff | Signal | Lead |
 |---|---|---|---|---|---|---|---|---|---|---|
 
-JSON:
+Omit the Geo postings, Verified local staff and Lead columns when `geo_postings` / `local_profiles` were not supplied; the header line already says they were not checked. The Post mentions cell lists every non-zero type (e.g. "1 announced: '<quote>'; 4 incidental").
+
+End after the table and at most 3 caveat bullets; offer a postings export or profile URLs in one line at most. Emit the JSON below only when the user asks for machine-readable output or supplies more than 5 companies (then keep unsupplied keys as `not checked`):
 
 ```json
-{"target": {"country": "", "places": []}, "companies": [{"name": "", "url": "", "hq_country": "", "has_target_office": false, "target_offices": [], "geo_postings": {"source": "user-supplied|not checked", "count": null, "latest_date": "YYYY-MM-DD", "sample_titles": []}, "post_mentions": {"count": 0, "latest_published_date": "YYYY-MM-DD", "urls": []}, "jobs_count_all_geos": null, "company_size_range": [], "headcount_growth": {"quarterlyGrowthRate": null, "annualGrowthRate": null, "trend": null, "lastComputedAt": ""}, "verified_local_staff": {"verified": null, "supplied": null}, "signal": "NO OFFICE + GEO POSTINGS|NO OFFICE + POST MENTIONS|NO OFFICE (no geo evidence)|HAS OFFICE", "lead": null, "as_of": "meta.updatedAt"}], "not_available_on_v3": ["job search by location", "person search", "employee list"], "unresolved": [], "credits_estimate": 0, "credits_used": 0}
+{"target": {"country": "", "places": []}, "companies": [{"name": "", "url": "", "resolution_note": "", "hq_country": "", "has_target_office": false, "office_note": "", "target_offices": [], "geo_postings": {"source": "user-supplied|not checked", "count": null, "latest_date": "YYYY-MM-DD", "sample_titles": []}, "post_mentions": {"expansion_announced": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "expansion_hiring": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "incidental": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "ambiguous": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "count_is_lower_bound": false, "scanned_back_to": ""}, "jobs_count_all_geos": {"value": null, "as_of": ""}, "company_size_range": [], "employee_count": {"value": null, "as_of": ""}, "headcount_growth": {"quarterlyGrowthRate": null, "annualGrowthRate": null, "trend": null, "reliable": true, "lastComputedAt": ""}, "verified_local_staff": {"verified": null, "supplied": null}, "signal": "NO OFFICE + GEO POSTINGS|NO OFFICE + EXPANSION ANNOUNCED|NO OFFICE + HIRING MENTION|NO OFFICE + INCIDENTAL MENTION|NO OFFICE (no geo evidence)|HAS OFFICE", "lead": null, "as_of": "meta.updatedAt"}], "not_available_on_v3": ["job search by location", "person search", "employee list"], "unresolved": [], "credits_estimate": 0, "credits_used": 0}
 ```
 
 ## Error Handling
@@ -78,6 +95,8 @@ JSON:
 | 409 | Stored copy older than `maxAgeSeconds` and no fresh one — retry with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds` and label the data with its age; not charged. |
 | 429 | Back off 2s/4s/8s, max 3 retries. |
 | 5xx | Retry once; then mark the company `unknown (5xx)`; not charged. |
-| No `search_company_logos` match for a domain | Free; list under `unresolved`. |
+| No `search_company_logos` match for a domain | Free; fall back to `search_companies(q="<domain root>")`; list under `unresolved` only if that fails too. |
+| Hosted-site domain returns many tenants (e.g. vercel.com, notion.so) | Apply step 2a–c: `domain.original` match, name matches domain root, largest `employeeCount`, else `search_companies`; then confirm `websiteUrl` or keep a name match per 2c. Never stop at the first ambiguous list. |
+| Post cap (6 pages) reached before window start | Report "at least N" and `scanned_back_to`. |
 | No `locations[]` on file | Report `offices not on file`, not "no office"; signal from other evidence only. |
 | Empty post archive | `0 post mentions`; continue. |

@@ -8,7 +8,7 @@ Takes a list of people you know worked at a customer account (profile URLs, emai
 - "From this CSV of past Acme users, find the ones now at funded startups and give me an outreach angle for each."
 
 ## Credit estimate
-≈ 34 credits for 20 supplied people (1 credit each) and 7 unique destination companies (1 base + 1 for funding data each). Resolving the customer by domain or name is free, and people not found cost nothing. Worst case, if every profile has to be fetched live, add 9 credits per profile (≈ 277 total). The skill quotes the estimate and waits for confirmation, then reports the actual total. Tracking named champions across many accounts? Use `contact-job-changes`.
+≈ 40 credits for 20 supplied people (1 credit each), about 6 extra pages for long executive work histories (1 each), and 7 unique destination companies (1 base + 1 for funding data each). Resolving the customer by domain or name is free, and people not found cost nothing. Worst case, if everything has to be fetched live, add 9 credits per lookup or page (≈ 337 total). The skill quotes the estimate and waits for confirmation, then reports the actual total. Tracking named champions across many accounts? Use `contact-job-changes`.
 
 ## On v3
 Works: checking each supplied person's move, destination fit scoring, funding signals, and angles. Needs user input: the list of people. Listing a company's past employees is not available on v3 yet, so the skill does not discover alumni by itself.

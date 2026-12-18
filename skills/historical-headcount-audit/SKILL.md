@@ -28,12 +28,12 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `search_company_logos` | 0 | Resolve a domain to the company profile URL. |
 | `search_companies` | 0 | Resolve a name when no domain is given. |
 | `get_company_profile` | 1 base; +1 `funding`, +1 `acquisitions` when non-empty; +9 if fetched live | One call returns `companySize.employeeCountOverTime[]`, `companySize.employeeCount`, `headcountGrowthMetrics`, funding round dates and acquisition dates. |
-| `get_more` | Same as `get_company_profile` | Only if `employeeCountOverTime` or `funding.rounds` is left out of the answer and named in `more`. |
+| `get_more` | 1 per page (charged like the original lookup; check each page's `creditCost`) | Only if `employeeCountOverTime` or `funding.rounds` is left out of the answer and named in `more`. Long daily series page sequentially from the oldest point, typically 2 pages. |
 | `get_person_profile` | 1 base; +9 if fetched live | Opt-in departure check, one call per supplied profile URL. |
 
 Every answer carries `creditCost`; sum it and report the actual total next to the estimate. 404s and errors are free.
 
-Budget example (default, no departures): resolution (0) + profile with `funding` and `acquisitions` (3) = **~3 credits** from the stored copy; worst case **12** if the profile has to be fetched live. Every milestone reads from the same series, so more milestones cost nothing extra. Opt-in departures on 10 supplied profiles: +10 (worst case +100 live) → **~13 credits**, worst case 112.
+Budget example (no departures): resolution (0) + profile with only the sections needed (`funding` only → 2; `funding` + `acquisitions` → 3) when the series comes back inline. Large companies with long daily histories need `get_more` paging at +1 per page (typically 2) → quote **2–4** for funding-only, **3–5** with acquisitions; worst case +9 live. Every milestone reads from the same series, so more milestones cost nothing extra. Opt-in departures on 10 supplied profiles: +10 (worst case +100 live).
 
 Guardrails:
 - There is no credit-balance tool. Quote the estimate (stored-copy price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits — in practice, before any departure check of 6+ profiles.
@@ -43,18 +43,20 @@ Guardrails:
 
 ## Workflow
 
-1. **Estimate.** Default run: 3 credits (worst case 12 live). With `include_departures`: + 1 per supplied profile (worst case +10 each). Quote it; confirm if more than five paid calls or above 20 credits.
+1. **Estimate.** Default run: 3 credits when the series comes back inline (2 if funding-only); large companies with long daily histories need `get_more` paging at +1 per page (sequential from the oldest point, typically 2) → quote 3–5, worst case +9 live. With `include_departures`: + 1 per supplied profile (worst case +10 each). Quote it; confirm if more than five paid calls or above 20 credits.
 2. **Resolve.** URL given → use it. Domain → `search_company_logos(q="acme.example")`, keep the match whose `domain.resolved` equals the domain. Name only → `search_companies(q="Acme")`, pick by domain, location and size, and say when several match. Stop if nothing matches (free).
-3. **Fetch.** `get_company_profile(url="https://www.linkedin.com/company/acme-example", funding="include", acquisitions="include")`. Pass `maxAgeSeconds=604800` only if the user asks for this week's data (likely +9). If `more` names `employeeCountOverTime` or `funding.rounds`, re-quote and call `get_more(cursor=...)` once per needed cursor.
-4. **Anchor events.** Collect `funding.rounds[].announcedDate` (with `fundingType`), `acquisitions.acquired[].announcedDate`, `acquisitions.acquiredBy.announcedDate`, plus user `event_dates`. Year-only or month-only dates stay approximate: anchor on the first day of the period and mark the event `approx`.
-5. **Build milestones.** Show at most `max_events` auto-derived events, most recent first; list any extra rounds and add them if the user asks (no extra cost). For each event date `E`, add `E−90d`, `E−30d`, `E+30d`, `E+90d`, `E+180d` (skip future dates). If no events and no `milestones`, use the last 8 calendar quarter-ends plus the latest recorded point. Deduplicate, sort ascending, format `YYYY-MM-DD`.
-6. **Match to recorded points.** For each milestone take the `employeeCountOverTime[]` point with the nearest `date`; show that point's own date and the gap in days. Gap > `max_gap_days`, or milestone before the first point → `n/a`. Never interpolate between points. If two milestones map to the same point, keep both rows but note the shared point (the delta between them is not a measurement).
-7. **Compute deltas.** For consecutive distinct points: `delta = value_t − value_{t−1}`, `pct = delta / value_{t−1} × 100` (1 decimal). For each event: `pre` = point matched to `E−30d`, `post` = point matched to `E+90d`, `event_impact_pct = (post − pre)/pre × 100`; skip when either is `n/a` or both map to the same point.
-8. **Flag patterns.**
-   - `CONTRACTION`: any drop ≤ −5% between points ~a quarter apart, or ≤ −8% within 90 days.
-   - `POST_EVENT_GROWTH`: event_impact_pct ≥ +10%.
+3. **Fetch.** `get_company_profile(url="https://www.linkedin.com/company/acme-example", funding="include")`. Request `funding` only when funding events are needed and `acquisitions="include"` only when the user asks about M&A or gives no event type; a funding-rounds-only question omits `acquisitions`. If the user supplies all `event_dates`, request neither. Pass `maxAgeSeconds=604800` only if the user asks for this week's data (likely +9). If `more` names `employeeCountOverTime` or `funding.rounds`, re-quote and call `get_more(cursor=...)` once per needed cursor.
+4. **Anchor events.** Collect `funding.rounds[].announcedDate` (with `fundingType`), `acquisitions.acquired[].announcedDate`, `acquisitions.acquiredBy.announcedDate`, plus user `event_dates`. For "last round" questions, use `funding.summary.lastRoundDate` and `lastRoundType` when present; do not page `funding.rounds` unless earlier rounds or per-round details are needed. Year-only or month-only dates stay approximate: anchor on the first day of the period and mark the event `approx`.
+5. **Build milestones.** Show at most `max_events` auto-derived events, most recent first; list any extra rounds and add them if the user asks (no extra cost). For each event date `E`, add `E−90d`, `E−30d`, `E` (label `event date`), `E+30d`, `E+90d`, `E+180d` (skip future dates). If no events and no `milestones`, use the last 8 calendar quarter-ends plus the latest recorded point. Deduplicate, sort ascending, format `YYYY-MM-DD`.
+6. **Match to recorded points.** For each milestone take the `employeeCountOverTime[]` point with the nearest `date`; show that point's own date and the gap in days. On an exact tie take the earlier point and name the other in a note. Gap > `max_gap_days`, or milestone before the first point → `n/a`. Never interpolate between points. If two milestones map to the same point, keep both rows but note the shared point (the delta between them is not a measurement).
+7. **Compute deltas.** For consecutive distinct points: `delta = value_t − value_{t−1}`, `pct = delta / value_{t−1} × 100` (1 decimal). For each event: `pre` = point matched to `E−30d`, `post` = point matched to `E+90d`, `event_impact_pct = (post − pre)/pre × 100`; skip when either is `n/a` or both map to the same point. Baseline pace, as % per 30 days using the matched points' own dates: `pre_pace_pct_30d` from `E−90d` → `E−30d`, `post_pace_pct_30d` from `E−30d` → `E+90d`.
+8. **Flag patterns.** Flags are evaluated only on the matched milestone points. State the window in the Flags line ("no CONTRACTION within 2025-11-11 to 2026-08-09"); make no claims about the rest of the series unless the user asks for a full-history scan.
+   - `CONTRACTION`: a drop ≤ −5% between points ~a quarter apart, or ≤ −8% within 90 days.
+   - `POST_EVENT_GROWTH`: event_impact_pct ≥ +10% **and** post pace > pre pace.
    - `POST_MA_SHRINK`: event_impact_pct ≤ −5% after an acquisition.
    - `FLAT`: all deltas within ±2%.
+   - `DATA_STEP`: a change of ±5% or more between points ≤ 10 days apart. Mark affected rows (and any delta spanning the step) and report it as a possible data artifact; do not speculate about the cause.
+   For each event add a one-line read comparing paces: "growth accelerated / held / slowed after the event" (held = paces within ±0.5 pt).
    Also show `headcountGrowthMetrics` (`quarterlyGrowthRate`, `annualGrowthRate`, `trend`, `velocity`, `lastComputedAt`) when present, and `companySize.employeeCount` as today's listed employee profiles, labelled separately from the series.
 9. **Departure check (opt-in, `include_departures=true`).** Not available on v3 yet: finding leavers (employee list). Say so, and ask for `departure_profiles` if none were supplied; without them, skip this section. For each URL: `get_person_profile(profile="https://www.linkedin.com/in/example-cfo")`. Find `experience[]` entries whose `company.url` matches the company URL (normalize trailing slashes and `www.`; same-name companies are a different company). Classify: `left` (latest matching entry has `endDate`), `still current` (an entry with no `endDate`), `no match` (company not in history). Show `endDate` as given (`2026` → "2026 (year-only)"). Group leavers by `jobFunction`, else by `title`. Note the current employer from `currentCompanies[]`. This is a check of the supplied list, not a census.
 10. **Report.** Stamp each count with its recorded point date and the profile's `meta.updatedAt`. Report `creditCost` total vs estimate. Never fabricate points or fields; a missing series means "not on file".
@@ -71,7 +73,8 @@ Guardrails:
 | 2026-08-15 | board check-in | — | >45d | n/a | — | — |
 
 Current listed employee profiles: 344 · Growth metrics: annual −14.2%, trend declining (computed 2026-12-01)
-Flags: CONTRACTION (Q2-26)
+Flags (within 2026-01-01 to 2026-07-01): CONTRACTION (Q2-26)
+Series B (2026-02-10): impact −11.1% · pace pre +0.8%/30d → post −3.2%/30d — growth slowed after the event
 Points come from recorded history only; no counts at arbitrary dates.
 
 ### Departure check (3 supplied profiles; not a full list)
@@ -87,7 +90,7 @@ Credits: estimate 6 · actual 6 (sum of creditCost)
   "company_url": "https://www.linkedin.com/company/acme-example",
   "updated_at": "2026-12-10T08:00:00Z",
   "series": [{"milestone": "2026-03-31", "label": "Q1-26", "point_date": "2026-04-01", "gap_days": 1, "headcount": 398, "delta": -14, "delta_pct": -3.4}],
-  "events": [{"type": "funding", "funding_type": "series_b", "date": "2026-02-10", "pre": 405, "post": 360, "impact_pct": -11.1}],
+  "events": [{"type": "funding", "funding_type": "series_b", "date": "2026-02-10", "pre": 405, "post": 360, "impact_pct": -11.1, "pre_pace_pct_30d": 0.8, "post_pace_pct_30d": -3.2, "read": "slowed"}],
   "employee_count_now": 344,
   "headcount_growth_metrics": {"annualGrowthRate": -0.142, "trend": "declining", "lastComputedAt": "2026-12-01"},
   "flags": ["CONTRACTION"],

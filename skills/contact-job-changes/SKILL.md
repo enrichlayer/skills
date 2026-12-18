@@ -1,11 +1,11 @@
 ---
 name: contact-job-changes
-description: Check whether CRM contacts are still at their recorded company, promoted, or moved, from their profile URL or email on file, and profile the new employers of movers. Use for "which of my contacts changed jobs", "find stale CRM records", or "track champions who moved". Name-only contacts need a profile URL, an email, or a company domain; there is no person search on v3 yet.
+description: Check whether CRM contacts are still at their recorded company, promoted, retitled, or moved, from their profile URL or email on file, and profile the new employers of movers. Use for "which of my contacts changed jobs", "find stale CRM records", or "track champions who moved". Name-only contacts need a profile URL, an email, or a company domain; there is no person search on v3 yet.
 ---
 
 # Contact Job Changes
 
-Classify each CRM contact as `STILL_THERE`, `PROMOTED`, `MOVED`, or `UNVERIFIED`, compute the stale rate, and profile movers' new employers.
+Classify each CRM contact as `STILL_THERE`, `PROMOTED`, `TITLE_CHANGED`, `MOVED`, or `UNVERIFIED`, compute the stale rate, and profile movers' new employers.
 
 v3 has no person search yet, so the skill cannot hunt for a contact by name and past company. Each row needs a profile URL, an email on file, or a name plus a confirmed company domain; rows with none of these are reported `UNVERIFIED (needs profile URL)`.
 
@@ -33,8 +33,9 @@ Server: `https://mcp.enrichlayer.com/mcp`
 | `get_person_profile` | 1 base, no sections (+9 if fetched live; 404 free) | Rows with `profile_url` or `email`. |
 | `find_work_emails` | 1 (0 when not found) | Rows with name + domain only: find a `valid` address to look the person up by email. Opt-in for movers' new addresses. |
 | `get_company_profile` | 1 base (+1 `funding` when it returns data; +9 if live) | New employer context. |
+| `get_more` | 1 per page (as the person lookup) | Rest of a long `experience[]` left out of `data`. |
 
-Budget example: 40 contacts with URLs (40) + 8 distinct new employers (8) = **48 credits** from stored copies. Add 2 per name-only row resolved via work email (1 if the email search finds nothing), +1 per new employer with funding on file, +1 per opt-in mover email found. Worst case if every profile must be fetched live: +9 per profile call (48 calls → up to 480).
+Budget example: 40 contacts with URLs (40) + 8 distinct new employers (8) = **48 credits** from stored copies. Add 2 per name-only row resolved via work email (1 if the email search finds nothing), +1 per new employer with funding on file, +1 per opt-in mover email found. Paging allowance: +2 for every row whose recorded title contains CEO, Chief, Founder, Chair, President, Partner, VP or Board; include it in the quoted estimate as "incl. N paging". Worst case = stored-copy estimate + 9 × (number of `get_person_profile` + `get_company_profile` calls): 48 + 9 × 48 = **480**.
 
 Guardrails:
 - There is no credit-balance tool. Quote the estimate (stored-copy total and live-fetch worst case) and wait for confirmation before more than five paid calls or above 20 credits.
@@ -47,46 +48,58 @@ Guardrails:
 ## Workflow
 
 1. **Estimate.** Count rows by input type and distinct companies; quote the stored-copy estimate and the live-fetch worst case; wait for confirmation.
-2. **Resolve recorded companies (free).** For each distinct recorded company without `recorded_company_url`: `search_company_logos(q=<company_domain>)` and keep the match whose `domain.resolved` equals the domain; else `search_companies(q=<company>)` and pick by domain, location and size. If several match, say so and compare by name only, flagged `name match`.
+2. **Resolve recorded companies (free).** For each distinct recorded company without `recorded_company_url`: `search_company_logos(q=<company_domain>)`; among results whose `domain.resolved` equals the domain, keep the one whose `companyName` equals the recorded company name (case-insensitive); on a tie take the highest `employeeCount`. If none matches by name (or no domain is on file), `search_companies(q=<company>)` and pick by domain, location and size. If several still match, say so and compare by name only, flagged `name match`.
 3. **Fetch current state.**
    - With URL: `get_person_profile(profile=<profile_url>, maxAgeSeconds=2592000)`.
    - With email on file: `get_person_profile(email=<email>, maxAgeSeconds=2592000)`.
    - Name + confirmed domain only: `find_work_emails(full_name=<name>, domain=<company_domain>, limit=3)`; if a candidate has `validity: "valid"`, `get_person_profile(email=<that address>, maxAgeSeconds=2592000)`. A person who left often has no valid address at the old domain: mark `UNVERIFIED (needs profile URL)` and ask the user for the URL.
    - Name only, no domain: not available on v3 (needs person search) → `UNVERIFIED (needs profile URL)`. No paid call.
-4. **Classify** from `experience[]`. An entry with no `endDate` is current. Match the recorded company by `company.url` (normalize trailing slashes and `www.`); a same-name company with another URL is a different company. A year-only `endDate` in the future (e.g. `"2027"`) is a placeholder, not a confirmed departure: treat the role as current and label the date `"approx (year-only)"`.
+   - If `experience` is named in `more` instead of `data`, call `get_more(cursor)` (1 credit per page) until the recorded-company entry and all entries without `endDate` are seen; never call the same cursor twice.
+4. **Classify** from `experience[]`. An entry with no `endDate` is current. Match the recorded company by `company.url` (normalize trailing slashes and `www.`); a same-name company with another URL is a different company. A year-only `endDate` in the future (e.g. `"2027"`) is a placeholder, not a confirmed departure: treat the role as current and label the date `"approx (year-only)"`. Consider all `experience[]` entries whose `company.url` matches the recorded company: if any has no `endDate`, the contact is still there (classify `STILL_THERE`/`PROMOTED`/`TITLE_CHANGED` on that entry). If the recorded-title entry ended earlier, add the note "recorded title ended <date>".
    - `STILL_THERE`: current role at the recorded company and title equivalent to the recorded title (or no recorded title).
    - `PROMOTED`: current role at the recorded company, title differs and has a higher seniority token (Intern < Associate < Manager < Senior Manager < Director < VP < C-level/Founder), or a newer `startDate` at the same company.
-   - `MOVED`: the recorded company role has an `endDate` and another current role exists.
+   - `TITLE_CHANGED`: current role at the recorded company, title not equivalent and not higher seniority.
+   - `MOVED`: every recorded-company entry has an `endDate` and another current role exists. "Left recorded co." is the latest of those `endDate`s.
    - `UNVERIFIED`: not found, ambiguous match, no current role, or work history hidden (`meta.experienceRestrictedOn` set).
-5. **Stale rate.** `stale % = (MOVED + PROMOTED) / (total − UNVERIFIED) × 100`; also report `UNVERIFIED %`.
-6. **New employer.** For each `MOVED`, dedupe new `company.url` values, then `get_company_profile(url=<new company url>, maxAgeSeconds=2592000)` (1 credit). Add `funding="include"` only when `include_funding` (+1 when rounds exist). Report `companySize.range`, `funding.summary.lastRoundType` and `meta.updatedAt`; a missing field is "not on file".
+   - **Primary role.** With several current roles, the primary is the `experience[]` entry whose title equals `jobTitle` (else the first of `currentCompanies[]`); it is the "Now" role for `MOVED`. Report the others as `+N other current roles`. For `STILL_THERE`/`PROMOTED`/`TITLE_CHANGED`, Now, Since and `current_company`/`current_title`/`role_start` always describe the recorded-company entry; when the primary is at another company, flag `primary role elsewhere`, append "primary: <company>, <title>" in the Now cell and add `primary_role: {company, title, start}` to the JSON.
+5. **Stale rate.** `stale % = (MOVED + PROMOTED + TITLE_CHANGED) / (total − UNVERIFIED) × 100`; also report `UNVERIFIED %`.
+6. **New employer.** For each `MOVED`, take only the primary role's `company.url`, dedupe, then `get_company_profile(url=<new company url>, maxAgeSeconds=2592000)` (1 credit); never profile the other current employers. Add `funding="include"` only when `include_funding` (+1 when rounds exist). Report `companySize.range` and `companySize.employeeCount`; if the count falls outside the range, show `2-10 (30 listed)` with no further commentary. Also keep the primary `industries[]` value, `location` (city, state, country), `foundedYear`, `domain.resolved`, a summary of `description` in 20 words or fewer, and `meta.updatedAt`; omit any field not on file. Funding: with `include_funding` false the size column is headed "New employer size" and shows no funding text; with it true, show `funding.summary.lastRoundType` or "not on file".
 7. **Opt-in emails.** If `find_work_email`, for movers only: `find_work_emails(full_name=<fullName>, domain=<new employer domain.resolved>, limit=3)`. Report a `valid` candidate as confirmed, `catchall` as unconfirmed, none as `not found` (0 credits).
-8. **Report.** Include the new role's `startDate` and each row's `meta.updatedAt`, the estimate and the actual summed `creditCost`. Never fabricate signals or fields.
+8. **Report.** Sort movers by most recent departure. Include the departure date, the new role's `startDate` (append "(role predates departure)" when it is earlier than the departure date) and each row's `meta.updatedAt`, the estimate and the actual summed `creditCost`. Optional CRM action column, from status only: `MOVED` → update company/title, re-engage at new employer; `PROMOTED`/`TITLE_CHANGED` → update title; `STILL_THERE` → none. Never fabricate signals or fields.
 
 ## Output Format
+
+Always emit the markdown table, the New employers block (one line per distinct profiled employer), then the JSON block. Omit the Work email column (and `work_email`) when `find_work_email` is false. With `include_funding` false, the column is "New employer size" and the JSON omits `last_round_type`.
 
 ```markdown
 ## Job change check — 40 contacts (retrieved 2026-12-15 UTC)
 Stale: 22.9% (8 of 35 verified) · Unverified: 12.5% (3 need profile URL)
-| Contact | Recorded | Status | Now | Since | New employer size / last round | Work email | Data as of |
-|---|---|---|---|---|---|---|---|
-| Jane Doe | Example Co, Sales Manager | MOVED | Sample Ltd, Director of Sales | 2026-09 | 201-500 / Series B | jane@sample.example (valid) | 2026-12-02 |
-| Ali Khan | Example Co, Sales Manager | UNVERIFIED (needs profile URL) | — | — | — | — | — |
-Credits: estimate 48 (worst case 480 if fetched live) · actual 51
+| Contact | Recorded | Status | Left recorded co. | Now | Since | New employer size / last round | Work email | CRM action | Data as of |
+|---|---|---|---|---|---|---|---|---|---|
+| Jane Doe | Example Co, Sales Manager | MOVED | 2026-08 | Sample Ltd, Director of Sales (+2 other current roles) | 2026-09 | 201-500 / Series B | jane@sample.example (valid) | Update company/title; re-engage at Sample Ltd | 2026-12-02 |
+| Ali Khan | Example Co, Sales Manager | UNVERIFIED (needs profile URL) | — | — | — | — | — | — | — |
+
+New employers:
+- Sample Ltd — Software Development · Austin, TX, US · founded 2015 · sample.example · 201-500 · "Sales analytics for mid-market teams" · data as of 2026-11-20
+
+Credits: estimate 50 incl. 2 paging (worst case 482 if fetched live) · actual 51
 ```
 
 ```json
 {
   "retrieved_at": "2026-12-15",
-  "summary": {"total": 40, "still_there": 27, "promoted": 2, "moved": 6, "unverified": 5, "stale_pct": 22.9},
-  "contacts": [{"input": {"name": "Jane Doe", "company": "Example Co"}, "status": "MOVED", "profile_url": "...",
-    "resolved_via": "profile_url", "current_company": "Sample Ltd", "current_title": "Director of Sales",
-    "role_start": "2026-09", "updated_at": "2026-12-02T08:14:00Z",
-    "new_employer": {"url": "...", "size_range": [201, 500], "last_round_type": "Series B"},
+  "summary": {"total": 40, "still_there": 27, "promoted": 2, "title_changed": 1, "moved": 5, "unverified": 5, "stale_pct": 22.9},
+  "contacts": [{"input": {"name": "Jane Doe", "company": "Example Co"}, "status": "MOVED", "flags": [], "profile_url": "...",
+    "resolved_via": "profile_url", "left_recorded_on": "2026-08", "current_company": "Sample Ltd", "current_title": "Director of Sales",
+    "other_current_roles": 2, "role_start": "2026-09", "updated_at": "2026-12-02T08:14:00Z",
+    "new_employer": {"url": "...", "industry": "Software Development", "hq": "Austin, TX, US", "founded_year": 2015,
+      "domain": "sample.example", "tagline": "Sales analytics for mid-market teams", "size_range": [201, 500], "employee_count": 230,
+      "last_round_type": "Series B", "updated_at": "2026-11-20T10:02:00Z"},
+    "crm_action": "update company/title; re-engage at new employer",
     "work_email": {"email": "jane@sample.example", "validity": "valid"}}],
   "not_available_on_v3": ["person search: name-only rows need a profile URL or email"],
-  "credits_estimate": 48,
-  "credits_worst_case": 480,
+  "credits_estimate": 50,
+  "credits_worst_case": 482,
   "credits_used": 51
 }
 ```

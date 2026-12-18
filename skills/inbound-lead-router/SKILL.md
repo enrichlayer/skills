@@ -12,7 +12,7 @@ Classify each inbound email into a sales segment and owner using company size, i
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `emails` | Yes | — | One or more signup emails (optionally with name/source columns). |
-| `rules` | No | `snippets/rules.json` | Declarative segment + owner rules (see schema below). |
+| `rules` | No | default rules below (also in `snippets/rules.json`) | Declarative segment + owner rules. |
 | `fetch_funding` | No | `borderline` | `never`, `borderline` (lazy: only when no earlier rule matched and the first undecided rule inspects funding), or `always`. |
 | `mode` | No | `route` | `route` (segment + owner) or `qualify` (adds HOT / WARM / NURTURE scoring). |
 | `identify_person` | No | `false` (`true` in `qualify` mode) | Run `get_person_profile(email=...)` for business emails (1 credit on hit, 0 on 404). |
@@ -29,13 +29,14 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 |---|---|---|
 | Email triage | local free/disposable lists | 0 |
 | Domain → company URL | `search_company_logos(q=<domain>)` | 0 |
+| Name fallback for unresolved domains | `search_companies(q=<domain label>)` | 0 (+1 to confirm a candidate's profile) |
 | Unmatched-domain check (optional) | `validate_email(email=...)` | 1 per unmatched domain |
 | Firmographics | `get_company_profile(url=...)` | 1 per unique company |
 | Funding (lazy) | `get_company_profile(url=..., funding="include", extra="include")` | 1 base + 1 per section that returns data (≤ 3); 0 extra sections when not on file |
 | Funding (`fetch_funding="always"` or `qualify` mode) | same sections on the first call | ≤ 3 per company instead of 1 |
 | Person (optional) | `get_person_profile(email=..., activities="exclude")` | 1 on hit, 0 on 404 |
 
-- **Estimate (stored copies):** `unique_companies × 1` + `lazy_funding_fetches × 3` + `unmatched_domains × 1` + `identified_people × 1`. Free, disposable and malformed emails cost 0; domain resolution is free; 404s and errors are free. With lazy funding, companies decided by headcount alone (e.g. `enterprise-headcount`) never trigger the funding fetch.
+- **Estimate (stored copies):** `unique_companies × 1` + `lazy_funding_fetches × 3` + `name_fallback_candidates × 1` (only candidates passing the 4b free pre-check, for emails not already finished by `validate_email`) + `unmatched_domains × 1` + `identified_people × 1`. A confirmed fallback candidate's profile call is reused as its firmographics call (not charged twice). Free, disposable and malformed emails cost 0; domain resolution is free; 404s and errors are free. With lazy funding, companies decided by headcount alone (e.g. `enterprise-headcount`) never trigger the funding fetch.
 - **Worst case:** +9 per company or person profile that has to be fetched live (not looked up in the last 30 days). The lazy funding call follows the first call for the same company, so it reads the copy just stored.
 - **Confirmation:** quote the estimate and the worst case, and wait for confirmation before more than five paid calls or above 20 credits. There is no credit-balance tool on v3: never state the remaining balance. Report the actual total as the sum of `creditCost` across all answers.
 - **Dedupe first:** one company lookup per unique domain; never look up free-mail domains (gmail.com, outlook.com, etc.).
@@ -43,19 +44,24 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Workflow
 
-1. **Load rules.** Validate the rules file: ordered `segments[]` with `when` conditions over `employees_min`, `employees_max`, `industries_any`, `countries_any`, `total_funding_min_usd`, `last_round_within_days`; plus `owners` keyed by segment with `round_robin` or `by_country` assignment. First matching segment wins; `default_segment` applies otherwise.
+1. **Load rules.** Use the user's file, else the inline default below. If the default `snippets/rules.json` cannot be read, use the inline default, say so in one line, and still assign owners. Whenever the default rules are used, say in that same line that their owners are placeholders (`@yourco.example`) and ask the user for real owners; still fill the Owner column. If the user's custom file is unreadable, ask them to paste it before any paid call. Validate: ordered `segments[]` with `when` conditions over `employees_min`, `employees_max`, `industries_any`, `countries_any`, `total_funding_min_usd`, `last_round_within_days`; plus `owners` keyed by segment with `round_robin` or `by_country` assignment. First matching segment wins; `default_segment` applies otherwise.
 2. **Normalize** emails (trim, lowercase, extract domain). Reject malformed addresses (`matched_rule="invalid_email"`, segment `Rejected`) before any API call. Group by domain.
-3. **Triage locally** (parent-domain aware: `sub.mailinator.com` matches `mailinator.com`): well-known free webmail such as gmail.com/outlook.com → `segment=default_segment`, `reason="free_email"`; common disposable providers such as mailinator.com/yopmail.com → `segment="Rejected"`. Both 0 credits. Cache verdicts per domain.
-4. **Resolve domains (free):** `search_company_logos(q=<domain>)` for each remaining domain. Keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`; a `company_urls` override wins. Several matches with that domain → pick by `location` and `employeeCount` and flag `ambiguous_match=true`.
-   - No match and `verify_unmatched`: `validate_email(email=...)`. `isDisposable` → `Rejected`; `isConsumer` → `default_segment`, `reason="free_email"`; otherwise `default_segment`, `reason="no_match"`, flagged for manual review. On 429 after one retry, **fail open**: `reason="no_match"`, `check_skipped=true`.
-5. **Budget:** compute the estimate from step 4's counts, quote it with the worst case, and confirm if > 20 credits or > 5 paid calls.
-6. **Firmographics:** `get_company_profile(url=<url>)` once per unique company (add `funding="include", extra="include"` when `fetch_funding="always"` or `mode="qualify"`). Read `name`, `companySize.employeeCount`, `companySize.range` (`[min, max]`), the `industries[]` entry with `primary: true`, `location.country` (HQ), and `meta.updatedAt`.
+3. **Triage locally** (parent-domain aware: `sub.mailinator.com` matches `mailinator.com`), 0 credits, verdicts cached per domain. These lists match `snippets/router.ts`:
+   - Free → `default_segment`, `free_email`: gmail.com, googlemail.com, outlook.com, hotmail.com, live.com, msn.com, yahoo.com, icloud.com, me.com, aol.com, proton.me, protonmail.com, gmx.com, gmx.de, mail.com, yandex.com, zoho.com, fastmail.com.
+   - Disposable → `Rejected`, `disposable_email`: mailinator.com, guerrillamail.com, 10minutemail.com, temp-mail.org, tempmail.com, yopmail.com, trashmail.com, sharklasers.com, getnada.com, dispostable.com, throwawaymail.com, maildrop.cc.
+   - A domain on neither list is never rejected locally, even if it looks disposable: it goes through step 4 (and `validate_email` if unresolved).
+4. **Resolve domains (free):** a `company_urls` override wins (use it for known alias domains, e.g. a company whose email domain differs from its website). Otherwise `search_company_logos(q=<domain>)` and accept a match only if `domain.resolved` and `domain.original` both equal the bare domain (not a subdomain) **and** its name plausibly corresponds to the domain label (`stripe.com` → "Stripe"); take its `linkedinUrl`. Hosting/platform domains (e.g. `notion.so`, `vercel.app`) return many unrelated tenants on the same domain: if several unrelated companies share it, or none corresponds to the label, pick none (`reason="ambiguous_domain"`). Never pick a tenant by `location` or `employeeCount`. Unresolved domains continue in this order:
+   - **4a. Validate first (`verify_unmatched`):** `validate_email(email=...)`. `isDisposable` → `Rejected`, `disposable_email`; `emailStatus="invalid"` → `Rejected`, `undeliverable_email`; `isConsumer` → `default_segment`, `free_email`. These rows are finished: skip 4b. As-of is `validatedAt`. On 429 after one retry, **fail open**: `check_skipped=true` and continue to 4b.
+   - **4b. Name fallback (free search, optional paid confirm):** for deliverable/unknown emails only, `search_companies(q=<domain label, e.g. "notion">)` and take at most one plausible candidate. **Free pre-check:** if the candidate's search-result `domain.resolved` is present and differs from the email domain, do not profile it: keep `ambiguous_domain` and name the candidate in the notes. Otherwise pay 1 credit to confirm: accept only if its profile `websiteUrl` host matches the email domain (step 6 check), with `ambiguous_match=true`.
+   - **Still unmatched:** `default_segment` with `no_match` (or `ambiguous_domain`), flagged for manual review. If a candidate's name equals the domain label but its website host differs (e.g. notion.so vs notion.com), keep the validator-driven outcome and add `possible_company=<name, url>`, `unconfirmed`, flagged for review; suggest adding it to `company_urls`.
+5. **Budget:** compute the estimate from step 4's counts. Above 20 credits or 5 paid calls, quote estimate and worst case and wait. When under the threshold or pre-approved, do not wait, but state the estimate and worst case in one line before the first paid call, and repeat both next to the actual total. Compare both with any user-stated cap: if the estimate exceeds it, ask; if only the worst case does, proceed but say so in that line, track the running `creditCost` after each call, and stop to ask before any call that could cross the cap. Drop optional calls (4b confirmation, `validate_email`, person lookups) first.
+6. **Firmographics:** `get_company_profile(url=<url>)` once per unique company. Check that the `websiteUrl` host equals the email domain (or is a subdomain of it); if not, discard the match, route as `ambiguous_domain` and flag for manual review. Add `funding="include", extra="include"` when `fetch_funding="always"` or `mode="qualify"`. Read `name`, `companySize.employeeCount`, `companySize.range` (`[min, max]`), the `industries[]` entry with `primary: true`, `location.country` (HQ), and `meta.updatedAt`.
    - Headcount used for rules = `companySize.employeeCount` if present, else `companySize.range[0]`. Neither present → headcount is unknown.
 7. **Funding (lazy, conditional):** walk the rules top-down. Skip any rule whose non-funding conditions are not all true. Only when no earlier rule matched **and** the first still-undecided rule inspects funding (`total_funding_min_usd` / `last_round_within_days`) — and `fetch_funding` allows it — call `get_company_profile(url=<url>, funding="include", extra="include")`.
    - `total_funding_usd` = `funding.summary.totalFundingAmountUsd` when present, else the sum of non-null `funding.rounds[].moneyRaisedUsd` (labelled `partial_sum`). No funding section → unknown, not 0.
    - `last_round_date` = `funding.summary.lastRoundDate`, else the latest `funding.rounds[].announcedDate`. Keep its precision (`2025`, `2025-06`, `2025-06-14`); compute `days_since_last_round` from the earliest possible date for "within" checks and the latest for "older than", and treat the condition as unknown when the two disagree.
 8. **Evaluate rules** top-down (interleaved with step 7). A condition whose input is missing evaluates to *unknown*; a segment matches only when all its conditions are true (unknown ≠ true). Record which rule matched.
-9. **Assign owner:** `round_robin` cycles through the segment's owner list in input order; `by_country` maps HQ `location.country` to an owner with `*` as fallback.
+9. **Assign owner** to every row from the rules' `owners` (never "not available"): `round_robin` cycles through the segment's list in input order; `by_country` maps HQ `location.country` to an owner with `*` as fallback. Default-segment rows get the default segment's owner or queue; `Rejected` rows get `—`.
 10. **Qualify (optional, `mode="qualify"`):** if `identify_person`, `get_person_profile(email=..., activities="exclude")`. Current role = an `experience[]` entry with no `endDate` whose `company.url` matches the company URL from step 4 (normalize trailing slashes and `www.`); use its `title`, `seniority`, `isDecisionMaker`, else `jobTitle`. Score 0–100:
     - Company fit vs `icp` (industry 15, size 15, country 10) = 40
     - Funding: round within 18 months = 15; any funding = 8 (from the funding sections)
@@ -68,13 +74,37 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 **Not available on v3 yet:** finding other people at a lead's company (e.g. "also find their VP Sales") needs person search or role lookup, which v3 does not have. Say so, and offer to profile people the user names by profile URL; never guess names or titles.
 
-Default rubric shipped in `snippets/rules.json`:
+**Default rules** (same as `snippets/rules.json`; use this when no file is given or the file cannot be read):
 
-| Segment | Condition |
-|---|---|
-| Enterprise | headcount ≥ 1000, **or** headcount ≥ 500 and total funding ≥ $50M |
-| Mid-Market | headcount 51–999, **or** last round within 365 days |
-| Self-Serve | everything else, including free email and no match |
+```json
+{
+  "default_segment": "Self-Serve",
+  "segments": [
+    { "id": "enterprise-headcount",   "segment": "Enterprise", "when": { "employees_min": 1000 } },
+    { "id": "enterprise-funded",      "segment": "Enterprise", "when": { "employees_min": 500, "total_funding_min_usd": 50000000 } },
+    { "id": "midmarket-headcount",    "segment": "Mid-Market", "when": { "employees_min": 51, "employees_max": 999 } },
+    { "id": "midmarket-recent-round", "segment": "Mid-Market", "when": { "last_round_within_days": 365 } }
+  ],
+  "owners": {
+    "Enterprise": { "mode": "by_country", "map": { "US": "maya@yourco.example", "GB": "tom@yourco.example", "*": "enterprise-queue@yourco.example" } },
+    "Mid-Market": { "mode": "round_robin", "list": ["lee@yourco.example", "nora@yourco.example"] },
+    "Self-Serve": { "mode": "round_robin", "list": ["queue:self-serve"] }
+  }
+}
+```
+
+**Fixed `matched_rule` values for non-company outcomes** (use only these; a bare `—` is the empty-cell marker):
+
+| `matched_rule` | Segment | Owner |
+|---|---|---|
+| `invalid_email` | Rejected | `—` |
+| `disposable_email` | Rejected | `—` |
+| `undeliverable_email` | Rejected | `—` |
+| `free_email` | `default_segment` | default segment's owner (e.g. `queue:self-serve`) |
+| `no_match` | `default_segment` | default segment's owner, flagged for review |
+| `ambiguous_domain` | `default_segment` | default segment's owner, flagged for review |
+
+A company that matches no segment rule gets `matched_rule="default"` and the default segment's owner.
 
 ## Output Format
 
@@ -82,6 +112,8 @@ Default rubric shipped in `snippets/rules.json`:
 |---|---|---|---|---|---|---|---|---|
 | li@orbitpay.example | OrbitPay | 1,240 | Financial Services | — | Enterprise | maya@yourco.example | enterprise-headcount | 2026-12-10 |
 | sam@gmail.com | — | — | — | — | Self-Serve | queue:self-serve | free_email | — |
+
+When the user names the fields they want, keep Email, Company, Segment, Owner, Rule and As of plus those fields, and omit unrequested enrichment columns; otherwise use the full table.
 
 CSV columns: `email,domain,company,company_url,headcount,industry,hq_country,total_funding_usd,last_round_date,segment,owner,matched_rule,updated_at,credits_spent`
 

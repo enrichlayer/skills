@@ -13,7 +13,24 @@
       "Uses similarCompanies[] as the primary engine and ranks candidates by multi-seed frequency",
       "Verifies finalists with get_company_profile before scoring them; missing fields are shown as not on file and score 0",
       "Every lookalike has explicit match_reasons and an as_of date from meta.updatedAt",
-      "Reports actual credits as the sum of creditCost"
+      "Reports actual credits as the sum of creditCost",
+      "Sorts by seed frequency, then score, then name, and shows a Seeds column (e.g. 3/3) before Score",
+      "Delivers the table plus a notes block of at most 5 lines; emits no JSON or CSV unless asked"
+    ]
+  },
+  {
+    "id": "lookalike-country-tie-and-cap",
+    "prompt": "Lookalikes for stripe.com, adyen.com and wise.com. You're pre-approved for up to 40 credits.",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile"
+    ],
+    "assertions": [
+      "Prints the estimate and the live-fetch worst case, says the worst case exceeds the 40-credit cap, and proceeds without waiting",
+      "Stops before any profile call where the running creditCost sum + 10 would exceed 40",
+      "With seeds in three different countries, awards 0 country points to every row, says so, and offers to re-score with a country input; never breaks the tie by seed order",
+      "Matches specialties after lowercasing and stripping non-alphanumerics (E-commerce = ecommerce), with no synonym matching",
+      "Awards 8 industry points when the seed industry is a secondary entry in the candidate's industries[]"
     ]
   },
   {

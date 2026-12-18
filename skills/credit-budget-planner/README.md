@@ -11,7 +11,9 @@ Know the cost before you spend. Describe any Enrich Layer workflow and get a ste
 ## Credit estimate
 
 - 0 credits: the planner calls no tool.
-- Example plan, 200 people from a CSV with work emails: about 368 credits expected from stored copies (200 best, 600 stored worst), up to 2,400 if every profile has to be fetched live (+9 each).
+- Example plan, 200 people from a CSV with work emails: about 368 credits expected from stored copies (200 best, 1,200 stored worst assuming up to 5 work emails per person), up to 3,000 if every profile has to be fetched live (+9 each). Base profile + `find_work_emails(limit=1)` caps it at 2 stored / 11 live per person; with full names + company domains, `find_work_emails(limit=1)` alone costs 0–1 per person with no live surcharge.
+- With a stated budget, each route gets a verdict: fits even if live, fits only if served from storage, or does not fit.
+- The planner only estimates: it never runs the plan, even when you give it real URLs or a budget.
 
 ## Prices it applies
 
@@ -27,8 +29,8 @@ Know the cost before you spend. Describe any Enrich Layer workflow and get a ste
 
 | Step | Tool | Best | Expected | Worst (stored) | Worst (live) |
 |---|---|---|---|---|---|
-| Profiles + work email | `get_person_profile` | 200 | 320 | 400 | 2,200 |
-| Fill email gaps | `find_work_emails` | 0 | 48 | 200 | 200 |
-| **Total** | | **200** | **368** | **600** | **2,400** |
+| Profiles + work email | `get_person_profile` | 200 | 320 | 1,200 | 3,000 |
+| Fill email gaps | `find_work_emails` | 0 | 48 | — (inside row above) | — |
+| **Total** | | **200** | **368** | **1,200** | **3,000** |
 
 **On v3:** all per-call pricing and optimization works. There is no credit-balance tool, so the planner compares against a balance you tell it. Steps that relied on person search, employee lists, role lookup, job search, school profiles, reverse phone or filtered company search are flagged as not available yet and priced from the profile URLs, company domains or CSV export you supply instead.

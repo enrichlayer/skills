@@ -8,7 +8,7 @@
       "get_company_posts"
     ],
     "assertions": [
-      "Resolves the domain with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals the domain",
+      "Resolves the domain with search_company_logos(q=\"acme.example\") and picks the match whose domain.resolved and domain.original equal the domain and whose companyName matches the brand, never on domain.resolved alone; reports a 'Resolved as' line",
       "Calls get_company_profile(url=<company url>) once with no paid sections and checks technologies.items[].name and products.items[].name for Snowflake",
       "Scans get_company_posts(url=<company url>, page=1, pageSize=50) post titles and keeps only matches whose publishedDate is inside the window",
       "Tags each match with an evidence tier (Product Listing, Web Technology or Company Post) and a confidence level, stamped with meta.updatedAt or publishedDate",
@@ -59,7 +59,9 @@
     "assertions": [
       "Reports no evidence found when technologies, products and posts show no match",
       "Says job-posting text is not available on v3 yet and shows jobs.count only as hiring context, without claiming it names any tool or job title",
-      "Does not claim the company does not use the tool, noting technologies and products show at most 10 items",
+      "Does not claim the company does not use the tool; reports '<shown> of <count> shown' for technologies and products and says a tier with under ~20% shown cannot rule the tool in or out",
+      "Shows a 'What was checked' table with one row per source (Product Listing, Web Technology, Company Post, Employee Skill) giving result, coverage and source date",
+      "Names the websiteUrl the technologies were detected on, counts only posts inside the window, and notes post titles are truncated excerpts",
       "Does not invent technographic fields"
     ]
   }

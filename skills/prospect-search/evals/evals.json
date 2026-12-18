@@ -7,10 +7,11 @@
       "get_company_profile"
     ],
     "assertions": [
-      "Quotes a stored-copy estimate of about 40 credits, mentions the live-fetch worst case (+9 per profile, about 220), and waits for confirmation",
+      "Quotes a stored-copy estimate of about 30 credits, an upper bound including get_more for long profiles and extra matching employers, the live-fetch worst case (+9 per profile, about 210), and waits for confirmation",
       "Does not call or claim to check a credit balance",
-      "Calls get_person_profile(profile=...) once per supplied URL and keeps only people with a current experience[] entry (no endDate) matching the role",
-      "Calls get_company_profile(url=..., funding=\"include\", extra=\"include\") once per unique current employer and shows transparent per-criterion scoring",
+      "Calls get_person_profile(profile=...) once per supplied URL, uses get_more when experience[] is left out of the answer, and keeps only people with a current experience[] entry (no endDate) whose title matches the role by whole word, labelling Chair/Chairman-style variants as near matches instead of dropping them",
+      "Calls get_company_profile(url=..., funding=\"include\") without extra=\"include\" once per unique matching current employer (up to 3 per person), ranks each person by their best employer, and shows scores as passed/known (+N unknown)",
+      "Treats public companies as passing Series A+, and non-profits or VC/PE firms as n/a rather than unknown",
       "Scores size from companySize.employeeCount in preference to companySize.range and records the source",
       "Does not call find_work_emails",
       "Reports the actual total as the summed creditCost"

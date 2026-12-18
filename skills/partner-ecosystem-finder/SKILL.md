@@ -16,7 +16,8 @@ Reduced scope on v3: job search, filtered company search and employee lists are 
 | `ecosystem_keyword` | Yes | — | Platform or category matched against profiles and posts, e.g. `Salesforce`, `Snowflake`. |
 | `seed_partners` | One of these two | — | Known partner company URLs to expand via `similarCompanies[]`. |
 | `candidate_companies` | One of these two | — | User-supplied list (names, domains or company URLs, or a CSV/CRM export). Replaces firmographic search, which v3 does not have yet. |
-| `country` | No | — | ISO alpha-2; filters on HQ `location.country`. |
+| `keyword_aliases` | No | — | Extra ecosystem terms, e.g. `Dreamforce`, `AppExchange`, `Agentforce`. Without this input, match only `ecosystem_keyword`; do not add aliases yourself. |
+| `country` | No | — | ISO alpha-2; drops `similarCompanies` candidates by HQ `location.country`. User-supplied rows are labelled, not dropped (see step 2). |
 | `employee_count_min` | No | `11` | Drops 2–10 person shells, using `companySize.range` or `employeeCount`. |
 | `max_companies` | No | `10` | Candidates to profile. |
 | `contact_profiles` | No | — | Partnerships/Alliances profile URLs per partner, supplied by the user. |
@@ -46,27 +47,41 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 1. **Pre-flight:** quote the stored-copy estimate and the live-fetch worst case; wait for confirmation.
 2. **Collect candidates** (either or both):
    - Per seed: `get_company_profile(url="<seed_url>", activities="include")`; collect unique normalized `similarCompanies[].url` (normalize trailing slashes and `www.`). Drop the seeds themselves and duplicates. These are suggestions, not verified partners: each is profiled in step 3 before ranking.
-   - User list: resolve names with `search_companies(q="<name>")` and domains with `search_company_logos(q="<domain>")` (keep the match whose `domain.resolved` equals the domain). Say when several companies match a name. Pre-filter on the free `employeeCount` and `location.country` before any paid call, and report `"dropped N rows: HQ outside <country>"` or `"below <employee_count_min> employees"`.
+   - User list: resolve domains with `search_company_logos(q="<domain>")`, keeping matches whose `domain.resolved` equals the domain. When several pages share the domain, prefer the exact company-name match, then the highest `employeeCount`, and note `N other pages share this domain (regional/subsidiary), not profiled`. On a miss or a name-only row, try `search_company_logos(q="<name>")`, then `search_companies(q="<name>")`; accept a match only if the name and industry or size are plausible, and say when several match. Never guess a domain or URL; if still unresolved, report `unresolved — supply company URL (1 credit)`.
+   - Pre-filter on the free `employeeCount` before any paid call and report `"dropped N rows: below <employee_count_min> employees"`. The `country` HQ drop applies only to `similarCompanies` candidates (`"dropped N similar companies: HQ outside <country>"`). A user-supplied row whose HQ is elsewhere is kept and profiled within budget, labelled `HQ outside <country> (<HQ country>)`, with any same-domain in-country pages from the free search listed as alternatives (e.g. `Accenture Song, New York`). Drop such rows only if the user asks for strict exclusion.
    - Firmographic discovery (industry, specialities, size, country filters) is not available on v3 yet. If the user gives only filters and no seeds or list, say so and ask for seed partners or a company list; do not guess company names.
-3. **Profile candidates:** `get_company_profile(url="<company_url>", activities="include")` for up to `max_companies`. Drop rows whose HQ `location.country` (entry with `type: "hq"`) differs from `country`, or whose `companySize.range` max is below `employee_count_min`; report counts.
-4. **Ecosystem proof** (case-insensitive match on `ecosystem_keyword`):
-   - Profile text: `description`, `tagline`, `specialties[]`, `categories[].name`, `industries[].value`.
+3. **Profile candidates:** `get_company_profile(url="<company_url>", activities="include")` for up to `max_companies`. Drop rows whose `companySize.range` max is below `employee_count_min`, and `similarCompanies` candidates whose HQ `location.country` (entry with `type: "hq"`) differs from `country`; label (do not drop) user-supplied rows as in step 2. Report counts.
+4. **Ecosystem proof** (case-insensitive match on `ecosystem_keyword`; `keyword_aliases` hits are labelled `alias match`):
+   - Profile text: `description`, `tagline`; tags: `specialties[]`, `categories[].name`, `industries[].value`.
    - Website: `technologies.items[].name` (shows the company's own site runs the platform; weaker than a services claim).
-   - Posts: `activities.posts[].title` with `publishedDate` in the last 90 days. For finalists with no hit in the 10 newest posts, optionally `get_company_posts(url="<company_url>", page=1, pageSize=50)` (free).
+   - Posts: `activities.posts[].title` with `publishedDate` in the last 90 days. For finalists with no hit in the 10 newest posts, optionally `get_company_posts(url="<company_url>", page=1, pageSize=50)` (free). Titles are truncated excerpts, so report a miss as `no keyword in post excerpts (N scanned, <oldest>–<newest date>)`, never as "no posts mention it".
    - Hiring: `jobs.count` is all open postings on the profile. It is not filtered by keyword and carries no titles; show it as `N open jobs (all roles)`. 0 means none listed there; the company may recruit elsewhere. Keyword-filtered job search is not available on v3 yet.
-   - Rank by evidence: keyword in profile text and recent posts first, then profile text only, then technologies only; within a tier by latest matching post date, then `jobs.count`. Companies with no keyword evidence go last as `no ecosystem evidence on file`.
+   - Rank by tier, using the highest tier a company reaches:
+
+     | Tier | Evidence | `Evidence tier` label |
+     |---|---|---|
+     | 1 | Keyword in `tagline` or `description` plus keyword posts in the last 90 days | Strong |
+     | 2 | Keyword in `tagline` or `description` only | Strong |
+     | 3 | Keyword posts in the last 90 days only | Moderate |
+     | 4 | Keyword only in `specialties[]`, `categories` or `industries` tags | Weak |
+     | 5 | `technologies` only | Weak |
+     | 6 | None — `no ecosystem evidence on file` | None |
+
+     An alias-only hit counts one tier lower than the same exact-keyword hit. Within a tier, order by latest matching post date, then `jobs.count`.
 5. **Opt-in contacts:** employee lists and role lookup are not available on v3 yet, so the skill does not search for Partnerships/Alliances people. If the user supplies `contact_profiles`, confirm cost, then `get_person_profile(profile="<url>")` (add `workEmail="include"` when `find_email=true`). Keep only people with an `experience[]` entry with no `endDate` whose normalized `company.url` equals the partner URL. Never quote `about`. If no work email comes back, `find_work_emails(full_name="<fullName>", domain="<partner domain>", limit=3)`; only `valid` is confirmed, `catchall` is labelled as such. Without supplied URLs, report `contacts: not available on v3 yet — supply profile URLs`.
 6. Stamp every fact with `meta.updatedAt` or the post's `publishedDate`; never fabricate. Report the actual total from the summed `creditCost`.
 
 ## Output Format
 
-| Rank | Partner | Size | Country | Source (list / similar to seed) | Ecosystem evidence | Latest keyword post | Open jobs (all roles) | Contact |
-|---|---|---|---|---|---|---|---|---|
+Always show the table. Each keyword post is a linked title with its date, e.g. `[Proud Salesforce Summit partner…](<url>) (2026-12-07)`. Include the Contact column only when `contact_profiles` were supplied; otherwise replace it with one line: `Contacts: not requested (supply profile URLs to verify)`. List unresolved rows and same-domain notes below the table.
 
-JSON:
+| Rank | Partner | Size | Country | Source (list / similar to seed) | Evidence tier | Ecosystem evidence | Latest keyword post | Open jobs (all roles) | Contact |
+|---|---|---|---|---|---|---|---|---|---|
+
+Emit the JSON only when the user asks for an export or the input was a CSV/CRM file:
 
 ```json
-{"ecosystem_keyword": "", "partners": [{"name": "", "url": "", "websiteUrl": "", "companySize": {"range": [0, 0]}, "country": "", "source": "list|similar:<seed>", "evidence": {"profile_text": [], "technologies": [], "keyword_posts": [{"title": "", "url": "", "publishedDate": "YYYY-MM-DD"}]}, "jobs_count": "N|not on file", "contacts": [{"fullName": "", "jobTitle": "", "profile_url": "", "work_email": {"status": "not_requested|valid|catchall|not_found", "value": null}}], "as_of": "<meta.updatedAt>"}], "not_available_on_v3": ["keyword job search", "filtered company search", "employee list"], "credits_estimated": 0, "credits_used": 0}
+{"ecosystem_keyword": "", "partners": [{"name": "", "url": "", "websiteUrl": "", "companySize": {"range": [0, 0]}, "country": "", "source": "list|similar:<seed>", "hq_note": "", "evidence_tier": "Strong|Moderate|Weak|None", "evidence": {"profile_text": [], "technologies": [], "keyword_posts": [{"title": "", "url": "", "publishedDate": "YYYY-MM-DD"}]}, "jobs_count": "N|not on file", "contacts": [{"fullName": "", "jobTitle": "", "profile_url": "", "work_email": {"status": "not_requested|valid|catchall|not_found", "value": null}}], "as_of": "<meta.updatedAt>"}], "not_available_on_v3": ["keyword job search", "filtered company search", "employee list"], "credits_estimated": 0, "credits_used": 0}
 ```
 
 ## Error Handling

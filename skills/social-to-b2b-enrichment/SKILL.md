@@ -25,9 +25,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `get_person_profile(facebook="<url>", activities="include")` | 1 per profile found; 404 free; +9 if fetched live | Every Facebook URL. |
 | `get_company_profile(url="<company url>", funding="include", extra="include")` | 1 base + 1 `funding` + 1 `extra` when each returns data = up to 3 per unique employer; +9 if fetched live | Current employers with a company profile URL. |
 | `search_companies(q="<company name>")` | 0 | Fallback only when the current experience has a company name but no `company.url`. |
+| `get_more(cursor="<cursor>")` | 1 per page (charged like the person lookup) | Only for `experience` or `activities.posts` left out of `data` and named in `more` (see step 3). |
 
-- Estimate (stored copies): `handles × 1 + unique_employers × 3`. Handles that 404 cost 0, so this is a ceiling. Example: 10 handles at 7 unique employers ≈ `10 + 21` = **31 credits**.
-- Worst case: +9 per profile that has to be fetched live (not looked up in the last 30 days). For the example: `31 + 17 × 9` = **184 credits**. Quote both, then wait for confirmation before paid calls.
+- People (stored copies): `handles × 3` as a ceiling (1 base + up to 2 paged lists: one page of `experience`, one of `activities.posts`). 404s cost 0. Full career history can add more `experience` pages; say so when it is requested.
+- Employers (stored copies): `unique_employers × 3`. The count is unknown until profiles return (one person can hold many ongoing roles), so it is quoted separately in step 6.
+- Worst case: +9 per profile or page fetched live (not looked up in the last 30 days): `handles × 12 + unique_employers × 12`. Example: 10 handles ≈ **30** stored / **120** worst case; then 7 primary employers ≈ **21** / **84**.
 - There is no credit-balance tool. Do not claim to know the remaining balance; report the actual total from the summed `creditCost` of every answer.
 - Do not include `careerInsight`, `socialLink`, or any contact section on person profiles: the output does not use them and each adds credits.
 - Do not pass `maxAgeSeconds` unless the user asks for fresh data; a small value forces a live fetch (+9, up to 5 minutes).
@@ -35,36 +37,48 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 ## Workflow
 
 1. **Normalize:** convert bare `@handle` to `https://x.com/<handle>`; rewrite `twitter.com` to `x.com`; lowercase the handle; strip query strings, fragments, and trailing slashes. Deduplicate. Cap at 25 and say what was dropped.
-2. **Quote:** show the stored-copy estimate and the live-fetch worst case from the budget table; wait for confirmation.
-3. **Resolve people:** for each X URL call `get_person_profile(twitter="https://x.com/<handle>", activities="include")`; for Facebook URLs call `get_person_profile(facebook="<url>", activities="include")`. Keep each answer's `creditCost`.
+2. **Quote A (people):** always print the quote as a message before the first paid call: `handles × 3` stored and `handles × 12` worst case, stating that employer cost is unknown until profiles return. If the user pre-approved a cap that covers the stored-copy estimate, proceed without waiting; if the worst case exceeds the cap, say so in the quote, then stop before any call that could breach it. Otherwise wait for confirmation.
+3. **Resolve people:** for each X URL call `get_person_profile(twitter="https://x.com/<handle>", activities="include")`; for Facebook URLs call `get_person_profile(facebook="<url>", activities="include")`. Keep each answer's `creditCost`. If `more` names a left-out list: for `activities.posts`, read only the first page with `get_more`; for `experience`, read the first page, and page on until complete only when career history is requested. Never call a cursor twice.
 4. **Classify:** a handle is **Resolved** when the response has `slug.linkedin` and at least one `experience[]` entry. A 404, an empty body, or a profile with no `experience[]` and no `headline` is **Unresolved / Pseudonymous** — report it honestly and never guess an identity.
-5. **Current role:** pick `experience[]` entries with no `endDate`. A year-only `endDate` equal to the current year is approximate: keep the role and label it `approx (year-only)`. Use `headline` and `jobTitle` as a cross-check. Summarize the role in your own words from `experience[]`, `headline`, and the 3 most recent `activities.posts[]` (`title`, `publishedDate`). **Never quote the person `about` text verbatim.**
-6. **Dedupe employers:** collect `experience[].company.url` from current roles; normalize trailing slashes and `www.`, then deduplicate across all people.
-7. **Enrich employers** (if `include_employers`): `get_company_profile(url="<company url>", funding="include", extra="include")`. Read `funding.summary.totalFundingAmountUsd` first; individual `funding.rounds[].moneyRaisedUsd` can be missing. Take the last round from `funding.summary.lastRoundType` and `lastRoundDate`. If a current role has only `company.name`, call `search_companies(q="<name>")` (free); continue only when one result clearly matches (by `domain.resolved` against `company.websiteUrl`, location, or size), flag it as a name match, and use its `linkedinUrl`. If several match or none does, report `employer not matched` and do not pick one.
+5. **Current role:** ongoing roles are `experience[]` entries with no `endDate` (a year-only `endDate` equal to the current year is approximate: keep it and label it `approx (year-only)`). The **primary employer** is the ongoing entry whose `title` matches `jobTitle` (tie-break: first listed); every other ongoing entry (board, advisory, academic, investor roles) is an **Other current affiliation**. Summarize the role in your own words from `experience[]`, `headline`, and the 3 most recent `activities.posts[]` (`title`, `publishedDate`). **Never quote the person `about` text verbatim.** Education is out of scope unless asked.
+6. **Dedupe employers and Quote B:** collect primary-employer `company.url`s; normalize trailing slashes and `www.`, then deduplicate across all people. List them with `count × 3` stored and `count × 12` worst case, plus actual spend so far; confirm, or proceed if the total fits the pre-approved cap.
+7. **Enrich employers** (if `include_employers`): `get_company_profile(url="<company url>", funding="include", extra="include")` for primary employers. List other current affiliations by name and title only; enrich them only on request or while a stated budget allows, in `experience[]` order. Read `funding.summary.totalFundingAmountUsd` first; individual `funding.rounds[].moneyRaisedUsd` can be missing. Take the last round from `funding.summary.lastRoundType` and `lastRoundDate`. When `companyType` is `PUBLIC_COMPANY` (or `stock.tickerSymbol` is present), show Total Funding as `public company — rounds on file not meaningful` and set `funding_caveat` in the JSON. When `funding` is absent, write only `not on file`, with no explanation. If a role has only `company.name`, call `search_companies(q="<name>")` (free); continue only when one result clearly matches (by `domain.resolved` against `company.websiteUrl`, location, or size), flag it as a name match, and use its `linkedinUrl`. If several match or none does, report `employer not matched` and do not pick one.
 8. **Pictures** (optional): use `profileImageUrl.linkedin` from the person and company answers already fetched. Image URLs can expire — download or mirror them rather than hotlinking permanently.
-9. Report missing fields as `not on file`, never `0`. Stamp every row with `meta.updatedAt` from its answer.
+9. Report missing fields as `not on file`, never `0`. Show dates as returned (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`). Fill every **As of** cell with `meta.updatedAt` from its answer.
 
 ## Output Format
 
 **Resolved B2B Profiles**
 
-| Handle | Name | Current Role | Company | Location | Recent Posts (title → url, date) |
-|---|---|---|---|---|---|
+| Handle | Name | Current Role | Primary Employer | Location | Recent Posts (title → url, date) | As of |
+|---|---|---|---|---|---|---|
+
+**Other Current Affiliations** (ongoing roles besides the primary employer; enriched only on request)
+
+| Handle | Company | Title | Start |
+|---|---|---|---|
+
+**Career History** (one table per person, newest first, max 10 rows, then `N more in JSON`)
+
+| Title | Company | Start | End |
+|---|---|---|---|
 
 **Employer Firmographics** (deduplicated)
 
-| Company | Industry | Size | HQ | Total Funding (USD) | Last Round | People Linked |
-|---|---|---|---|---|---|---|
+| Company | Industry | Size | HQ | Total Funding (USD) | Last Round | People Linked | As of |
+|---|---|---|---|---|---|---|---|
+
+Size is `employeeCount` (range `companySize.range`); flag it when the count falls outside the range.
 
 **Unresolved / Pseudonymous Handles**
 
 | Handle | Reason (404 / no experience / thin profile) |
 |---|---|
 
-JSON:
+JSON (`experience` holds every entry read; dates as returned: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`):
 
 ```json
-{"resolved": [{"handle": "https://x.com/example", "profile_url": "", "fullName": "", "role_summary": "", "jobTitle": "", "company": {"name": "", "url": ""}, "experience": [{"title": "", "company": "", "startDate": "YYYY-MM", "endDate": null}], "recent_posts": [{"title": "", "url": "", "publishedDate": ""}], "updatedAt": ""}], "employers": [{"url": "", "name": "", "industry": "", "companySize": [0, 0], "hq": "", "totalFundingAmountUsd": null, "lastRoundType": "", "lastRoundDate": "", "name_match": false, "people": ["https://x.com/example"], "updatedAt": ""}], "unresolved": [{"handle": "", "reason": "404"}], "credits_estimated": 0, "credits_worst_case": 0, "credits_actual": 0, "as_of": "YYYY-MM-DD"}
+{"resolved": [{"handle": "https://x.com/example", "profile_url": "", "fullName": "", "role_summary": "", "jobTitle": "", "company": {"name": "", "url": ""}, "other_affiliations": [{"company": "", "url": "", "title": "", "startDate": "", "enriched": false}], "experience": [{"title": "", "company": "", "startDate": "", "endDate": null}], "experience_total": 0, "experience_read": 0, "recent_posts": [{"title": "", "url": "", "publishedDate": ""}], "updatedAt": ""}], "employers": [{"url": "", "name": "", "industry": "", "employeeCount": null, "companySize": [0, 0], "hq": "", "totalFundingAmountUsd": null, "funding_caveat": null, "lastRoundType": "", "lastRoundDate": "", "name_match": false, "people": ["https://x.com/example"], "updatedAt": ""}], "unresolved": [{"handle": "", "reason": "404"}], "credits_estimated": 0, "credits_worst_case": 0, "credits_actual": 0, "as_of": "YYYY-MM-DD"}
 ```
 
 ## Error Handling

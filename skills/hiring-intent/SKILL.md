@@ -25,7 +25,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `search_company_logos` | 0 | Domain → company profile URL (`linkedinUrl`); keep the match whose `domain.resolved` equals the domain. |
+| `search_company_logos` | 0 | Domain → company profile URL (`linkedinUrl`); keep the match whose `domain.resolved` equals the domain (tie-break in step 2). |
 | `search_companies` | 0 | Name → company profile URL when the user gives names; say when several match. |
 | `get_company_profile` | 1 base (+9 when fetched live); no paid sections requested | `jobs.count`, `companySize`, `headcountGrowthMetrics`, `similarCompanies[]` (seed mode), `meta.updatedAt`. |
 | `get_company_posts` | 0 | Hiring posts with `publishedDate`, newest first. |
@@ -43,14 +43,14 @@ Guardrails:
 
 ## Workflow
 
-1. **Map product → buyer team.** Write 3–6 team keywords plus the manager titles above them. Example for compliance automation: keywords `GRC`, `compliance`, `security engineer`; manager titles Head of Security, CISO, Director of Compliance. Show the mapping before spending credits, and state up front: "Job search is not available on v3 yet: open roles are counted, not listed, and team matching comes from the company's own hiring posts."
+1. **Map product → buyer team.** Write 3–6 team keywords plus the manager titles above them. Example for compliance automation: keywords `GRC`, `compliance`, `security engineer`; manager titles Head of Security, CISO, Director of Compliance. Show the mapping before spending credits and repeat it in the final deliverable, and state up front: "Job search is not available on v3 yet: open roles are counted, not listed, and team matching comes from the company's own hiring posts."
 2. **Build the account list.**
-   - Accounts mode: for each domain, `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names, `search_companies(q=<name>)`. Unresolved inputs are listed as "not resolved", never guessed.
+   - Accounts mode: for each domain, `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain. If several do, prefer the one whose `domain.original` also equals the domain, then the highest `employeeCount` when returned; name the other matches as skipped in a one-line note, and ask if still ambiguous. For names, `search_companies(q=<name>)`. Unresolved inputs are listed as "not resolved", never guessed.
    - Seed mode: `get_company_profile(url=<seed url>)` per seed, take `similarCompanies[].url` up to `max_accounts`. These are suggestions; they are verified by the profile call in step 4.
    - ICP filters (country, industry, size): filtered company search is not available on v3 yet. Ask for a domain list or seeds; do not guess companies from the filters.
 3. **Estimate and confirm.** 1 credit per account + 1 per supplied manager (+1 per work email), +9 live worst case each. Wait for confirmation.
-4. **Read the account.** `get_company_profile(url=<company url>)`. Keep `jobs.count`, `companySize.employeeCount`, `headcountGrowthMetrics` (`annualGrowthRate`, `quarterlyGrowthRate`, `trend`, `lastComputedAt`) and `meta.updatedAt`. A missing `jobs.count` is "not on file"; `0` is "0 postings on profile (may recruit elsewhere)", never "not hiring". In seed mode, drop candidates whose profile does not fit the user's ICP and say how many were dropped.
-5. **Find hiring posts.** `get_company_posts(url=<company url>, page=1, pageSize=50)` (free). Keep posts whose `title` names a team keyword and a hiring cue ("hiring", "join our team", "open role", "we're looking for") and whose `publishedDate` is inside the window. Fetch `page=2` only if the 50th post is still inside the window. Keep `title` (short excerpt), `url`, `publishedDate`. These posts are announcements, not job postings: never present them as a list of open roles.
+4. **Read the account.** `get_company_profile(url=<company url>)`. Keep `jobs.count`, `companySize.employeeCount`, `headcountGrowthMetrics` (`annualGrowthRate`, `quarterlyGrowthRate`, `trend`, `lastComputedAt`) and `meta.updatedAt`. A missing `jobs.count` is "not on file"; `0` is "0 postings on profile (may recruit elsewhere)", never "not hiring". Report `jobs.count` exactly as returned; if it is a round ceiling (e.g. 1000) you may note "possibly capped" once, labelled as an inference. Do not cite fields not named in this skill as history. In seed mode, drop candidates whose profile does not fit the user's ICP and say how many were dropped.
+5. **Find hiring posts.** `get_company_posts(url=<company url>, page=1, pageSize=50)` (free). Keep posts whose `title` names a team keyword and a hiring cue ("hiring", "join our team", "open role", "we're looking for") and whose `publishedDate` is inside the window. Fetch `page=2` only if the 50th post is still inside the window. Keep `title` (short excerpt), `url`, `publishedDate`. These posts are announcements, not job postings: never present them as a list of open roles. Matching sees only the truncated `title` excerpt, so hiring mentions beyond it are missed: write "none detected in excerpts", never "none".
 6. **Check the hiring manager (only with `manager_profiles`).** Employee lists and role lookup are not available on v3 yet, so the skill does not search for a manager. For each supplied URL: `get_person_profile(profile=<url>)`, adding `workEmail="include"` when `include_work_email=true`. Keep the person only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the account URL; note whether `title` matches the manager titles. Otherwise report "supplied profile not current at account".
 7. **Opt-in contact.** Work email from `contactInformation.emails[]` with `type: "work"`. If none came back: `find_work_emails(full_name=<fullName>, domain=<account domain>, limit=3)`. Only `valid` is confirmed; label `catchall` as "domain accepts any address"; otherwise "not found".
 8. **Score each account (0–100):**
@@ -59,22 +59,29 @@ Guardrails:
    - Newest such post: ≤ 7 days → 15, ≤ 30 days → 10, older → 0.
    - `headcountGrowthMetrics.annualGrowthRate`: ≥ 10% → 15, > 0 → 8, else or not on file → 0.
    - Supplied manager verified current at the account with a matching title: +10.
-   Tier: ≥ 70 Hot, 40–69 Warm, < 40 Watch.
+   Tier: ≥ 70 Hot, 40–69 Warm, < 40 Watch. **Team gate:** with zero team hiring posts in the window and no verified manager, the tier is capped at Watch and labelled "Watch (general hiring only)", whatever the score: `jobs.count` and growth are company-wide, not buyer-team demand.
+   Ties: order by number of team hiring posts, then newest post date, then `annualGrowthRate`, then `jobs.count`, and say the accounts are tied.
 9. **Date math and evidence.** Post age = run date − `publishedDate`, in days (a `YYYY-MM` date is approximate; say so). Stamp `jobs.count` and growth with the profile's `meta.updatedAt`, and growth also with `lastComputedAt`. Never invent roles, titles, posting dates or managers. Missing fields are "not on file".
 
 ## Output Format
 
 ```markdown
 ## Hiring Intent — <product> — run 2026-12-15
-Job search and employee lists are not available on v3 yet: open postings are counted, not listed; managers are only checked when supplied.
+Job search and employee lists are not available on v3 yet: open postings are counted, not listed; managers are only checked when supplied. Post matching uses the truncated post excerpt (`title`); hiring mentions beyond it are not detected.
+
+**Bottom line:** <N> of <M> accounts show buyer-team hiring in the window; <names or "none">. Recommended next step: <one line>.
+Buyer-team keywords: `…`, `…`; manager titles: …; hiring cues: …
 
 | Rank | Account | Score | Tier | Open postings (profile as of) | Team hiring posts (newest, age) | Headcount growth (annual) | Hiring manager | Email |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Acme Corp | 80 | Hot | 24 (2026-12-09) | 2 — "We're hiring GRC analysts…", 2026-12-10 (5d) | +14% | Jane Doe, Head of Security (supplied, verified) | valid |
-| 5 | Initech | 0 | Watch | 0 postings on profile (may recruit elsewhere) | none in window | not on file | not supplied | — |
+| 1 | Acme Corp | 100 | Hot | 24 (2026-12-09) | 2 — "We're hiring GRC analysts…", 2026-12-10 (5d) | +14% | Jane Doe, Head of Security (supplied, verified) | valid |
+| 2 | Globex | 40 | Watch (general hiring only) | 1000, possibly capped (inference) (2026-12-11) | none detected in excerpts | +18% | not supplied | — |
+| 5 | Initech | 0 | Watch | 0 postings on profile (may recruit elsewhere) | none detected in excerpts | not on file | not supplied | — |
+
+Caveats (max 4, only those that change a decision): …
 ```
 
-Per-account JSON:
+Then one JSON object per account (required):
 
 ```json
 {
@@ -88,7 +95,7 @@ Per-account JSON:
   "headcount": {"employeeCount": null, "annualGrowthRate": null, "quarterlyGrowthRate": null, "trend": null, "lastComputedAt": null},
   "hiring_manager": {"fullName": "", "title": "", "profile_url": "", "source": "user-supplied", "current_at_account": true},
   "work_email": {"status": "valid|catchall|not_found|not_requested", "value": null},
-  "score": 80,
+  "score": 100,
   "tier": "Hot",
   "credits_spent": 3
 }

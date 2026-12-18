@@ -345,6 +345,7 @@ async function matchSegment(rules: Rules, firmo: Firmo, fetchFunding: FetchFundi
 
 const defaultRoundRobinState: Record<string, number> = {};
 function pickOwner(rules: Rules, segment: string, country: string | null, rrState: Record<string, number>): string {
+  if (segment === "Rejected") return "—";
   const o = rules.owners[segment];
   if (!o) return "unassigned";
   if (o.mode === "by_country") return o.map[country ?? ""] ?? o.map["*"] ?? "unassigned";

@@ -11,10 +11,12 @@
       "Proposes 4-6 sub-categories and lets the user edit before spending credits",
       "Resolves seed names with free search_companies and asks when several match",
       "Calls get_company_profile(url=..., funding=\"include\") without use_cache or other unlisted parameters",
-      "Reads funding.summary.totalFundingAmountUsd first and labels summed rounds as partial",
+      "Totals funding as the sum of funding.rounds[].moneyRaisedUsd labelled 'sum of rounds' (partial when amounts are missing), without requesting extra",
+      "Takes last round from funding.summary or the latest-dated rounds[] entry, and reports same-type same-amount rounds as a range using the lower figure in segment totals",
       "Uses profileImageUrl.linkedin or free search_company_logos for logos, initials tile otherwise",
-      "Quotes a stored-copy estimate (about 2 credits per company) plus the +9 live-fetch worst case, waits for confirmation, and reports the actual total from summed creditCost",
-      "Produces a self-contained HTML grid with no external assets"
+      "Quotes a stored-copy estimate (about 2 credits per company plus one get_more per seed) plus the +9 live-fetch worst case, waits for confirmation, and reports the actual total from summed creditCost",
+      "Keeps expansion candidates only when tagline, description or specialties state the segment's function, quoting the phrase, without widening definitions",
+      "Produces a single HTML file with inline CSS whose tiles show total raised with its label, last round, and seed/similar badge, with alt text, initials fallback, and a remote-logos footer"
     ]
   },
   {

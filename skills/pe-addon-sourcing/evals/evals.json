@@ -8,6 +8,11 @@
     ],
     "assertions": [
       "Resolves domains for free with search_company_logos and keeps the match whose domain.resolved equals the domain",
+      "Pre-screens for free on the search result's employeeCount and location.country and excludes candidates more than 25% outside the size band without a paid call, labelled \"not profile-verified\"",
+      "Labels a domain with no match by the supplied domain only and never displays a company name recalled from memory",
+      "For a domain with no match, tries up to two free search_companies calls (stripped stem, then full label) and, if still unresolved, asks for the company profile URL or exact legal name",
+      "Keeps a possible match (different domain.resolved) in possible_match with empty top-level company/url and no failed_filters until the URL is confirmed",
+      "If every candidate is pre-dropped, shows a threshold ladder from observed values (possible matches counted separately), notes funding/acquirer/ownership not checked, and offers priced options (verify closest as-is, or widen the band) without spending",
       "Quotes a stored-copy estimate of up to 4 credits per company (about 20 for 5) plus the +9 per live fetch worst case, and confirms before spending",
       "Does not call a credit-balance tool and reports the actual total from summed creditCost",
       "Verifies with get_company_profile(url=..., funding=\"include\", acquisitions=\"include\", extra=\"include\") and no other parameters",

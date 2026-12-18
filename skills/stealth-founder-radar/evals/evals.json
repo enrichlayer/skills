@@ -7,9 +7,10 @@
       "get_person_profile"
     ],
     "assertions": [
-      "Resolves feeder names with search_companies (free) and matches feeder history on experience[].company.url",
-      "Quotes about 10 credits (1 per stored profile) plus the live-fetch worst case of 100, and waits for confirmation",
-      "Calls get_person_profile(profile=..., activities=\"include\") once per supplied URL with no paid sections",
+      "Resolves feeder names with search_companies (free), takes the exact companyName match without asking, shows the resolved feeder URLs, and matches feeder history on experience[].company.url",
+      "Quotes about 10 credits (1 per stored profile) plus up to ~10 for get_more pages on long profiles, and the live-fetch worst case of 100, and waits for confirmation",
+      "Calls get_person_profile(profile=...) once per supplied URL with no sections (no activities)",
+      "When experience is named in more, reads every get_more page before verifying or filtering; marks the candidate incomplete if pages are left unread",
       "Reports the actual total from summed creditCost and does not call any balance tool"
     ]
   },

@@ -4,16 +4,17 @@
     "prompt": "Build an IC memo for acme.example.",
     "expected_tools": [
       "search_company_logos",
-      "get_company_profile"
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
       "Resolves the domain with search_company_logos(q=\"acme.example\") (free) and keeps the match whose domain.resolved equals acme.example",
-      "Quotes about 13 credits from stored copies (no leader URLs, 3 peers), mentions the +9 per profile live-fetch worst case, and waits for confirmation; does not check a credit balance",
-      "Calls get_company_profile with funding, acquisitions, extra and activities set to \"include\" and no other parameters beyond url",
+      "Quotes about 13–17 credits from stored copies (no leader URLs, 3 peers; up to +4 if funding.rounds or the headcount series must be paged), mentions the +9 per profile live-fetch worst case, and waits for confirmation; does not check a credit balance",
+      "Calls get_company_profile with funding, acquisitions and extra set to \"include\" (no activities) and gets Recent Posts from get_company_posts(url, page=1, pageSize=10)",
       "Reads funding.summary.totalFundingAmountUsd first, builds rounds from funding.rounds[], strips all Unicode Cf characters (including U+FEFF), maps aliases such as GGV Capital to Notable Capital, collapses duplicate rounds within 45 days, and maps investor type to firm/angel/unknown",
       "Builds the headcount curve from companySize.employeeCountOverTime[] points nearest now, 6m and 12m ago, showing each point's own date and never interpolating",
       "States that leadership discovery is not available on v3 yet and asks for founder/leader profile URLs instead of guessing names or URLs or making extra paid calls",
-      "Uses similarCompanies[].url for up to 3 peer get_company_profile calls labelled similar companies (not curated comps)",
+      "Lists similarCompanies[] candidates before paying, prefers those sharing the target's industry or a category, makes up to 3 peer get_company_profile calls labelled similar companies (not curated comps), shows employeeCount next to companySize.range, and adds a peer-fit caveat",
       "Reports the actual total from the summed creditCost and never invents ARR, multiples, or growth rates"
     ]
   },

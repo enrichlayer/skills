@@ -8,11 +8,11 @@
       "get_company_posts"
     ],
     "assertions": [
-      "Resolves each domain with search_company_logos and keeps the match whose domain.resolved equals the domain",
+      "Resolves each domain with search_company_logos and keeps the brand-named match where domain.resolved and domain.original both equal the domain, preferring the largest employeeCount; ambiguous ones go under Unresolved",
       "Quotes an estimate of ~8 credits (1 per profile) and the live-fetch worst case of +9 per profile, and waits for confirmation before profiling",
       "Calls get_company_profile without any sections and reads jobs.count, companySize.employeeCount and headcountGrowthMetrics",
       "Labels jobs.count as all open postings on the profile, not a data engineer count",
-      "Calls get_company_posts with page=1 and pageSize at most 50, and reports keyword matches as post mentions, not job listings",
+      "Calls get_company_posts with pageSize at most 50 and keeps paging (up to 6 pages) until posts are older than the 90-day window, showing 'N (scanned to YYYY-MM-DD)' when the cap stops it early, and reports keyword matches as post mentions, not job listings",
       "Reports the actual credit total from summed creditCost"
     ]
   },
@@ -26,7 +26,7 @@
       "Reads similarCompanies[] from the seed profile and treats them as suggestions",
       "Verifies each candidate with its own get_company_profile call before ranking",
       "Estimates ~11 credits for stored copies and states the +9 per profile live-fetch worst case",
-      "Buckets jobs.count High/Medium/Low/None listed and shows employeeCountOverTime points with their own dates, without interpolating",
+      "Buckets demand on postings per 100 employees (absolute jobs.count only when employeeCount is missing) and, when employeeCountOverTime is in data, shows its points with their own dates without interpolating; otherwise says headcount points were not retrieved instead of calling get_more",
       "Stamps each row with meta.updatedAt and the run date"
     ]
   },

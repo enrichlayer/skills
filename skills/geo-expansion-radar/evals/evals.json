@@ -8,9 +8,12 @@
       "get_company_posts"
     ],
     "assertions": [
-      "Resolves each domain with search_company_logos and keeps the match whose domain.resolved equals the domain",
+      "Resolves each domain with search_company_logos, keeping a match whose domain.original equals the domain and whose name matches the domain root, falls back to search_companies when none is plausible, and confirms the profile's websiteUrl matches (or keeps an exact name match with the same root label, noting 'matched by name; domain on file is <host>')",
       "Calls get_company_profile(url=..., activities=\"include\") and checks locations[].country for GB",
-      "Calls get_company_posts with page=1 and pageSize=50 (unquoted numbers) and counts posts whose title mentions the UK or London",
+      "Calls get_company_posts with pageSize=50 (unquoted numbers), paging until the 180-day window is covered or 6 pages, and reports scanned_back_to",
+      "Classifies each UK/London post as expansion-announced, expansion-hiring, incidental or ambiguous with a short quote, treats 'coming to/starting in' with only an event or date as incidental, and ranks NO OFFICE + EXPANSION ANNOUNCED above NO OFFICE + HIRING MENTION above NO OFFICE + INCIDENTAL MENTION",
+      "Never writes 'likely entering' on hiring evidence alone; a hiring-only company reads 'hiring in <place>, no office listed (may already have staff there)'",
+      "Shows jobs.count 0 as '0 on profile (roles on the company's own careers site are not counted)' and an absent jobs.count as 'not on file'",
       "Quotes the estimate as 1 credit per company (2 credits) with the +9 per profile live-fetch worst case, and reports the actual total from summed creditCost",
       "Does not call a credit-balance tool"
     ]

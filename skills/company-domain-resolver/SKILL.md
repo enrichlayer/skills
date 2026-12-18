@@ -14,7 +14,7 @@ Resolve what a user typed into a company field into one verified company (name, 
 | `query` | Yes | — | Raw text from the company field: a name ("Acme Robotics") or domain ("acme.example"). |
 | `email_domain` | No | — | Domain from the user's email; strong tie-breaker if corporate. |
 | `country` | No | — | ISO 3166-1 alpha-2. Compared locally with each match's `location.country`; the search tools take no country filter. |
-| `mode` | No | `submit` | `blur` (single best match) or `submit` (best match + up to 5 candidates). |
+| `mode` | No | `submit` | `blur`: best match only, never candidates. `submit`: best match; when no match reaches 80, up to 5 scored candidates (step 6). |
 | `allow_search_fallback` | No | `true` | Return scored candidates when no match reaches 80. |
 | `verify` | No | `false` | Confirm the chosen match with `get_company_profile` (paid). Use for batch cleanup, not interactive forms. |
 
@@ -38,12 +38,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 1. **Gate the trigger.** Accept only `blur`/`submit` events with `query.length ≥ 3`. Reject anything else with `status="not_triggered"`.
 2. **Normalize:** trim, collapse whitespace, lowercase; strip `http(s)://`, `www.`, paths. If the result matches `^[a-z0-9-]+(\.[a-z0-9-]+)+$` treat it as a domain, else a name. Cache key = `kind:value:country`.
-3. **Cache check** (TTL 30 days; 24 h for `no_match`). Hit → return the cached result with its original `as_of`.
+3. **Cache check** (TTL 30 days; 24 h for `no_match`). Hit → return the cached result with its original `as_of`. When run by an agent with no cache available, skip this step, set `cached: false`, and do not mention caching in the output. The cache rules apply to the backend implementation in `snippets/resolve-company.ts`.
 4. **Lookup:**
-   - Domain → `search_company_logos(q=<domain>)`. Keep matches whose `domain.resolved` host equals the domain or is a subdomain of it (`host === d || host.endsWith("." + d)`).
+   - Domain → `search_company_logos(q=<domain>)`. Keep matches whose `domain.resolved` host equals the domain or is a subdomain of it (`host === d || host.endsWith("." + d)`). If more than one match survives, prefer the exact host match over a subdomain match. If several still tie, return `needs_confirmation` with the tied matches as candidates and say they tie.
    - Name → `search_companies(q=<name>)`. Score every match (step 7). If it returns nothing, try `search_company_logos(q=<name>)` once.
 5. **Fields from the match:** `companyName` → name, `domain.resolved` → domain, `linkedinUrl` → profile URL, `logoUrl` → logo, `location.country` → country. A missing `logoUrl` returns `logo: null`; never fail a resolve over a logo. Mirror logos to your own storage/CDN before rendering them long-term.
-6. **Fallback (no match ≥ 80, `allow_search_fallback=true`):** return up to 5 matches ordered by score as candidates for the user to pick, with `companyName`, `domain.resolved`, `location` and `employeeCount` in `candidate_details`; do not auto-select. When several matches tie, say so.
+6. **Fallback (no match ≥ 80, `allow_search_fallback=true`):** return up to 5 matches ordered by score as candidates for the user to pick, with `companyName`, `domain.resolved`, `location` and `employeeCount` in `candidate_details`; do not auto-select. When several matches tie, say so. When status is `resolved`, `candidates` and `candidate_details` are empty.
 7. **Match score** (0–100, capped; same weights as `snippets/resolve-company.ts`):
 
    | Signal | Applies to | Points |
@@ -57,18 +57,22 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
    ≥ 80 → `resolved`; 50–79 → `needs_confirmation`; < 50 → `no_match`. Examples: exact domain + profile URL = 90 → `resolved`; name-only exact match + profile URL = 50 → `needs_confirmation` (e.g. "Acme" with no email domain/country); email domain + exact name + profile URL = 100 → `resolved`.
    **Invariant:** `status="no_match"` always returns `match: null`. For name queries scoring < 50, fall through to step 6 (candidates) instead of returning an empty candidate list.
 8. **Optional verify (`verify=true`):** `get_company_profile(url=<linkedinUrl>, maxAgeSeconds=2592000)`. Confirm `websiteUrl` host matches `domain.resolved`; if not, downgrade to `needs_confirmation`. Use `profileImageUrl.linkedin` when the search gave no logo, and `meta.updatedAt` as `as_of`. Ask for no sections.
-9. **Cache and emit.** Never fabricate signals or fields. `as_of` is `meta.updatedAt` when verified, else the call date.
+9. **Cache and emit.** `query` echoes the raw input unchanged; `normalized` and `kind` (`domain` or `name`) carry the step 2 result. Never fabricate signals or fields. `as_of` is `meta.updatedAt` when verified, else the call date.
 
 ## Output Format
 
 | Query | Status | Company | Domain | Profile URL | Logo | Score | As of |
 |---|---|---|---|---|---|---|---|
-| acme robotics | resolved | Acme Robotics | acme.example | https://www.linkedin.com/company/acme-robotics | ✓ | 100 | 2026-12-02 |
-| zentrix | candidates | — | — | 5 candidates | — | — | 2026-12-15 |
+| Acme Robotics | resolved | Acme Robotics | acme.example | https://www.linkedin.com/company/acme-robotics | ✓ | 100 | 2026-12-02 |
+| Zentrix | candidates | — | — | 5 candidates | — | — | 2026-12-15 |
+
+`query` echoes the raw input unchanged (for joining back to form input); `normalized` is the step 2 value (e.g. `stripe.com` for `https://www.stripe.com/pricing`) and `kind` is `domain` or `name`.
 
 ```json
 {
-  "query": "acme robotics",
+  "query": "Acme Robotics",
+  "normalized": "acme robotics",
+  "kind": "name",
   "status": "resolved",
   "match": { "name": "Acme Robotics", "domain": "acme.example", "profile_url": "https://www.linkedin.com/company/acme-robotics", "logo": "https://...", "country": "DE", "score": 100, "verified": false },
   "candidates": [],
@@ -80,6 +84,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 ```
 
 `status`: `resolved`, `needs_confirmation`, `candidates`, `no_match`, `not_triggered`, `error`.
+
+After the table and JSON, add at most three one-line notes: the score breakdown, the credits (estimate vs summed `creditCost`), and any caveat (unverified, ties, missing logo). Do not repeat the logo-mirroring advice in each result.
 
 ## Error Handling
 
