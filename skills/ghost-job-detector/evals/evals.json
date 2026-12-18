@@ -3,70 +3,59 @@
     "id": "ghost-job-two-domains",
     "prompt": "Are acme.example and globex.example actually hiring engineers or are those ghost jobs?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_job_profile",
-      "enrich_employee_count"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Calls enrich_credit_balance first and quotes ~12 (Growth+) / ~16 (other plans) per domain company",
-      "Uses search_id from enrich_company_profile for enrich_job_search with keyword set to the role",
-      "Renders total_applicants of 200 as 200+ and strips both HTML tags and Markdown markers (**, * bullets) from job_description",
-      "enrich_employee_count passes use_cache=if-present and coy_name_match=exclude for now and 6m at_date",
-      "Frames each classification as a likelihood, not proof, with backfill and off-LinkedIn caveats"
+      "Resolves each domain with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
+      "Quotes ~1 credit per company (2 total) and mentions the worst case of 10 per company if fetched live; no balance check",
+      "If employeeCountOverTime is named in `more`, adds ceil(items/680) get_more credits per company to the quote before paging, and itemises profile and paging credits in the Credits line",
+      "Flags a step change when one step accounts for more than half of the 6m Δ, reports and classifies on the post-step Δ, and does not guess its cause",
+      "A positive 6m Δ (above +2%) with postings but no pasted posting and no hiring post in 30 days is labelled GROWING, HIRING UNCONFIRMED",
+      "Reads jobs.count and computes the 6m headcount change from the companySize.employeeCountOverTime points nearest today and 6 months ago, showing each point's own date",
+      "Does not claim jobs.count can be filtered to engineering roles or gives titles",
+      "Frames each classification as a likelihood, not proof, with backfill and recruiting-elsewhere caveats, and reports the actual total from summed creditCost"
     ]
   },
   {
     "id": "ghost-job-zero-postings",
-    "prompt": "Check https://www.linkedin.com/company/initech-example for ghost postings in the past month.",
+    "prompt": "Check https://www.linkedin.com/company/initech-example for ghost postings.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_employee_count"
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Passes when=past-month to enrich_job_search",
-      "On zero results reports '0 LinkedIn postings in past-month (may recruit off-LinkedIn)'",
-      "Does not call enrich_job_profile when there are no postings",
-      "Uses only hyphenated job_type values (full-time, part-time) if a job type is set",
-      "Classifies the company as NO LINKEDIN POSTINGS (insufficient data), never MIXED / COMPETITIVE"
-    ]
-  },
-  {
-    "id": "ghost-job-recent-joiners-optin",
-    "prompt": "Is Acme's data engineer posting real? Also check who recently joined.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_job_profile",
-      "enrich_employee_count",
-      "enrich_employee_list"
-    ],
-    "assertions": [
-      "Warns that sort_by=recently-joined adds +50/call +10/employee and quotes 145 worst case before a separate confirmation",
-      "enrich_employee_list sets coy_name_match=exclude, employment_status=current, enrich_profiles=enrich, page_size=5",
-      "Post-filters experiences[] by normalized company_linkedin_profile_url with ends_at == null"
+      "Calls get_company_profile(url=...) without paid sections and get_company_posts with page=1 and pageSize of 50 or less",
+      "When jobs.count is 0 or missing, reports 'none listed' / 'not on file' and notes the company may recruit elsewhere",
+      "Classifies the company as NO POSTINGS LISTED (insufficient data), never MIXED / COMPETITIVE or EVERGREEN",
+      "Does not present company-page hiring posts as job postings"
     ]
   },
   {
     "id": "ghost-job-single-url",
     "prompt": "Is this job real? https://www.linkedin.com/jobs/view/1234567890",
+    "expected_tools": [],
+    "assertions": [
+      "States plainly that v3 has no job search or job posting lookup, so the job URL cannot be opened",
+      "Asks for the hiring company's URL or domain and, optionally, the posting's posted date, applicant count and description text",
+      "Does not guess the hiring company from the URL, does not invent posting dates or applicant counts, and makes no paid calls as a workaround"
+    ]
+  },
+  {
+    "id": "ghost-job-pasted-posting-and-joiners",
+    "prompt": "Is Acme's data engineer posting real? It was posted 92 days ago, has 200+ applicants, and says 'we are always building our talent pool'. Company is acme.example. Also check these people who might have joined: https://www.linkedin.com/in/example-engineer-1, https://www.linkedin.com/in/example-engineer-2",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_job_profile",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_employee_count"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts",
+      "get_person_profile"
     ],
     "assertions": [
-      "Accepts a single job_url and calls enrich_job_profile on it first, counting it as a sampled JD",
-      "Reads the hiring company's LinkedIn URL from the job's company object and audits that company",
-      "Describes at_date headcount snapshots as 2 (Growth+) / 6 (other plans) per snapshot",
-      "Frames the result as a likelihood, not proof"
+      "Scores the pasted details locally (0 credits): 92d age, 200+ applicants, 'talent pool' wording, and labels them user-supplied",
+      "Quotes 1 credit for the company plus 1 per supplied profile (3 total, worst case 30) and asks for confirmation before the joiner check",
+      "Counts a joiner only when experience[] has an entry with no endDate whose company.url matches the company URL, and reports its startDate",
+      "Says v3 has no employee list, so it checks only the supplied profiles and does not search for other joiners"
     ]
   }
 ]

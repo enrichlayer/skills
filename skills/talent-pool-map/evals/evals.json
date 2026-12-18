@@ -1,59 +1,72 @@
 [
   {
     "id": "talent-pool-basic",
-    "prompt": "Map the data engineer talent pool in Toronto, Canada.",
+    "prompt": "Map the data engineer talent pool in Toronto, Canada from these 10 profiles: linkedin.com/in/example-de-1, linkedin.com/in/example-de-2, linkedin.com/in/example-de-3, linkedin.com/in/example-de-4, linkedin.com/in/example-de-5, linkedin.com/in/example-de-6, linkedin.com/in/example-de-7, linkedin.com/in/example-de-8, linkedin.com/in/example-de-9, linkedin.com/in/example-de-10",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "enrich_person_search uses country=CA, city, and an unquoted grouped current_role_title boolean such as (data AND engineer)",
-      "Runs page_size=\"1\" count facets for pool size and seniority buckets and reports total_result_count for each",
-      "Uses search page_size equal to sample_size and enriches every returned URL with skills=include and use_cache=\"if-present\" (no extra)",
-      "Runs employer facets with current_company_profile_url at page_size=\"1\"",
-      "Reports pool size, seniority mix, employer concentration, tenure, schools, and skills"
+      "Quotes about 25-45 credits (10 x 2 with careerInsight + 5 employer profiles x 1, plus up to one get_more page per profile), mentions the +9 per live fetch worst case, and waits for confirmation",
+      "Calls get_person_profile(profile=..., careerInsight=\"include\") once per supplied profile with no other paid sections",
+      "Picks one primary current role per profile (ongoing experience[] entry whose title equals jobTitle, else the first currentCompanies employer), groups employers by its company.url, and counts other ongoing positions separately",
+      "If experience is named in more, reads one get_more page for that profile; if pages remain unread, counts other affiliations as currentCompanies.length - 1 and flags 'experience partly read'",
+      "Calls get_company_profile(url=...) for the top employers and reports companySize.employeeCount and headcountGrowthMetrics",
+      "Reports seniority mix, employer and city concentration, tenure, schools and careerInsight.skills as shares of the supplied list",
+      "Reports the actual total from summed creditCost"
+    ]
+  },
+  {
+    "id": "talent-pool-no-list",
+    "prompt": "How big is the iOS developer talent pool in Lisbon?",
+    "expected_tools": [],
+    "assertions": [
+      "Says plainly that counting a talent pool needs person search, which v3 does not have yet",
+      "Asks the user for profile URLs or a CSV/ATS/CRM export instead",
+      "Does not guess profile URLs, build them from names, or treat relatedProfiles as a found pool",
+      "Does not invent a pool size or any aggregate statistics"
     ]
   },
   {
     "id": "talent-pool-lite",
-    "prompt": "What does the iOS developer market look like in Lisbon? Counts only please.",
+    "prompt": "Map these 8 security engineer profiles, skip skills and employers to keep it cheap: linkedin.com/in/example-sec-1 through linkedin.com/in/example-sec-8",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search"
+      "get_person_profile"
     ],
     "assertions": [
-      "Uses sample_size=0 and runs only page_size=\"1\" count facets at 3 credits each",
-      "Quotes about 18 credits plus 3 per employer or city facet",
-      "Does not call enrich_person_profile"
+      "Calls get_person_profile without careerInsight, at 1 credit each",
+      "Quotes about 8-16 credits (including up to one get_more page per profile) plus the +9 per live fetch worst case",
+      "Does not call get_company_profile"
     ]
   },
   {
-    "id": "talent-pool-empty",
-    "prompt": "Talent pool for underwater welding robotics engineers in Luxembourg City.",
+    "id": "tpm-demand-check",
+    "prompt": "For these 10 data engineer profiles in Toronto (CA), where do they work and are their employers hiring? Employers include acme.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search"
+      "get_person_profile",
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Handles zero results by proposing broader filters",
-      "Does not invent aggregate statistics"
+      "Resolves acme.example with search_company_logos and keeps the match whose domain.resolved equals acme.example",
+      "Reports jobs.count per employer as a posting count only and says it gives no titles, so it cannot tell how many openings are for data engineers",
+      "Does not attempt a job search or invent open roles; states job search is not available on v3",
+      "Uses companySize.employeeCount as total employee profiles, not role headcount"
     ]
   },
   {
-    "id": "tpm-pool-size-and-demand",
-    "prompt": "How big is the senior data engineer pool in Toronto (CA), and how does it compare with current hiring demand? geo_id is 100025096.",
+    "id": "tpm-role-category-small-scope",
+    "prompt": "Map these 4 profiles as a tech executive pool, cap 40 credits, quote the estimate first: linkedin.com/in/example-exec-1 through linkedin.com/in/example-exec-4",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Reports total_result_count as the pool size and notes search results are URL-only (profile is null)",
-      "Budgets enrich_person_profile with use_cache=\"if-present\" for each sampled URL and never pays for URLs it does not open",
-      "Samples enrich_job_search and enrich_job_profile total_applicants for demand vs supply"
+      "First line of the answer gives the estimate range, worst case and the 40-credit cap, and proceeds without waiting because the stored range fits",
+      "States the fit rule and tech industry list up front, matches any industries[] entry, and marks exec profiles with an ongoing founder/board/CxO role at a tech employer as borderline rather than out",
+      "Ranks employers on in-scope primary roles, fills spare slots with ongoing affiliations labelled 'affiliation, not primary', and reports employer reach",
+      "If fewer than 3 profiles are in scope, reports each aggregate in 'in scope' and 'all supplied' columns and leads with the fit outcome and the rule change that would widen it",
+      "States how many profiles returned careerInsight.skills"
     ]
   }
 ]

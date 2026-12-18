@@ -1,54 +1,54 @@
 [
   {
     "id": "messaging-radar-urls",
-    "prompt": "Messaging vs. hiring for these 4 competitor LinkedIn company URLs over the last 60 days.",
+    "prompt": "Messaging vs. hiring for these 4 competitor company URLs over the last 60 days.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Quotes about 32 credits (8 per competitor) and confirms before spending",
-      "Calls enrich_company_profile with use_cache=\"if-recent\" and filters updates[] by posted_on within window_days",
-      "Keeps linkless updates and displays \"no link\"",
-      "Calls enrich_job_search with search_id and when=\"past-month\"",
-      "Strips HTML tags and Markdown markers (**, * bullets) from job_description and renders total_applicants 200 as \"200+\"",
-      "Outputs a Messaging vs. Hiring Matrix, Resonant Posts by total_likes, and Hiring-Backed Product Bets"
+      "Quotes about 4 credits (1 per competitor) with a worst case of 40 for live fetches, and waits for confirmation before spending",
+      "Calls get_company_posts with pageSize 50 or less and filters posts by publishedDate within window_days",
+      "Keeps posts without a url and displays \"no link\"",
+      "Reports jobs.count as open postings on the company profile and does not infer job titles from it",
+      "States that job search and job descriptions are not available on v3 yet and does not search for or guess postings",
+      "Outputs a Messaging vs. Hiring Matrix without JD themes and Gap columns, the top 3 Resonant Posts per competitor by likes, and a single 'not available on v3 yet — paste job descriptions to fill' line instead of the bets table",
+      "Collapses near-identical cross-posts, reports kept (unique), and gives at most 5 themes per competitor with post count, total likes, and rising/steady/fading",
+      "Never calls get_more for employeeCountOverTime; when it is in more, reports headcountGrowthMetrics only with 'point history not loaded (N points, paid paging)'",
+      "Labels headcount 'volatile — low confidence' when trend disagrees in sign with quarterlyGrowthRate or annualGrowthRate",
+      "Shows each profile's returned name and websiteUrl for confirmation instead of domain verification",
+      "Reports the actual total from the summed creditCost"
     ]
   },
   {
     "id": "messaging-radar-domains-likes",
-    "prompt": "Compare acme.example and globex.example posts with at least 25 likes and their open AI roles.",
+    "prompt": "Compare acme.example and globex.example posts with at least 25 likes against these AI job descriptions I pasted.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Resolves domains with enrich_company_lookup enrich_profile=\"skip\" at 2 credits each",
-      "Applies min_likes 25 to updates[]",
-      "Passes keyword on enrich_job_search for the AI filter",
-      "Reports 0 postings as may recruit off-LinkedIn",
-      "Verifies each resolved domain against the profile website host (exact or subdomain match) and skips mismatches"
+      "Resolves domains with search_company_logos for free, keeping the match whose domain.resolved equals the domain",
+      "Verifies each resolved domain against the profile websiteUrl host (exact or subdomain match) and skips mismatches",
+      "Applies min_likes 25 to posts",
+      "Extracts JD themes only from the pasted job descriptions and cites the title and date given for each bet",
+      "Reports jobs.count of 0 as none listed on the profile, may recruit elsewhere"
     ]
   },
   {
     "id": "messaging-radar-execs",
     "prompt": "Add the CEOs' recent activity for these 3 competitors.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_person_profile"
+      "get_company_profile",
+      "get_company_posts",
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_person_profile with use_cache=\"if-recent\" at 2 credits per exec",
-      "Labels activities[] as undated (age unknown)",
-      "Never quotes an executive summary verbatim",
-      "Never invents roadmap claims without citing a JD or post"
+      "Calls get_person_profile with profile= and activities=\"include\" at 1 credit per exec (+9 if fetched live)",
+      "Dates executive posts by activities.posts[].publishedDate and applies window_days",
+      "Never quotes an executive about text verbatim",
+      "Never invents roadmap claims without citing a user-supplied JD or post"
     ]
   }
 ]

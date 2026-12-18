@@ -1,20 +1,27 @@
 # Hiring Intent
 
-Find companies that are actively staffing the team that would buy your product, ranked by how fresh and strong the hiring signal is, with the likely hiring manager attached.
+Rank a list of companies by how strongly they are staffing the team that would buy your product: how many open postings their company profile shows, whether their recent posts announce hiring for that team, and whether headcount is growing. If you know who owns the hire, the skill checks that person is still there and can find their work email.
 
 ## Example prompts
 
-- "We sell SOC 2 compliance automation. Which of these 8 domains are hiring GRC or security people right now?"
-- "Find US SaaS companies with 200–1000 employees that posted RevOps roles in the past month, and tell me who the hiring manager probably is."
-- "Score acme.com and globex.com for data-engineering hiring intent and get the manager's work email."
+- "We sell SOC 2 compliance automation. Which of these 8 domains look like they're hiring GRC or security people right now?"
+- "Here's a CSV of 10 fintech accounts. Score them for RevOps hiring intent this month."
+- "Score acme.example for data-engineering hiring intent. I think the manager is linkedin.com/in/example-cfo — confirm and get their work email."
 
 ## Credit estimate
 
-About 36 credits per account (enriched lookup 3, one `enrich_job_search` 2 — shown as "10+" when more postings exist — and a 3-profile `boolean_role_search` manager list up to 31 with `coy_name_match="exclude"` and a strict company-URL filter). Accounts with zero matching openings stop after ~5 credits and stay listed as "0 LinkedIn postings (may recruit off-LinkedIn)". In ICP mode, search results headquartered outside your country are dropped and counted. `enrich_role_lookup` is only an optional fast try (3 credits even on no match). Work emails add 3 each (charged up front, refunded when not found; async, so they show as `pending (async)`). The skill checks your balance and asks before spending more than 20 credits.
+About 1 credit per account from stored data (company profile; domain resolution and company posts are free). 10 accounts ≈ 10 credits. Each manager profile you supply adds 1, plus 1 per work email returned (or 1 for the email-finder fallback): 10 accounts with 3 managers and emails ≈ 16 credits. A profile not looked up in the last 30 days is fetched live for +9, so that run can reach 133 credits in the worst case. Not-found lookups and errors are free. The skill quotes the estimate and waits for your go-ahead, then reports the actual total.
+
+## On v3
+
+Works: open-posting count, dated hiring posts, headcount growth, manager verification and work emails. Needs your input: the account list (domains, URLs, a CSV or seed companies, since filtered company search is not available yet) and the manager's profile URL (employee search and role lookup are not available yet). Job titles and posting dates cannot be listed until job search is available.
 
 ## Output preview
 
-| Rank | Account | Score | Tier | Matching openings | Newest posting | Hiring manager |
-|---|---|---|---|---|---|---|
-| 1 | acme.com | 80 | Hot | 4 | 2026-12-10 (5d) | Head of Security |
-| 2 | globex.com | 45 | Warm | 1 | 2026-11-22 (23d) | Director of Compliance |
+| Rank | Account | Score | Tier | Open postings | Team hiring posts | Headcount growth | Hiring manager |
+|---|---|---|---|---|---|---|---|
+| 1 | acme.example | 100 | Hot | 24 | 2, newest 2026-12-10 (5d) | +14% | Head of Security (supplied, verified) |
+| 2 | globex.example | 58 | Warm | 7 | 1, 2026-11-22 (23d) | +4% | not supplied |
+| 3 | initech.example | 40 | Watch (general hiring only) | 1000 | none detected in excerpts | +18% | not supplied |
+
+An account with no buyer-team hiring posts and no verified manager is capped at Watch, however many postings or how much growth it shows. The answer opens with a one-line bottom line and the keywords used.

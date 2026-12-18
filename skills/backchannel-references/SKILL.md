@@ -1,80 +1,104 @@
 ---
 name: backchannel-references
-description: Identify likely backchannel reference contacts for a candidate by finding former colleagues whose tenure overlapped at prior employers, bucketed by title as senior / same-level / junior / cross-functional (title-inferred), after gating each employer on its headcount during the overlap. Use when asked for "backchannel references", "who worked with this person", or "find former colleagues of".
+description: Verify likely backchannel reference contacts for a candidate by checking which of their recommenders, related profiles whose headline names a target employer, and user-supplied colleague profiles overlapped with them as employees at prior employers, with month overlaps, employer headcount context, and title-inferred senior / same-level / junior / cross-functional buckets. Does not discover colleagues by employee search (not on v3 yet). Use when asked for "backchannel references", "who worked with this person", or "find former colleagues of".
 ---
 
 # Backchannel References
 
-Map a candidate's overlapping former colleagues at their top prior employers, with exact month overlaps and title-inferred seniority buckets. Large employers are gated: above ~300 employees during the overlap, a team keyword is required so the skill never pays for a page of random strangers.
+Reduced scope on v3: there is no employee list or person search yet, so the skill cannot pull everyone who worked at an employer. It builds the colleague pool from what the candidate's profile already names (`recommendations[]` with a profile URL, `relatedProfiles[]` whose headline names a target employer) plus any colleague profile URLs the user supplies (ATS or CRM export, CSV, names they already know), then verifies each one's tenure overlap at the candidate's prior employers and buckets them by title.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `candidate` | Yes | — | Profile URL, or `Name @ Company` |
-| `company_domain` | If no URL | — | Needed by `enrich_person_lookup` |
-| `employers_to_check` | No | `2` | Max 3 most recent prior employers |
+| `candidate` | Yes | — | Profile URL, work email, or `Name @ domain` |
+| `company_domain` | If `Name @ Company` without a domain | — | Needed by `find_work_emails` |
+| `colleague_urls` | No | none | Profile URLs (or a CSV with a profile URL column) of people the user thinks worked with the candidate. This replaces employee search, which v3 does not have yet |
+| `employers` | No | none | Employers the user names; these take precedence in step 2 |
+| `employers_to_check` | No | `2` | Max 3 prior employers |
 | `min_overlap_months` | No | `6` | Minimum shared months |
-| `function_focus` | No | candidate's function | Drives `boolean_role_search` |
-| `team_keyword` | Required for employers > ~300 employees | none | Team/department term (e.g. `payments`, `(data AND platform)`) added to `boolean_role_search` for large employers |
+| `function_focus` | No | candidate's function | Used for bucketing and the large-employer flag |
+| `max_verifications` | No | `10` | Cap on colleagues verified; a cap, not a target — never pad the pool to reach it |
+| `use_related_profiles` | No | `true` | Verify `relatedProfiles[]` whose `headline` names a target employer; the rest are listed unchecked unless the user opts in |
 
 ## Tools & Credit Budget
 
 Server: `https://mcp.enrichlayer.com/mcp`
 
-| Tool | Cost | Use |
+| Tool | Cost (stored copy) | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight |
-| `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 — charges on null unless `similarity_checks="skip"` | Resolve `Name @ Company` |
-| `enrich_person_profile` | 1 with `use_cache="if-present"` (+1 under `if-recent`) | Candidate history; follow-up for URL-only search results |
-| `enrich_person_search` (optional fallback) | 3 per URL returned; **URL-only in MCP** (`results[].profile` is `null`) | Extra colleagues via `past_company_profile_url` — budget `+1` per URL for `enrich_person_profile(..., use_cache="if-present")` |
-| `enrich_employee_count` | 1 + `at_date` snapshot 2 (Growth+) / 6 (other plans) = 3 or 7 per employer (`use_cache="if-present"`, `coy_name_match="exclude"`) | Size gate at the overlap midpoint — run FIRST |
-| `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee) = `10 + 7N` | Colleagues per employer; **single page per MCP call**, `page_size` max 10 with `enrich_profiles="enrich"` |
+| `get_person_profile` | 1 per profile, no sections; 404 free | Candidate history, `recommendations[]`, `relatedProfiles[]`; one call per colleague to verify overlap |
+| `get_more` | 1 per page (priced like the lookup that produced the cursor) | `experience[]` or `companySize.employeeCountOverTime` when left out of a long answer and named in `more` |
+| `find_work_emails` | 1 (0 when the person is not found) | Resolve `Name @ domain` to a `valid` address for `get_person_profile(email=...)` |
+| `get_company_profile` | 1 per employer, no sections | `companySize.employeeCountOverTime[]`, `companySize.range` |
 
-Estimate: lookup 3 (`enrich_profile="enrich"`) + profile 1–2 + employers × (gate 3 / 7 + list `10 + 10 × 7` = 80) = 83 / 87 each → **~171 credits for 2 employers on Growth+ (~179 other plans), ~254 / ~266 for 3**. An employer that fails the size gate without a `team_keyword` costs only its 3 / 7 gate credits. Confirm (> 20 credits).
+No sections are requested. `experience[]` is often left out of long profiles and named in `more`; each `get_more` page costs 1 credit. Budget 2 credits per person (worst case 3). Any lookup that must be fetched live costs +9 (profile not refreshed in the last 30 days).
 
-Optional fallback: `enrich_person_search(past_company_profile_url=<company_url>, page_size="5")` costs up to 15 + 5 × 1 for the mandatory `enrich_person_profile(profile_url=..., use_cache="if-present")` follow-ups = **20 per employer** — include it in the estimate only if the user opts in.
+Estimate (stored copies): candidate 2 + employers N + colleagues 2 × M, where M is the pool to verify after step 3. Example, 2 employers and 5 colleagues: 2 + 2 + 10 = **14 credits**; at 3 per person 3 + 2 + 15 = **20**. Add 1 for `find_work_emails` on the `Name @ domain` path. Live-fetch worst case adds +9 per lookup (here 8 × 9 = 72 more). 404s cost 0.
 
-Only one page is retrievable per call; run a second call with a different `boolean_role_search` slice rather than paginating.
+There is no credit-balance tool. Quote the estimate and wait for confirmation before the colleague batch; report the actual total from the summed `creditCost`.
 
 ## Workflow
 
-1. If a URL is given, `enrich_person_profile(profile_url=..., use_cache="if-present")`. Otherwise `enrich_person_lookup(first_name, last_name, company_domain, enrich_profile="enrich")`; confirm identity with the user before spending more.
-2. `enrich_credit_balance`; quote estimate; confirm.
-3. From `experiences`, pick the top `employers_to_check` prior (ended) employers with a `company_linkedin_profile_url`, ordered by tenure length then recency.
-4. **Size gate (FIRST, per employer):** `enrich_employee_count(url=<company_url>, at_date=<overlap midpoint, YYYY-MM-DD>, use_cache="if-present", coy_name_match="exclude")`. The overlap midpoint is the midpoint of the candidate's tenure at that employer. If the count is above ~300, an unsorted page of 10 almost never contains real colleagues: require a `team_keyword` (ask the user) or **stop for that employer** and report "employer too large to sample without a team keyword (N employees at <date>)". Do not pull the list.
-5. Build `boolean_role_search` per employer around the candidate's title family (plus `team_keyword` when set), unquoted and grouped, e.g. for an engineering manager: `(engineering OR engineer OR (product AND manager) OR director) AND payments`.
-6. `enrich_employee_list(url=<company_url>, coy_name_match="exclude", employment_status="all", boolean_role_search=..., enrich_profiles="enrich", page_size="10")`. **Strict post-filter:** keep a colleague only if one of their `experiences[]` has a normalized `company_linkedin_profile_url` (lowercase, no trailing slash, no query) equal to the target company URL — name collisions slip through otherwise. If the user opted into the search fallback, run `enrich_person_search(past_company_profile_url=<company_url>, page_size="5")`, then `enrich_person_profile(profile_url=<each url>, use_cache="if-present")` (+1 each) because search results carry no profile, and apply the same filter.
-7. For each returned colleague (excluding the candidate), find their experience at that company and compute overlap:
-   - **Clamp year-only future end dates:** an `ends_at` such as `{day: 31, month: 12, year: YYYY}` that lies in the future is a year-only placeholder — clamp it to today and label the overlap `"approx (year-only)"`.
-   - `overlap_start = max(cand.starts_at, coll.starts_at)`, `overlap_end = min(cand.ends_at or today, coll.ends_at or today)` (after clamping).
+1. **Resolve the candidate (1–3 credits).**
+   - URL: `get_person_profile(profile=<url>)`.
+   - Work email: `get_person_profile(email=<email>)`.
+   - `Name @ domain`: `find_work_emails(full_name=<name>, domain=<domain>, limit=3)`, then `get_person_profile(email=<candidate whose validity is "valid">)`. Never use a `catchall` or unverified candidate; if none is `valid`, ask for the profile URL. Label the match "resolved via work email" and confirm identity with the user before spending more.
+   - If `experience[]` is named in `more`, page it with `get_more(cursor=...)` until the full history is in hand.
+2. **Pick employers.** Employers the user names take precedence (confirm each appears in `experience[]` with a `company.url`). Otherwise group entries by normalized `company.url`, merge their date ranges, exclude any company where the candidate has an ongoing entry, and take the top `employers_to_check` by merged tenure, then recency. State the selection rule and any skipped employers in the output. An entry without `company.url`: ask the user for the company URL; do not guess it from the name.
+3. **Build the pool (free, from the candidate response).**
+   - `recommendations[]` entries with a `url` (source `recommendation`). Entries without a `url` are listed as "named recommender, not verifiable" and cost nothing. Do not quote recommendation `text` verbatim; a one-clause paraphrase of the stated working relationship is allowed in a "Relationship basis" note, labelled "per recommendation".
+   - `colleague_urls` from the user (source `user-supplied`).
+   - `relatedProfiles[]` when `use_related_profiles` is true (source `relatedProfiles`): verify only those whose `headline` names a target employer. List the rest for free as "related profile, not checked (headline does not name <employers>)"; verify them only if the user explicitly opts in.
+   - Dedupe by normalized URL (lowercase, no trailing slash, no query); drop the candidate. Order: recommendation, user-supplied, relatedProfiles. Cut at `max_verifications`; do not pad to reach it.
+4. **Say what v3 cannot do.** If the user asks to widen the pool with a person search or employee list at an employer, say plainly that person search and employee lists are not on v3 yet, and ask for colleague profile URLs instead. Do not guess profile URLs, do not run `find_work_emails` or profile lookups on invented names, and do not present unverified people as colleagues.
+5. **Quote and confirm.** Show pool size, employers, the stored-copy estimate and the live-fetch worst case; wait for confirmation (always needed above five paid calls or 20 credits). Re-quote and wait again if actual spend passes 1.5× the estimate.
+6. **Verify each colleague (1–3 credits each).** `get_person_profile(profile=<url>)`; page `experience[]` with `get_more` if it is named in `more`. Stop paging a colleague once a target-employer entry is found, or once the entries on a page end before the candidate's earliest target start date.
+   - **Strict filter:** keep an `experience[]` entry only if its normalized `company.url` equals the target employer's URL; same-name companies are a different company.
+   - **Employment only:** if the title indicates a non-employee affiliation (instructor, beta tester, creator, advisor, investor, board member, volunteer, freelance), do not count it as overlap; list the person under "Affiliated, not a co-worker" and exclude them from the headline count.
+7. **Compute overlap** per matching entry:
+   - Dates are `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. No `endDate` = ongoing → today. A `YYYY` start counts from `YYYY-01`, a `YYYY` end to `YYYY-12`; label the overlap `"approx (year-only)"`. A `startDate` of `YYYY-01-01` or an `endDate` of `YYYY-12-31` is possibly year-only: label it `"approx (possibly year-only)"`, in both table and JSON. Clamp any future end to today.
+   - `overlap_start = max(cand.startDate, coll.startDate)`, `overlap_end = min(cand.endDate or today, coll.endDate or today)`.
    - `overlap_months = (end.year − start.year) × 12 + (end.month − start.month) + 1`; discard if ≤ 0 or < `min_overlap_months`.
-8. **Bucket** using titles held during the overlap — all buckets are title-inferred, never reporting lines:
-   - senior (title-inferred): colleague title has a higher seniority level (Head/Director/VP/Chief, or "Manager" when candidate is IC) in the same function.
-   - same-level (title-inferred): same function and same seniority band.
+   - Merge overlapping or adjacent matching entries at the same employer into one overlap window; report the title held longest during the overlap and list the others in a note.
+8. **Employer context (1 credit each).** Skip `get_company_profile` for any employer with no verified overlap. Otherwise `get_company_profile(url=<company.url>)` and anchor to each reference's own overlap midpoint: take the nearest `companySize.employeeCountOverTime[]` point inside that reference's overlap window and show its own `date`; never interpolate. If no point lies inside the window, set `headcount_near_overlap` to null and report `companySize.range` as "current, no headcount in the overlap". If `employeeCountOverTime` is named in `more`, do not page it when `companySize.range` is already above 300; report the range as "current, history not fetched". Above ~300 employees, an overlap alone is weak evidence that two people worked together: flag such references "large employer" unless their `jobFunction` or title family matches `function_focus`.
+9. **Bucket** using titles held during the overlap. Use `seniority` and `jobFunction` when present, else the title; all buckets are title-inferred, never reporting lines:
+   - senior (title-inferred): higher seniority (Head/Director/VP/Chief, or "Manager" when the candidate is IC) in the same function.
+   - same-level (title-inferred): same function and seniority band.
    - junior (title-inferred): candidate senior to colleague in the same function.
    - cross-functional (title-inferred): different function.
-9. **Rank** within bucket by overlap months, then recency of overlap end.
+10. **Rank** within bucket: source `recommendation` first, then overlap months, then recency of overlap end. Report the actual total from summed `creditCost`.
 
-Never fabricate signals or fields; reporting lines are inferred from titles only — label them "inferred". Stamp every claim with its API date.
+Never fabricate people, signals or fields; reporting lines are inferred from titles only — label them "inferred". Stamp every claim with `meta.updatedAt`.
 
 ## Output Format
 
-| Bucket | Name | Title During Overlap | Company | Overlap (YYYY-MM → YYYY-MM) | Months | Profile URL | API Date |
-|---|---|---|---|---|---|---|---|
+Headline count = verified co-worker references only. Start with the employer selection rule and any skipped employers.
+
+| Bucket | Name | Title During Overlap | Company | Overlap (YYYY-MM → YYYY-MM) | Months | Precision | Headcount (date) | Source | Relationship basis | Profile URL | Updated |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+Affiliated, not a co-worker: name, company, non-employee title, reason (not in the headline count).
+
+Not verified: named recommenders without a URL, related profiles not checked, and pool members with no overlap (count only).
 
 JSON:
 ```json
-{"candidate":{"name":"","profile_url":""},"references":[{"bucket":"senior|same-level|junior|cross-functional","employer_headcount_at_overlap":0,"name":"","profile_url":"","company":"","title":"","overlap_start":"YYYY-MM","overlap_end":"YYYY-MM","overlap_months":0,"basis":"inferred_from_titles"}],"api_date":"YYYY-MM-DD"}
+{"candidate":{"fullName":"","url":""},"employer_selection":{"rule":"user-named|merged tenure","skipped":[]},"employers":[{"name":"","url":"","companySizeRange":[0,0]}],"references":[{"bucket":"senior|same-level|junior|cross-functional","source":"recommendation|user-supplied|relatedProfiles","fullName":"","url":"","company":{"name":"","url":""},"title":"","other_titles":[],"seniority":[],"jobFunction":[],"overlap_start":"YYYY-MM","overlap_end":"YYYY-MM","overlap_months":0,"precision":"month|approx (year-only)|approx (possibly year-only)","headcount_near_overlap":{"value":0,"date":"YYYY-MM-DD"},"note":"","relationship_basis":"","flags":["large employer"],"basis":"inferred_from_titles","updatedAt":""}],"affiliated":[{"fullName":"","url":"","company":{"name":"","url":""},"title":"","reason":""}],"not_checked":[{"name":"","url":"","reason":""}],"not_on_v3":["employee list","person search"],"credits":{"estimate":0,"worst_case":0,"actual":0}}
 ```
+`headcount_near_overlap` may be `null`; explain in `note`.
+
+Always close with one line: "Employee list and person search are not on v3 yet; send colleague profile URLs for <employers> to widen this."
 
 ## Error Handling
 
+- **400**: bad parameter (e.g. URL format) — fix the input and retry once.
 - **401**: invalid key — stop.
-- **403**: credits exhausted — show balance; reduce employers.
-- **404**: company/profile missing — skip employer, note it.
-- **429**: back off 2s/4s/8s; continue in smaller iterations.
-- **503**: retry once after 10s; else partial output labelled partial.
-- **Null lookup**: credit was charged; ask user for profile URL instead of retrying.
-- **Employer above ~300 at the overlap midpoint, no `team_keyword`**: stop for that employer; ask for a team keyword.
-- **No overlaps**: report "no overlapping colleagues in returned page" — do not invent references; suggest a different `boolean_role_search` slice.
+- **403**: out of credits or no access — stop, report what finished and the credits used so far.
+- **404**: profile or company not found (free) — skip it and note it.
+- **409**: fresh copy unavailable; the error gives `cachedProfileAgeSeconds` — retry later, or repeat with `maxAgeSeconds` at least that age and label the data with its age (free).
+- **429**: back off 2s/4s/8s; continue in smaller batches.
+- **5xx**: retry once after 10s; else return partial output labelled partial.
+- **No `valid` email on the `Name @ domain` path**: ask for the profile URL; do not look up `catchall` candidates.
+- **Empty pool** (no recommenders with URLs, no matching related profiles, no `colleague_urls`): say so, explain employee search is not on v3 yet, and ask for colleague profile URLs. Spend nothing further.
+- **No overlaps**: report "no overlapping colleagues among the N profiles checked" — do not invent references; suggest the user supply more colleague URLs.

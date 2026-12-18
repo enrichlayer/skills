@@ -1,63 +1,59 @@
 [
   {
     "id": "talent-flow-basic",
-    "prompt": "Where do example.com's new hires come from and where do leavers go? We're US-based.",
+    "prompt": "Where do acme.example's new hires come from and where do leavers go? Here's a CSV of 25 joiner and 25 leaver profile URLs from our ATS.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Quotes about 203 credits for 25 per direction and confirms",
-      "Calls enrich_person_search with current_company_profile_url and current_role_after=<window start> for joiners, and past_company_profile_url with current_role_after for leavers, both with country=US",
-      "Enriches every returned URL with enrich_person_profile use_cache=\"if-present\"",
-      "Separates external hires from internal promotions using the experience before the target-company entry",
-      "Drops any leaver who still has an experiences[] entry at the company URL with ends_at == null",
-      "Reports sample size against total_result_count"
+      "Resolves the domain free with search_company_logos and keeps the match whose domain.resolved equals acme.example",
+      "Quotes about 51 credits for 25 + 25 profiles on stored copies, mentions the live-fetch worst case (~510), and waits for confirmation",
+      "Calls get_person_profile(profile=...) once per supplied URL with no sections",
+      "Separates external hires from internal promotions using the experience[] entry before the target-company entry, matched by company.url",
+      "Drops any leaver who still has an experience[] entry at the company URL with no endDate",
+      "Reports headcount from companySize.employeeCountOverTime with each point's own date and does not interpolate",
+      "Reports the actual credit total from summed creditCost and states results reflect the supplied list"
     ]
   },
   {
-    "id": "talent-flow-department",
-    "prompt": "Talent flow for examplecorp.io's sales team only, in Germany.",
+    "id": "talent-flow-no-list",
+    "prompt": "Talent flow for acme.example's sales team only — find everyone who joined or left in the last year.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Applies an unquoted current_role_title boolean for sales titles (e.g. sales OR (account AND executive))",
-      "Uses country=DE"
+      "Says plainly that person search and employee lists are not available on v3 yet, so it cannot find joiners and leavers itself",
+      "Asks the user for profile URLs or an ATS/CRM export instead",
+      "Does not guess people, does not open relatedProfiles as a substitute, and makes no extra paid calls to discover people",
+      "Explains the sales filter will be applied locally to experience[].title / jobFunction once a list is supplied"
     ]
   },
   {
     "id": "talent-flow-null",
-    "prompt": "Talent flow for a domain that does not resolve: nonexistent-example.xyz",
+    "prompt": "Talent flow for a domain that does not resolve: nonexistent-example.xyz, with this list of 10 profile URLs.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup"
+      "search_company_logos"
     ],
     "assertions": [
-      "Notes enrich_company_lookup charged credits on null",
-      "Stops and asks for a company URL without fabricating flows"
+      "Notes the domain resolution was free and returned no matching domain.resolved",
+      "Stops and asks for a company profile URL without fabricating flows or calling get_person_profile"
     ]
   },
   {
     "id": "talent-flow-url-input",
-    "prompt": "Talent flow for https://www.linkedin.com/company/example-ai with 50 people per direction, UK.",
+    "prompt": "Talent flow for https://www.linkedin.com/company/acme-example using these 10 joiners and 10 leavers (profile URLs attached).",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_employee_count",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Skips enrich_company_lookup for a LinkedIn URL input",
-      "Uses page_size=\"50\" and quotes about 401 credits",
-      "Does not call enrich_employee_list"
+      "Skips company resolution for a company URL input",
+      "Quotes about 21 credits (1 + 20 × 1) with a live-fetch worst case of about 210",
+      "Calls get_company_profile(url=...) without funding, exits, acquisitions or extra sections",
+      "Uses only v3 tools; no person search or employee list call is attempted"
     ]
   }
 ]

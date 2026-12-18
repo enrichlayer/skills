@@ -1,19 +1,21 @@
 ---
 name: call-prep-brief
-description: Produces a crisp one-screen, dated brief for an upcoming conversation in one of three modes — inbound triage, pre-call brief, or discovery call plan — from the attendee's profile, their company's funding and updates, and recent job postings. Use for "prep me for my call", "who is this inbound lead", "discovery plan for tomorrow's meeting", or "call brief".
+description: Produces a crisp one-screen, dated brief for an upcoming conversation in one of three modes — inbound triage, pre-call brief, or discovery call plan — from the attendee's profile and posts, their company's funding, posts, headcount trend and open-posting count. Attendees must be given as profile URLs or emails; open-role titles are not available. Use for "prep me for my call", "who is this inbound lead", "discovery plan for tomorrow's meeting", or "call brief".
 ---
 
 # Call Prep Brief
 
 Give a seller a one-screen, source-dated read on a person and their company, shaped for triage, a pre-call brief, or a discovery plan.
 
+Reduced scope on v3: hiring is reported as the open-posting count on the company profile (`jobs.count`) plus the headcount trend, not as job titles from the past month, because job search is not available on v3 yet. Attendees must be supplied as profile URLs or emails; the skill cannot find people by name and company.
+
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `mode` | Yes | `pre-call` | `triage`, `pre-call`, or `discovery`. |
-| `attendee` | Yes | — | Profile URL (preferred) or work email. |
-| `extra_attendees` | No | — | Up to 3 more profile URLs (pre-call / discovery only). |
+| `attendee` | Yes | — | Profile URL (preferred) or work email. A name plus company is not enough: person search is not available on v3 yet. |
+| `extra_attendees` | No | — | Up to 3 more profile URLs or emails (pre-call / discovery only). |
 | `our_offer` | No | — | One line on what you sell; used to tailor questions. |
 | `meeting_date` | No | today | Used for "days since" math. |
 
@@ -23,32 +25,34 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight when more than one attendee or mode `discovery`. |
-| `enrich_disposable_email` | 0 | Triage: flag disposable or free email before spending. |
-| `enrich_reverse_email` | 3 (charged on null with `lookup_depth="deep"`) | Email → profile when no URL; use `lookup_depth="superficial"` to avoid null charges. |
-| `enrich_person_profile` | 1 base, `skills="include"` 0, `use_cache="if-recent"` +1 (no `extra` — its fields came back all-null live) | Attendee career, `activities`, `articles`. |
-| `enrich_company_profile` | 1 base, `funding_data="include"` +1, `use_cache="if-recent"` +1 | Funding and `updates[]`, plus `search_id`. |
-| `enrich_job_search` | 2 per request (single page) | Hiring in the past month. |
+| `get_person_profile` | 1 base (404 free); `activities` 0; +9 if fetched live | Attendee by `profile=` or `email=`: `headline`, `experience[]`, `education[]`, `activities.posts[]`. |
+| `get_company_profile` | 1 base; `funding` +1 when it returns rounds; `activities` 0; +9 if fetched live | Size, industries, `funding.rounds[]`, `activities.posts[]`, `jobs.count`, `headcountGrowthMetrics`. |
+| `search_company_logos` | 0 | Triage: company size, industry and profile URL from the email domain. |
+| `validate_email` | 1 | Triage only, when the email domain cannot be classified locally as free, disposable or business. |
 
-**Estimates:** triage 0–5 credits · pre-call ≈ 1 + 2 + 2 = **5** per attendee company with `use_cache="if-present"` (+1 per extra attendee), or **7** (+2 per extra attendee) when the account default `use_cache="if-recent"` applies (new accounts default to it, adding 1 to each person and company profile) · discovery ≈ 5–13. Confirm with the user above 20 credits (e.g. 4 attendees at 4 companies).
+**Estimates (stored copies):** triage 1–2 credits (person 1, `validate_email` +1 only when needed; company lookup free) · pre-call ≈ 1 + 2 = **3** per attendee and company (+1 per extra attendee at the same company, +3 per attendee at another company) · discovery ≈ 3–12 (1 attendee: 3; 4 attendees at one company: 6; 4 attendees at 4 companies: 12).
 
-Charge-on-null: always try `lookup_depth="superficial"` first on `enrich_reverse_email`; only use `"deep"` with user consent.
+**Worst case:** +9 per profile that has to be fetched live (not looked up in the last 30 days). A single pre-call brief can reach 3 + 18 = 21 credits; 4 attendees at one company up to 6 + 45 = 51.
+
+There is no credit-balance tool. Before more than five paid calls or above 20 credits (stored-copy estimate or worst case), quote both numbers and wait for confirmation. Report the actual total as the sum of `creditCost` across all calls.
 
 ## Workflow
 
-1. **Pre-flight.** For multi-attendee or discovery runs, `enrich_credit_balance` and quote the estimate.
+1. **Estimate.** For multi-attendee or discovery runs, quote the stored-copy estimate and the live-fetch worst case; wait for confirmation when the rule above applies.
 2. **Resolve the attendee.**
    - URL given → go to step 3.
-   - Email given → `enrich_disposable_email(email=<email>)`. If `is_disposable_email` is true, triage ends with "low-quality lead" (0 credits). Otherwise `enrich_reverse_email(email=<email>, lookup_depth="superficial")`. No match → report and stop.
-3. **Person.** `enrich_person_profile(profile_url=<url>, skills="include")`. Date each activity for 0 credits: a `link` containing `urn:li:activity:<id>` decodes as `BigInt(id) >> 22n` = Unix epoch ms → UTC `YYYY-MM-DD` (for reshares this is the original post date); non-decodable items are `undated` and are never given a date or called recent. Lead with `activities[]` (live profiles carry up to ~38 rich posts — the best talking-point source), then `headline`, current role + `starts_at`, prior 3 roles from `experiences[]`, education, top skills. `articles[]` is often empty — use it only if present. **Never quote `summary` verbatim** (polluted/lorem-ipsum text has been observed on real profiles); do not paraphrase it either unless it is clearly coherent and corroborated by `experiences[]`. Year-only `ends_at` values may be padded to `{day: 31, month: 12, year: YYYY}` even in the future — clamp future dates to today and label "approx (year-only)".
-4. **Company.** From the current experience's company profile URL: `enrich_company_profile(url=<company url>, funding_data="include")`. Extract size, industry, last funding round + date, the newest dated `updates[]` with `posted_on` (a primary talking-point source), `search_id`.
-5. **Hiring.** `enrich_job_search(search_id=<id>, when="past-month")` (retry once on HTTP 503); count = `len(job)` if `< 10` and no `next_page_no`, else `"10+"`; summarize by function and the 3 newest titles (`list_date` is an ISO `"YYYY-MM-DD"` string).
+   - Email given → classify the domain locally first (well-known free providers such as gmail.com, disposable domains). Disposable → triage ends with "low-quality lead" (0 credits). Free provider → note it as a triage signal and continue. Only if the domain cannot be classified, `validate_email(email=<email>)` (1 credit) and use `isDisposable`, `isConsumer`, `emailStatus`. Then `get_person_profile(email=<email>, activities="include")`. 404 (free) → report "not resolvable from email", ask for a profile URL, stop.
+   - Name and company only → say that person search is not available on v3 yet and ask for a profile URL or email. Do not guess a profile URL or try names.
+3. **Person.** `get_person_profile(profile=<url>, activities="include")`. Date each post from `activities.posts[].publishedDate`; if missing, decode a `urn:li:activity:<id>` in `url` as `Number(BigInt(id) >> 22n)` = epoch ms → UTC `YYYY-MM-DD` (0 credits; for reshares this is the original post date). Posts with neither are `undated` and are never given a date or called recent. Lead with `activities.posts[]` (up to 100, the best talking-point source), then `headline`, current role + `startDate`, prior 3 roles from `experience[]`, `education[]`. Use `activities.articles[]` only if present. **Never quote `about` verbatim**; summarize from `headline`, `experience[]` and posts instead. Dates are only as precise as given: show `2024` or `2024-03` as is, treat year-only dates as approximate.
+4. **Company.** Current role = an `experience[]` entry with no `endDate`; if several, prefer the one whose company matches the email domain, else ask. From its `company.url`: `get_company_profile(url=<company url>, funding="include", activities="include")`. Extract `companySize.range`, primary `industries[]`, the newest `funding.rounds[]` entry (`fundingType`, `moneyRaisedUsd`, `announcedDate`) or `funding.summary.lastRoundType` / `lastRoundDate`, the newest dated `activities.posts[]` (a primary talking-point source), `jobs.count`, `headcountGrowthMetrics.trend` and `annualGrowthRate`. Stamp company facts with `meta.updatedAt` or the item's own date. No `company.url` on the experience entry → `search_company_logos(q=<company website domain or email domain>)` (free) and keep the match whose `domain.resolved` equals the domain; no match → note the gap, skip the company section.
+5. **Hiring.** Not available on v3 yet: job search, so no open-role titles, functions or posting dates. Report `jobs.count` as "N open postings on the company profile as of `meta.updatedAt`" (0 → "none listed on the profile; may recruit elsewhere") and the headcount trend from `headcountGrowthMetrics`. Never infer role titles from the count or from posts.
 6. **Mode-specific synthesis:**
-   - **triage:** fit verdict (`Pursue` / `Nurture` / `Disqualify`) from seniority (Director+ → strong), company size vs. ICP, and free/disposable email. Skip step 5 to save credits.
-   - **pre-call:** 3 talking points, each tied to a dated fact (new role, funding, update, hiring trend); 1 rapport hook from `activities[]` first, then education; `articles[]` only if non-empty.
-   - **discovery:** 5 open questions mapped to observed signals, likely pains for their function, and success criteria to confirm on the call.
-7. **Date math.** Days in role = `meeting_date` − `starts_at`; days since funding = `meeting_date` − announced date.
-8. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its API date. If `activities` or `articles` are empty, say "none on file" gracefully and fall back to `headline`, `experiences[]`, and company `updates[]`; never invent a post. Never quote `summary` verbatim.
+   - **triage:** fit verdict (`Pursue` / `Nurture` / `Disqualify`) from `experience[].seniority` / `isDecisionMaker` (Director+ → strong), company size vs. ICP, and free/disposable email. Get size and industry from `search_company_logos(q=<email domain>)` (free) instead of a company profile; skip steps 4–5.
+   - **pre-call:** 3 talking points, each tied to a dated fact (new role, funding, company post, headcount trend); 1 rapport hook from `activities.posts[]` first, then `education[]`; `activities.articles[]` only if present.
+   - **discovery:** 5 open questions mapped to observed signals, likely pains for their function (`experience[].jobFunction`), and success criteria to confirm on the call.
+7. **Date math.** Days in role = `meeting_date` − `startDate`; days since funding = `meeting_date` − `announcedDate`. For `YYYY-MM` or `YYYY` dates, count from the first day of the period and label "approx".
+8. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its date. A missing field means "not on file", never zero. If `activities.posts[]` is missing, say "none on file" and fall back to `headline`, `experience[]`, and company `activities.posts[]`; never invent a post.
+9. **Report cost.** Sum `creditCost` from every call and show it next to the estimate.
 
 ## Output Format
 
@@ -56,25 +60,28 @@ Charge-on-null: always try `lookup_depth="superficial"` first on `enrich_reverse
 ## Call Brief (pre-call) — Jane Doe, VP Ops @ Acme Corp — meeting 2026-12-16
 | Fact | Detail | Date |
 |---|---|---|
-| Role | VP Operations, 74 days in role | started 2026-10-03 |
+| Role | VP Operations, ~75 days in role (approx) | started 2026-10 |
 | Funding | Series C, $40M | 2026-09-12 |
-| Hiring | 6 ops roles open | past month to 2026-12-15 |
-| Post | Shared a piece on warehouse automation | 2026-12-09 (decoded from activity ID) or undated |
+| Hiring | 6 open postings on the company profile; headcount trend up, +18% annual | as of 2026-12-14 (profile updated) |
+| Post | Shared a piece on warehouse automation | 2026-12-09 or undated |
 
 **Talking points:** 1) … 2) … 3) …
 **Rapport hook:** …
+**Not available on v3 yet:** open-role titles (job search).
+**Credits:** 3 estimated · 3 spent.
 ```
 
 ```json
 {
   "mode": "pre-call",
   "meeting_date": "2026-12-16",
-  "attendee": {"name": "", "title": "", "profile_url": "", "starts_at": "", "days_in_role": 74},
-  "company": {"name": "", "last_funding": {"type": "", "date": ""}, "updates": [{"posted_on": "", "summary": ""}]},
-  "hiring": {"window": "past-month", "count": 6, "newest": [{"title": "", "posted_on": ""}]},
+  "attendee": {"fullName": "", "jobTitle": "", "profile_url": "", "startDate": "", "days_in_role": 75, "days_in_role_approx": true},
+  "company": {"name": "", "url": "", "updatedAt": "", "last_funding": {"fundingType": "", "moneyRaisedUsd": null, "announcedDate": ""}, "posts": [{"publishedDate": "", "summary": ""}]},
+  "hiring": {"jobs_count": 6, "as_of": "", "headcount_trend": "", "annualGrowthRate": null, "titles": "not available on v3"},
   "talking_points": [{"point": "", "source_date": ""}],
   "verdict": null,
-  "credits_spent": 6
+  "credits_estimated": 3,
+  "credits_spent": 3
 }
 ```
 
@@ -82,12 +89,15 @@ Charge-on-null: always try `lookup_depth="superficial"` first on `enrich_reverse
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter — check the call against the tool's parameters (e.g. one identifier only on `get_person_profile`); fix and retry once. |
 | 401 | Invalid API key — stop; ask the user to reconnect. |
-| 403 | Out of credits — return what was gathered and say which sections are missing. |
-| 404 | Profile or company not found — continue with the remaining source and note the gap. |
+| 403 | Out of credits or no access — stop; return what was gathered, say which sections are missing, and report credits spent so far. |
+| 404 | Profile or company not found (free) — continue with the remaining source and note the gap. |
+| 409 | Fresh copy unavailable — retry later, or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the data with its age. Not charged. |
 | 429 | Back off and retry the same call (max 3 tries). |
-| 503 | Retry once; then mark the section "temporarily unavailable". |
-| No reverse-email match | Report "not resolvable from email"; ask for a profile URL; do not guess. |
-| Empty `articles[]` / `activities[]` | "none on file"; lean on `headline`, `experiences[]`, company `updates[]`. |
-| Junk/placeholder `summary` | Ignore it; never quote `summary` in the brief. |
-| No `search_id` / no jobs | Hiring line reads "no postings returned in the past month". |
+| 5xx | Retry once; then mark the section "temporarily unavailable". |
+| Email 404 | Report "not resolvable from email"; ask for a profile URL; do not guess. |
+| Only a name / company given | Person search is not available on v3 yet; ask for a profile URL or email. |
+| Missing `activities.posts[]` | "none on file"; lean on `headline`, `experience[]`, company `activities.posts[]`. |
+| Missing `jobs.count` | Hiring line reads "not on file"; open-role titles are not available on v3 yet. |
+| `about` text | Never quote it in the brief. |

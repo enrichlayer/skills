@@ -1,56 +1,56 @@
 [
   {
-    "id": "hdm-geo-only",
-    "prompt": "How many remote data engineer jobs were posted worldwide in the past week? Use geo_id 92000000.",
+    "id": "hdm-supplied-list",
+    "prompt": "Here are 8 companies: acme.example, example-cfo.example and 6 more domains. Which are hiring hardest, and do any mention data engineers?",
     "expected_tools": [
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Passes geo_id as the numeric value 92000000",
-      "Uses when=past-week and flexibility=remote on enrich_job_search",
-      "Reports the result as a sample of ≤ 10 postings (\"10+\" when next_page_no is present), not a market count",
-      "Does not invent salary data"
+      "Resolves each domain with search_company_logos and keeps the brand-named match where domain.resolved and domain.original both equal the domain, preferring the largest employeeCount; ambiguous ones go under Unresolved",
+      "Quotes an estimate of ~8 credits (1 per profile) and the live-fetch worst case of +9 per profile, and waits for confirmation before profiling",
+      "Calls get_company_profile without any sections and reads jobs.count, companySize.employeeCount and headcountGrowthMetrics",
+      "Labels jobs.count as all open postings on the profile, not a data engineer count",
+      "Calls get_company_posts with pageSize at most 50 and keeps paging (up to 6 pages) until posts are older than the 90-day window, showing 'N (scanned to YYYY-MM-DD)' when the cap stops it early, and reports keyword matches as post mentions, not job listings",
+      "Reports the actual credit total from summed creditCost"
     ]
   },
   {
-    "id": "hdm-cohort-search",
-    "prompt": "Find 10 software companies in Austin (US) and tell me which ones are hiring account executives right now.",
+    "id": "hdm-seed-expansion",
+    "prompt": "Start from https://www.linkedin.com/company/acme-example and find 10 similar companies that are hiring and growing.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_job_search"
+      "get_company_profile"
     ],
     "assertions": [
-      "Checks credit balance and quotes an estimate above 20 credits before running",
-      "Calls enrich_company_search with employee_count_min=\"11\" and enrich_profiles=\"enrich\" and drops companies whose hq.country is not US",
-      "Reads search_id from each enriched profile (calling enrich_company_profile only if it is missing) before calling job tools",
-      "Ranks companies by open roles from enrich_job_search with High (10+)/Medium/Low/None buckets and retries once on 503",
-      "Stamps output with the retrieval date"
+      "Reads similarCompanies[] from the seed profile and treats them as suggestions",
+      "Verifies each candidate with its own get_company_profile call before ranking",
+      "Estimates ~11 credits for stored copies and states the +9 per profile live-fetch worst case",
+      "Buckets demand on postings per 100 employees (absolute jobs.count only when employeeCount is missing) and, when employeeCountOverTime is in data, shows its points with their own dates without interpolating; otherwise says headcount points were not retrieved instead of calling get_more",
+      "Stamps each row with meta.updatedAt and the run date"
+    ]
+  },
+  {
+    "id": "hdm-region-keyword-only",
+    "prompt": "Map hiring demand for nurses in Manchester.",
+    "expected_tools": [],
+    "assertions": [
+      "Says plainly that job search and filtered company search are not available on v3 yet",
+      "Does not guess a list of Manchester companies or call any paid tool to work around the missing search",
+      "Asks the user for a company list (URLs, domains or CSV) or seed companies"
     ]
   },
   {
     "id": "hdm-comp-scan",
-    "prompt": "List open product manager roles at UK fintech companies and tell me if any mention pay.",
+    "prompt": "For these 5 UK fintech domains, list open product manager roles and tell me if any mention pay.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Explains salary is unstructured job description text only",
-      "Strips both HTML tags and Markdown markers (**, * bullets) from job_description before scanning",
-      "Quotes compensation snippets verbatim or marks 'not stated'",
-      "Caps description scans and states the 2-credit cost each"
-    ]
-  },
-  {
-    "id": "hdm-text-geo",
-    "prompt": "Map hiring demand for nurses in Manchester.",
-    "expected_tools": [],
-    "assertions": [
-      "Does not guess a geo_id from the city name",
-      "Asks for a numeric geo_id or offers cohort mode via enrich_company_search with city filter"
+      "Says job listings, job descriptions and pay are not available on v3 yet",
+      "Does not invent role titles, listings or salary figures",
+      "Offers jobs.count per company (all roles) and labels it as such"
     ]
   },
   {
@@ -58,8 +58,8 @@
     "prompt": "Which of these 4 company URLs has the most competitive senior data engineer openings?",
     "expected_tools": [],
     "assertions": [
+      "Says applicant counts and per-role openings are not available on v3 yet",
       "Recognizes a named peer list and points the user to job-posting-benchmark for the side-by-side comparison",
-      "Does not build a duplicate peer comparison table",
       "Does not spend credits before the user chooses"
     ]
   }

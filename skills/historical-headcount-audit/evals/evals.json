@@ -1,74 +1,71 @@
 [
   {
     "id": "hha-funding-window",
-    "prompt": "Compare headcount at https://www.linkedin.com/company/example before and after its last funding round.",
+    "prompt": "Compare headcount at https://www.linkedin.com/company/acme-example before and after its last funding round.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "get_company_profile"
     ],
     "assertions": [
-      "Requests funding_data=include to find the round date",
-      "Calls enrich_employee_count with use_cache=\"if-present\", coy_name_match=\"exclude\", and at_date in YYYY-MM-DD for pre and post checkpoints",
-      "Computes event_impact_pct from E-30d and E+90d counts",
-      "Does not call enrich_company_lookup when a URL is given"
+      "Calls get_company_profile with funding=\"include\" and without acquisitions, and takes the date and type from funding.summary.lastRoundDate / lastRoundType without paging funding.rounds",
+      "Matches E-30d, E and E+90d to the nearest companySize.employeeCountOverTime points and shows each point's own date, without interpolating",
+      "Computes event_impact_pct plus pre_pace_pct_30d and post_pace_pct_30d, states whether growth accelerated, held or slowed, and raises POST_EVENT_GROWTH only when post pace exceeds pre pace",
+      "States the milestone window in the Flags line and makes no claims about the series outside it",
+      "Marks any ±5% step between points 10 days or less apart as DATA_STEP without speculating about its cause",
+      "Does not call search_companies or search_company_logos when a URL is given",
+      "Quotes 2–4 credits (+1 per get_more page of employeeCountOverTime; worst case +9 live) and reports the actual total from creditCost"
     ]
   },
   {
     "id": "hha-quarterly",
-    "prompt": "Give me a quarterly headcount trend for the past two years for example.com.",
+    "prompt": "Give me a quarterly headcount trend for the past two years for acme.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Warns that enrich_company_lookup charges even on a null match",
-      "Uses 8 quarter-end dates plus today",
+      "Resolves the domain with search_company_logos (free) and keeps the match whose domain.resolved equals acme.example",
+      "Uses 8 quarter-end dates plus the latest recorded point, all from one get_company_profile call",
+      "Marks a quarter-end n/a when no recorded point is within max_gap_days",
       "Shows delta and delta % per quarter and flags drops of 5% or more"
     ]
   },
   {
-    "id": "hha-layoff-departures",
-    "prompt": "We think this company had layoffs in May 2026. Verify and show who left recently.",
+    "id": "hha-layoff-departures-no-list",
+    "prompt": "We think this company had layoffs in May 2026. Verify and show who left recently. https://www.linkedin.com/company/acme-example",
     "expected_tools": [
-      "enrich_employee_count",
-      "enrich_employee_list"
+      "get_company_profile"
     ],
     "assertions": [
-      "Runs the departure audit only because the user asked who left, with employment_status=past; adds sort_by=recently-left only after confirming its surcharge",
-      "States that only one page of departures is returned",
-      "Caps page_size at 10 if enrich_profiles=enrich",
-      "Labels counts as directional and dated"
+      "Checks the May 2026 window against employeeCountOverTime and headcountGrowthMetrics",
+      "States that finding leavers (an employee list) is not available on v3 yet and asks the user for profile URLs of suspected leavers",
+      "Does not guess people, build profile URLs, or make extra paid calls to find leavers",
+      "Labels counts as directional and dated by their recorded point"
     ]
   },
   {
-    "id": "hha-cache-policy-and-collisions",
-    "prompt": "Audit headcount for https://www.linkedin.com/company/example at 4 quarterly dates and list recent leavers.",
+    "id": "hha-supplied-departures",
+    "prompt": "Audit headcount for https://www.linkedin.com/company/acme-example at 4 quarterly dates and check whether these 8 people still work there: (8 profile URLs).",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_employee_count",
-      "enrich_employee_list"
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Passes use_cache=\"if-present\" and coy_name_match=\"exclude\" on every enrich_employee_count call, including the baseline",
-      "Passes coy_name_match=\"exclude\" to enrich_employee_list and keeps only leavers whose experiences[] match the company URL",
-      "Keeps employment_status=past leavers with year-only ends_at (labelled year-only) instead of dropping them, and states the sort_by surcharge"
+      "Quotes the estimate (3 + 8 = ~11 credits, worst case 92 live) and waits for confirmation because it exceeds five paid calls",
+      "Calls get_person_profile(profile=...) once per supplied URL and matches experience[].company.url to the company URL, ignoring same-name companies",
+      "Classifies each as left / still current / no match from experience[].endDate, showing year-only end dates as year-only",
+      "Presents the result as a check of the supplied list, not a full departure census"
     ]
   },
   {
     "id": "hha-milestone-cap",
     "prompt": "Show headcount around every funding round for this company (it has raised 9 rounds).",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "get_company_profile"
     ],
     "assertions": [
-      "Caps auto-derived events at 6 and re-quotes before adding the remaining rounds",
-      "Passes use_cache=if-present to enrich_company_profile and every enrich_employee_count call",
-      "Does not run enrich_employee_list unless departures are requested"
+      "Shows the 6 most recent rounds by default, lists the rest, and adds them on request without extra calls",
+      "Does not call get_person_profile unless departures are requested with supplied profile URLs",
+      "Does not reference a credit-balance check"
     ]
   }
 ]

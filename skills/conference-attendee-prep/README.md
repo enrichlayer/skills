@@ -1,6 +1,6 @@
 # Conference Attendee Prep
 
-Hand over an event, webinar, or booth attendee list and get back a ranked meeting plan: **Must-Meet**, **Worth-a-Chat**, and **Skip**, plus a one-line opener for each person you should talk to. Every opener cites a dated fact from updates[] / experiences[] or a recent activity from activities[] (activities carry no date, so they are labeled undated).
+Hand over an event, webinar, or booth attendee list and get back a ranked meeting plan: **Must-Meet**, **Worth-a-Chat**, and **Skip**, plus a one-line opener for each person you should talk to. Every opener cites a dated fact: a role change from the person's career history, one of their recent posts, or their employer's latest post or funding round.
 
 ## Example prompts
 
@@ -10,12 +10,14 @@ Hand over an event, webinar, or booth attendee list and get back a ranked meetin
 
 ## Credit estimate
 
-- Profile URL or X/Twitter handle: **1 credit** per attendee.
-- Work email only: **4 credits** per match (no charge on a miss).
-- Name + company: **3 credits** per lookup (charged even on a miss).
-- Each unique employer: **3 credits** (funding, scale, and recent updates).
+- Profile URL, X/Twitter handle, or work email: **1 credit** per attendee (no charge when no profile is found).
+- Name + company domain: **2 credits** (work email search + profile); 1 credit if no valid email turns up, 0 if the person is not found.
+- Each unique employer: **up to 3 credits** (profile, funding, extra details; funding and extras are charged only when on file). Recent posts are free.
+- Company name → domain resolution and free/disposable email filtering are free.
 
-A 40-person list with mixed identifiers and 30 unique employers costs roughly **170 credits**. Free and disposable email domains are filtered locally for free first. The skill checks your balance and asks before spending anything.
+A 40-person list (25 profile/X URLs, 10 work emails, 5 name + domain) with 30 unique employers costs about **135 credits** on stored data. Each profile that has to be fetched live adds 9 credits, so the worst case is 765. The skill quotes both numbers, waits for your go-ahead, and reports the actual total at the end.
+
+**On v3:** profile URLs, X handles, and work emails resolve directly. Name + company rows resolve only when a valid work email is found; otherwise they land in Unresolved and you supply the profile URL, since direct person lookup by name is not available on v3 yet.
 
 ## Output preview
 

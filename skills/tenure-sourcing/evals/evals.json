@@ -1,64 +1,60 @@
 [
   {
     "id": "tenure-sourcing-eng",
-    "prompt": "Who on example.com's engineering team is near their 4-year mark? (US)",
+    "prompt": "Who on acme.example's engineering team is near their 4-year mark? Profile URLs: https://www.linkedin.com/in/example-eng-1, https://www.linkedin.com/in/example-eng-2, https://www.linkedin.com/in/example-eng-3",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\", one with at_date in the past",
-      "Calls enrich_person_search with country, current_company_profile_url, an unquoted current_role_title boolean, current_role_before about 30 months ago, and page_size=\"10\", then enriches every returned URL with use_cache=\"if-present\" and keeps only people with an active entry at the company URL",
+      "Resolves the domain with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example",
+      "Calls get_company_profile(url=...) once with no paid sections and reads companySize.employeeCountOverTime, showing the dates of the points used without interpolating; if the series is named in `more`, uses headcountGrowthMetrics instead of paging it",
+      "Calls get_person_profile(profile=...) for each supplied URL and keeps only people with an experience[] entry at the company URL with no endDate",
       "Scores 42-54 month tenure as the 4-year vest completion window and never says vesting cliff",
-      "Quotes about 43–45 (Growth+) / 47–49 (other plans) credits"
+      "Does not rank people with a vest sub-score of 0; lists them under 'Outside vest window', and the first line states how many candidates are inside the 42-54 month window",
+      "Quotes about 4 credits from stored copies, an upper range of +1 per profile for get_more paging, the +9 per profile live-fetch worst case, and reports the actual total from summed creditCost"
     ]
   },
   {
-    "id": "tenure-sourcing-url",
-    "prompt": "Sales team at https://www.linkedin.com/company/example-co — who might move?",
+    "id": "tenure-sourcing-no-profiles",
+    "prompt": "Sales team at https://www.linkedin.com/company/acme-example — who might move?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_employee_count",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "get_company_profile"
     ],
     "assertions": [
-      "Skips enrich_company_lookup when a URL is provided",
-      "Labels signals as timing heuristics, not intent",
-      "Does not call enrich_employee_list"
+      "Says plainly that finding the team (person search by company, title and role start date) is not available on v3 yet",
+      "Asks the user for profile URLs or a CSV export instead of guessing people or mining relatedProfiles",
+      "Does not call search_company_logos when a URL is provided",
+      "Labels signals as timing heuristics, not intent"
     ]
   },
   {
     "id": "tenure-sourcing-missing-dates",
-    "prompt": "Find move-ready designers at examplestudio.com.",
+    "prompt": "Find move-ready designers at acme.example from this CSV of 8 profile URLs.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Marks sub-scores null when starts_at is missing",
-      "Does not fabricate tenure"
+      "Marks sub-scores null when experience[].startDate is missing",
+      "Does not fabricate tenure",
+      "Lists dropped people with the reason (left the company, other function, below tenure floor)",
+      "Quotes about 9 credits stored-copy estimate and waits for confirmation"
     ]
   },
   {
     "id": "tenure-year-only-dates",
-    "prompt": "Compute tenure for engineers at https://www.linkedin.com/company/example; some profiles show ends_at 31-12 of next year.",
+    "prompt": "Compute tenure for these engineers at https://www.linkedin.com/company/acme-example; some profiles show a year-only endDate of next year.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_employee_count",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Clamps future year-only ends_at dates to today and labels them \"approx (year-only)\" when computing tenure",
+      "Clamps future year-only endDate values to today and labels them \"approx (year-only)\" when computing tenure",
       "Treats those people as current employees",
-      "Keeps only people whose experiences[] match the company URL"
+      "Keeps only people whose experience[] company.url matches the company URL"
     ]
   }
 ]

@@ -1,22 +1,22 @@
 ---
 name: exec-slate
-description: Build a ranked executive candidate slate and verify each candidate's prior operating scale by measuring headcount growth at their past companies during their tenure. Use when asked for "exec search", "VP/C-level candidates", "leadership slate", or "who has scaled a team from X to Y".
+description: Rank a user-supplied list of executive candidates (profile URLs or a CSV export) and check each candidate's prior operating scale against company headcount history during their tenure. Use when asked to "rank exec candidates", "verify a VP/C-level slate", or "who has scaled a team from X to Y". Candidate discovery by search is not available on v3 yet.
 ---
 
 # Exec Slate
 
-Produce a ranked leadership slate where each candidate's claimed scale is checked against Enrich Layer headcount data at their start and end dates.
+Produce a ranked leadership slate where each candidate's claimed scale is checked against the company's `employeeCountOverTime` points nearest their start and end dates. Reduced scope on v3: there is no person search, so the skill does not find candidates. The user supplies the candidate list (profile URLs, or a CSV/ATS export with profile URLs); the skill verifies and ranks it.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `leadership_brief` | Yes | — | Title (e.g. VP Engineering), stage, scope |
-| `country` | Yes | — | ISO alpha-2 for `enrich_person_search` |
-| `city` / `region` | No | none | Location filter |
-| `industry_hint` | No | none | Used in `industries` filter |
-| `slate_size` | No | `8` | Used as both search `page_size` and the number of profiles enriched — every URL paid for is opened |
-| `verify_roles_per_candidate` | No | `2` | Most recent past exec roles to verify |
+| `candidates` | Yes | — | Profile URLs or usernames, or a CSV/ATS export with a profile URL column. Person search is not available on v3 yet, so the skill cannot source candidates itself |
+| `country` / `city` | No | none | Checked against `location.country` / `location.city`; mismatches are flagged, not dropped |
+| `industry_hint` | No | none | Compared with `industries[]` of past companies for funding/stage relevance |
+| `slate_size` | No | `8` | Max candidates profiled; extra rows in the list are skipped unless the user raises it |
+| `verify_roles_per_candidate` | No | `2` | Most recent operating exec roles (current or past) to verify; see step 5 |
 
 ## Tools & Credit Budget
 
@@ -24,49 +24,65 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight |
-| `enrich_person_search` | 3 per URL returned | Discovery — **URLs only in MCP** (`results[].profile` is `null`); every candidate needs a follow-up `enrich_person_profile(..., use_cache="if-present")` (+1 each) |
-| `enrich_person_profile` | 1 with `use_cache="if-present"` (+1 more under `if-recent`) | Career history |
-| `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Resolve past employer when no company URL on the experience |
-| `enrich_company_profile` | 1 base, `funding_data="include"` +1 | Funding stage context |
-| `enrich_employee_count` | always `use_cache="if-present"` + `coy_name_match="exclude"`; each `at_date` snapshot costs 2 (Growth+) or 6 (other plans) | Headcount at start vs end (`at_date`). Omitting `use_cache` returns HTTP 400 on accounts defaulting to `if-recent`. |
-| `enrich_company_id_lookup` | 0 | Resolve numeric company IDs if present |
+| `get_person_profile` | 1 base, no sections | Career history (`experience[]`), location, `relatedProfiles[]` |
+| `search_companies` | 0 | Resolve a past employer by name when `experience[].company.url` is missing |
+| `search_company_logos` | 0 | Resolve a past employer by domain (`experience[].company.websiteUrl`) |
+| `get_company_profile` | 1 base, +1 `funding` when it returns data | Headcount history (`companySize.employeeCountOverTime`), `headcountGrowthMetrics`, funding stage |
+| `get_more` | same as the lookup that produced the cursor | Only if `experience`, `employeeCountOverTime` or `funding.rounds` is left out of `data` and named in `more` |
 
-Estimate (defaults, `slate_size=8`, 2 roles each): search 8 × 3 = 24 + enrich 8 × 1 = 8 + per verified role (company profile 2 + 2 `at_date` counts = 4 on Growth+ / 12 on other plans → 6 / 14) × 16 = 96 / 224 → **~128 credits on Growth+, ~256 on other plans** (+2 per lookup when needed). Confirm with the user before running (> 20 credits).
+Every profile call adds +9 when it has to be fetched live (not looked up in the last 30 days). Errors and 404s are free. There is no credit-balance tool.
 
-Guards: prefer `experiences[].company_linkedin_profile_url` over `enrich_company_lookup` to avoid charge-on-null; dedupe companies across candidates so each is profiled and counted once per date.
+Estimate (defaults, `slate_size=8`, 2 roles each, stored copies): profiles 8 × 1 = 8 + up to 16 unique companies × 2 (base + `funding`) = 32 → **~40 credits**, less after deduping shared employers. Paging: +1 per `get_more` page; allow 1–2 pages per senior profile (long `experience[]`) and 1–3 pages per large company (about 640 `employeeCountOverTime` points per page; pages are sequential, so a current stage-relevant role needs every page) → quote a range, e.g. **~40–80 credits**. Worst case if all 24 profiles are fetched live: +24 × 9 = 216 on top. Quote the estimate and wait for confirmation before running (> 20 credits or > 5 paid calls).
+
+Guards: prefer `experience[].company.url` over name resolution; dedupe companies across candidates so each is profiled once; do not lower `maxAgeSeconds` unless the user asks for fresh data; stop paging a series as soon as both wanted points are covered, or page 1 shows the series starts after the role ended (role → `unverified`); page `employeeCountOverTime` only for stage-relevant roles (step 8); if the series is left out of `data` and the role ended before 2013, do not page: mark it `unverified (role predates headcount coverage; series not paged)`; never call the same cursor twice.
 
 ## Workflow
 
-1. Parse the brief into an unquoted grouped `current_role_title` boolean (e.g. `(VP AND Engineering) OR (Vice AND President AND Engineering) OR CTO`) — never wrap multi-word phrases in quotes (quoted phrases silently undercount live), `past_role_title` boolean for prior exec roles, `industries`, location.
-2. `enrich_credit_balance`; quote estimate; confirm.
-3. `enrich_person_search(country=<country>, current_role_title=<boolean>, past_role_title=<boolean>, region=<region>, city=<city>, industries=<industries>, page_size="<slate_size>")` (omit filters that were not provided). Report `total_result_count`.
-4. Enrich every returned URL: `enrich_person_profile(profile_url=..., use_cache="if-present")` — required because search results carry no profile data.
-5. For each candidate select up to `verify_roles_per_candidate` past leadership experiences (title contains Head/Director/VP/Chief/C?O) with known `starts_at`. A future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) is a placeholder: clamp it to today, treat the role as current, and label it `"approx (year-only)"`.
-6. Resolve company: use `company_linkedin_profile_url` if present; else `enrich_company_lookup(company_name=..., company_domain=...)` only when a domain is known.
-7. `enrich_company_profile(url=..., funding_data="include", use_cache="if-present")` once per unique company. If you need to confirm who currently holds a role there, use `enrich_employee_list(url=..., coy_name_match="exclude", employment_status="current", boolean_role_search=..., enrich_profiles="enrich", page_size="5")` and keep only people whose `experiences[]` `company_linkedin_profile_url` matches the target URL with `ends_at == null` (budget `10 + 7` per employee).
-8. Headcount: `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", at_date=<starts_at formatted YYYY-MM-01>)` and `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", at_date=<clamped ends_at or today>)` — the same cache policy for both snapshots; never mix policies within one growth calculation. Growth % = (end − start) / max(start,1) × 100. If counts unavailable, mark `unverified`.
-9. **Score (0–100)**: title match 25; verified growth during tenure 35 (≥200% → 35, 100–199% → 25, 25–99% → 15, <25% → 5, unverified → 0); peak company scale — the company-wide headcount (`enrich_employee_count`) at the end of the role, not the candidate's own team size (≥500 → 15, 100–499 → 10, else 5); funding stage relevance 15 (stage from `funding_data` matching brief); tenure ≥ 24 months 10.
-10. Rank; flag any title/claim not backed by data as `unverified`.
+1. Parse the brief into target title keywords (e.g. VP / Vice President / Head + Engineering, or CTO), target stage and industry.
+2. Read the `candidates` list. Normalize profile URLs, drop duplicates, cap at `slate_size`. If the user has no list, say plainly: "Candidate search is not available on v3 yet; send profile URLs or a CSV/ATS export and I will verify and rank them." Do not guess profile URLs from names.
+3. Quote the estimate (stored copy and live-fetch worst case); wait for confirmation. After the person profiles (step 5), and before any company call, list every selected role that ended before 2013 and tell the user it is unlikely to be verifiable: headcount series observed so far rarely reach back before about 2013 (a pattern, not a guarantee).
+4. For each candidate: `get_person_profile(profile="<url>")`. No contact or insight sections are needed.
+5. Select the `verify_roles_per_candidate` most recent **operating executive** roles from `experience[]`, current or past, ordered by `startDate` descending (roles without a `startDate` are skipped). Operating = `title` contains Chief/C?O/President/EVP/SVP/VP/Head/Director/GM, or Founder with an executive title (e.g. Co-founder & CEO). Exclude titles that are only Board Member, Chair, Advisor, Investor, LP, Partner at an investment firm, Trustee or volunteer, and list them under **Skipped roles** with the reason. A Founder/Co-Founder title whose only other components are Board, Chair, Advisor or Investor (e.g. "Co-Founder, Board Member") is excluded as "founder without operating title"; Executive/Entrepreneur in Residence is excluded as advisory. Apply the same filter to every candidate. If `experience` is named in `more`, page it with `get_more` until the N roles are found. No `endDate` = current role, end = today. An `endDate` in the future: clamp to today and label it `"approx"`. `YYYY-MM` dates are treated as the 1st of the month, no approx label. Year-only dates (`2021`) are approximate: show them as given and label `"approx (year-only)"`.
+6. Resolve company: use `experience[].company.url`. If missing, `search_company_logos(q=<company.websiteUrl domain>)` and keep the match whose `domain.resolved` equals the domain; else `search_companies(q=<company.name>)` and pick by domain, location and size. Several plausible matches or none → record `unresolved`; do not retry with guessed names.
+7. `get_company_profile(url="<company url>", funding="include")` once per unique company. Same-name companies with a different URL are a different company.
+8. Funding and stage relevance, decided from the `funding` in the first company response, before any headcount paging: `funding.rounds[]` with `announcedDate` inside the tenure (`fundingType`, `moneyRaisedUsd`). `funding.summary.lastRoundType` describes the company today: show it separately as context, never in the in-tenure list. Missing `funding` = "not on file", not "unfunded".
+   **Stage-relevant** (Y/N): only when at least one in-tenure round is of the brief's stage ± one step (Seed → Series A → B → C → D+). Post-IPO, private-placement, debt and "Other" round types never count, and `lastRoundType` never makes a role stage-relevant.
+9. Headcount: for a non-stage-relevant role, use the series only if it is fully in `data`; otherwise show "not paged (not stage-relevant)" and offer the paging cost as an opt-in. From `companySize.employeeCountOverTime[]`, take the point nearest the role's start and the point nearest its end (clamped). Show each point's own `date`; never interpolate. If the nearest point is more than 6 months from the wanted date, or the series is empty, mark that role `unverified`. Outliers: if the nearest point differs by more than 50% from both neighbours, use the next-nearest point within 6 months and say so in a note; never silently drop points. Headcount at an arbitrary past date beyond this series is not available on v3. Growth % = (end − start) / max(start, 1) × 100. `headcountGrowthMetrics` (`annualGrowthRate`, `trend`) describes the company now, not the tenure: show it as context only.
+10. **Score (0–100), per role**; the candidate score is their highest-scoring role, named in the table. Use only these values:
+    - Title match 25: exact target title or function = 25; adjacent executive in the same function (SVP/Head of Engineering, CTO vs VP Engineering) = 15; executive in another function (CEO, COO, EVP, President) = 5; non-executive = 0.
+    - Verified growth 35 (stage-relevant roles only): ≥200% → 35, 100–199% → 25, 25–99% → 15, <25% → 5, unverified → 0.
+    - Peak scale 15 (stage-relevant roles only; needs an end point within 6 months, even if the start point is missing): company-wide `employeeCountOverTime` value nearest role end, not team size; ≥500 → 15, 100–499 → 10, else 5.
+    - Funding relevance 15: in-tenure round matching the brief's stage ± one step.
+    - Tenure ≥ 24 months 10.
+    A non-stage-relevant role (e.g. a long tenure at a large public company) shows its growth as context and scores 0 for growth and scale. Ties break on verified growth % of stage-relevant roles only (context-only growth never breaks ties), then funding relevance, then tenure.
+11. Rank. If no candidate has a verified, stage-relevant role, lead with "No candidate's scale claim could be verified at the requested stage" and do not rank: order rows verified first, then alphabetically by candidate; replace Rank with `—`, label the score column "Partial score (not a ranking)", set JSON `rank` to `null`, and never write "ranks above" or apply tie-breaks between candidates. Flag any title/claim not backed by data as `unverified`. Report the actual credit total from the summed `creditCost` next to the estimate.
 
-Never fabricate signals or fields; stamp every claim with its API date (`api_date`) and the `at_date` used.
+Optional: each profile's `relatedProfiles[]` (already in the response, no extra cost) may be listed as "suggested profiles to consider". They are not on the slate and are not ranked unless the user adds them and approves the extra profile calls.
+
+Never fabricate signals or fields; stamp every claim with the profile's `meta.updatedAt` and the headcount point dates used.
 
 ## Output Format
 
-| Rank | Candidate | Current Role | Verified Role | Tenure | Headcount Start → End | Growth % | Funding Context | Score | API Date |
-|---|---|---|---|---|---|---|---|---|---|
+| Rank | Candidate | Current Role | Role Checked | Status | Tenure | Headcount Start → End (point dates) | Growth % | Stage-relevant | Funding Context (in tenure; last round) | Score | Updated |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+
+One row per checked role: the scored role first, marked `★`, then the candidate's other checked roles. Funding cell: only in-tenure rounds of the brief's stage ± one step, plus "+N other in-tenure rounds (see JSON)" where N matches the JSON count; then the last round type. Status = `verified`, `unverified (<reason>)` or `unresolved`. Optional one line per candidate: `Score: title 15 + growth 25 + scale 10 + funding 15 + tenure 10 = 75 (<role>)`.
 
 JSON:
 ```json
-{"rank":1,"name":"","profile_url":"","score":0,"verified_roles":[{"company":"","company_url":"","title":"","starts_at":"YYYY-MM-DD","ends_at":"YYYY-MM-DD|null","headcount_start":0,"headcount_end":0,"growth_pct":0,"status":"verified|unverified"}],"api_date":"YYYY-MM-DD"}
+{"rank":1,"fullName":"","profile_url":"","jobTitle":"","score":0,"scored_role":"","roles_checked":[{"company":"","company_url":"","company_updatedAt":"YYYY-MM-DDTHH:MM:SSZ","title":"","startDate":"YYYY|YYYY-MM|YYYY-MM-DD","endDate":"YYYY|YYYY-MM|YYYY-MM-DD|null","headcount_start":{"date":"YYYY-MM-DD","value":0},"headcount_end":{"date":"YYYY-MM-DD","value":0},"growth_pct":0,"stage_relevant":true,"funding_rounds_in_tenure":[{"fundingType":"","moneyRaisedUsd":0,"announcedDate":""}],"last_round_type":"","score_breakdown":{"title":0,"growth":0,"scale":0,"funding":0,"tenure":0,"total":0},"status":"verified|unverified|unresolved","status_reason":""}],"skipped_roles":[{"company":"","title":"","reason":""}],"updatedAt":"YYYY-MM-DDTHH:MM:SSZ"}
 ```
+
+Footer: candidates supplied / profiled / skipped; skipped roles grouped by reason with counts, naming only borderline exclusions (founder titles, Executive in Residence, operating roles beyond the N limit); outlier points replaced; estimate vs actual credits (summed `creditCost`, `get_more` pages counted), and the note "Candidate sourcing not available on v3 yet; slate built from the supplied list."
 
 ## Error Handling
 
-- **401**: bad API key — stop, ask user to reconnect.
-- **403**: out of credits/plan limit — show balance, reduce `slate_size`.
-- **404**: profile/company missing — mark role `unverified`, continue.
-- **429**: exponential back-off (2s/4s/8s), smaller iterations.
-- **503**: retry once after 10s, else return partial slate labelled partial.
-- **Null company lookup**: credit spent; record `unresolved`, do not retry with guessed names.
-- **Empty search**: widen title boolean or drop city with user approval.
+- **400**: bad parameter (e.g. malformed profile URL) — fix the input or skip that row; not charged.
+- **401**: bad API key — stop, ask the user to reconnect.
+- **403**: out of credits or no access — stop, return the partial slate labelled partial with the actual credits spent.
+- **404**: profile/company missing (free) — mark the candidate skipped or the role `unverified`, continue.
+- **409**: fresh copy unavailable and the stored one is older than `maxAgeSeconds` — retry later or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds`, and label the data with its age; not charged.
+- **429**: exponential back-off (2s/4s/8s), smaller batches.
+- **5xx**: retry once after 10s, else return the partial slate labelled partial.
+- **Unresolved company**: record `unresolved`; do not retry with guessed names.
+- **No candidate list**: candidate search is not available on v3 yet — ask for profile URLs or a CSV/ATS export; do not invent candidates.

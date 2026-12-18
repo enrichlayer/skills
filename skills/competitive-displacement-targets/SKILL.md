@@ -1,24 +1,26 @@
 ---
 name: competitive-displacement-targets
-description: Spots vendor-switch windows across target accounts by combining three dated signals — new functional leaders, competitor alumni joining the account, and migration or replacement language in job postings. Use for "displacement targets", "rip-and-replace prospects", "accounts likely to switch vendors", or "competitive takeout list".
+description: Ranks target accounts by vendor-switch window from dated signals — new functional leaders and competitor alumni among user-supplied contact profiles, plus migration or competitor language in the account's own posts, with the incumbent checked against the company's product and technology lists. Use for "displacement targets", "rip-and-replace prospects", "accounts likely to switch vendors", or "competitive takeout list".
 ---
 
 # Competitive Displacement Targets
 
-Rank target accounts by how open they likely are to replacing an incumbent vendor right now, using only dated, verifiable leadership, alumni, and hiring signals.
+Rank target accounts by how open they likely are to replacing an incumbent vendor right now, using only dated, verifiable leadership, alumni, and migration signals.
+
+On v3 this is a reduced version: there is no employee list, person search, role lookup or job search yet, so the skill cannot discover new leaders, competitor alumni or job postings on its own. Leaders and alumni come from contact profile URLs the user supplies (CRM or CSV export); migration language comes from the account's own posts, and `jobs.count` is shown as hiring context only.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `accounts` | Yes | — | Target company domains (cap 10 per run). |
-| `competitors` | Yes | — | 1–3 incumbent vendor domains or LinkedIn company URLs (resolved once to company URLs). |
+| `accounts` | Yes | — | Target company domains or company profile URLs (cap 10 per run). |
+| `competitors` | Yes | — | 1–3 incumbent vendor domains or company profile URLs (resolved once, free). |
 | `buyer_function` | Yes | — | Function that owns the purchase (e.g. `Security`, `Data`, `Marketing`). |
-| `leader_titles` | No | derived | Boolean title query, e.g. `"VP Security" OR "Head of Security" OR CISO`. |
+| `contacts` | No | — | Person profile URLs from a CRM or CSV export. Needed for Signals A and B; without them those signals are "not checked". May be a flat list: assign each contact to an account by its ongoing `experience[]` entry whose `company.url` equals the account URL, and list unassigned contacts with the reason. |
+| `leader_titles` | No | derived | Title words matched locally against `experience[].title`, e.g. `VP Security`, `Head of Security`, `CISO`. |
 | `migration_keywords` | No | `migration`, `replace`, `consolidate` | Plus competitor names. |
-| `lookback_days` | No | `90` | Window for new hires. |
-| `max_alumni_urls` | No | `3` | Cap for `enrich_person_search` per account × competitor. |
-| `allow_recency_sort` | No | `false` | Opt-in `sort_by="recently-joined"` re-run for Signal A (+100 per account) when the unsorted page fills. |
+| `lookback_days` | No | `90` | Window for new hires and posts. |
+| `max_profiles_per_account` | No | `5` | Cap on supplied profiles looked up per account. |
 
 ## Tools & Credit Budget
 
@@ -26,61 +28,68 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight. |
-| `enrich_company_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 (charged on 200 even on null match) | Account domain → profile, `url`, `search_id`; competitor domains use `enrich_profile="skip"` (2). |
-| `enrich_employee_list` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles="enrich"` (`+1`/employee); opt-in `sort_by` adds `+50`/call, `+10`/employee — single page; `page_size` ≤ 10 with `enrich_profiles="enrich"` | Signal A: functional leaders (filter `starts_at` locally). |
-| `enrich_person_search` | 3 per URL returned, 0 when empty (URLs only in MCP: `results[].profile` is `null`) | Signal B: competitor alumni currently at one target account. |
-| `enrich_person_profile` | 1 each with `use_cache="if-present"` (2 with `if-recent`) — budget one per returned search URL | Confirm the alumnus's current employer and start date. |
-| `enrich_job_search` | 2 per request (single page, up to 10 jobs; retry once on 503) | Signal C: postings with migration language. |
-| `enrich_job_profile` | 2 | Read `job_description`, `seniority_level`, `total_applicants` for migration/competitor wording (`job_functions` is often `[]` and `apply_url` often `null` — ignore both). |
+| `search_company_logos` | 0 | Account and competitor domain → `linkedinUrl`, `companyName` (see step 2 for picking the match). |
+| `get_company_profile` | 1 base; `activities` 0; +9 if fetched live | Account `jobs.count`, `products.items[]`, `technologies.items[]`, `headcountGrowthMetrics`, 10 newest posts. |
+| `get_company_posts` | 0 | Signal C: the account's post archive in the lookback window. |
+| `get_person_profile` | 1 base; +9 if fetched live | Signals A and B: current role, `startDate`, past employers for each supplied contact. |
+| `get_more` | Same as the lookup (1, or 10 if it was fetched live) | A contact's `experience[]` when it is listed in `more` instead of `data`. |
 
-**Estimate:** per account lookup 3 (`enrich_profile="enrich"`) + unsorted leaders list ≤ 45 (5 leaders: `10 + 5×(3 + 3 + 1)`) + job search 2 + 1 job profile 2 = **52**, plus per account × competitor alumni search ≤ 9 (3 URLs) + 3 follow-up `enrich_person_profile(..., use_cache="if-present")` = ≤ 12 (0 when the search is empty) → **~55–65 credits per account** with one competitor; +2 once per competitor domain lookup. Example: 5 accounts × 1 competitor ≈ 280–325 credits. The opt-in `sort_by` re-run adds up to 100 per account and is quoted separately.
+**Estimate (stored copies):** per account 1 company profile + 1 per supplied contact, up to 2 when the experience list must be paged. With 5 contacts: **6 credits per account** (up to 11); 5 accounts × 5 contacts = **30 credits** (up to 55). Without contacts: 1 credit per account (Signal C and incumbent check only). Domain resolution and post archives are free; 404s and errors are free.
 
-Guardrails: check `enrich_credit_balance` first; quote the estimate and confirm any batch over 20 credits; dedupe domains because `enrich_company_lookup` bills on null; report "first page only" for full single-page results from `enrich_employee_list` and `enrich_job_search`.
+**Worst case:** +9 for every profile that must be fetched live (not looked up in the last 30 days, or a small `maxAgeSeconds`), and a paged experience list is charged like that live lookup: up to 20 per contact, 110 per account with 5 contacts, 550 for the 5-account example.
+
+Guardrails: there is no credit-balance tool. Quote the estimate (stored copy and worst case) and wait for confirmation before more than five paid calls or above 20 credits. Dedupe domains and profile URLs before calling. Report the actual total as the sum of `creditCost` across all answers.
 
 ## Workflow
 
-1. **Pre-flight.** `enrich_credit_balance`; compute and quote the estimate; wait for confirmation if > 20 credits.
-2. **Resolve accounts.** `enrich_company_lookup(company_domain=<domain>, enrich_profile="enrich")`; keep `url`, `name`, `search_id`.
-3. **Resolve competitors** once: `enrich_company_lookup(company_domain=<competitor domain>, enrich_profile="skip")` (skip when a LinkedIn URL is given).
-4. **Signal A — new functional leader.** `enrich_employee_list(url=<company url>, coy_name_match="exclude", boolean_role_search=<leader_titles>, employment_status="current", enrich_profiles="enrich", page_size="5")` — unsorted; a narrow title query usually returns every matching leader. Strictly post-filter: keep a profile only if `experiences[]` has an entry whose normalized `company_linkedin_profile_url` equals the account URL with `ends_at == null` (drops same-name companies and subsidiaries). From that entry read the title and `starts_at`, and filter locally: qualifies if run date − `starts_at` ≤ `lookback_days`. When only month/year is returned, use the 1st of the month and mark `date_precision: "month"`. Only if the unsorted page comes back full (5 results) with no qualifying leader, offer a `sort_by="recently-joined"` re-run (+100) and run it only with `allow_recency_sort=true` or explicit confirmation.
-5. **Signal B — competitor alumni inside each target.** Per account × competitor: `enrich_person_search(past_company_profile_url=<competitor_url>, current_company_profile_url=<account_url>, page_size="3")` — targeted, and empty searches cost 0. Search results are URL-only, so call `enrich_person_profile(profile_url=<url>, use_cache="if-present")` for each URL (+1 each, budgeted); keep only people whose current (`ends_at == null`) experience matches the account URL and whose competitor experience ended before the current role's `starts_at`. Record `joined_target` = that `starts_at`; alumni who joined within `lookback_days` score higher.
-6. **Signal C — migration language.** `enrich_job_search(search_id=<id>, keyword=<competitor or migration keyword>, when="past-month")`; retry once on HTTP 503. For the top posting, `enrich_job_profile(url=<job url>)`; parse vendor/stack evidence from `job_description` only (confirm it names the competitor or uses migration/replacement wording and capture a ≤ 20-word quote), and record `seniority_level` and `total_applicants` as context. Do not rely on `job_functions` (often `[]`) or `apply_url` (often `null`). `list_date` is an ISO `"YYYY-MM-DD"` string.
-7. **Score (0–100):**
+1. **Estimate.** Count accounts and supplied profiles; quote the stored-copy estimate and the live-fetch worst case; wait for confirmation when above 20 credits or five paid calls. Say up front: "Finding new leaders, competitor alumni and job postings by search is not available on v3 yet; Signals A and B use the contact profiles you supply, and Signal C reads the account's own posts."
+2. **Resolve accounts.** `search_company_logos(q=<domain>)` (free). Several matches can share `domain.resolved`; among those, keep the one whose `linkedinUrl` slug or `companyName` equals the domain's name label (microsoft.com → `/company/microsoft`). Do not pick by result order or `employeeCount`. If none or more than one qualifies, list the candidates and ask the user; make no paid call. Skip when a company URL is given. After `get_company_profile`, confirm its `domain.resolved` equals the input domain and name the chosen URL in the output.
+3. **Resolve competitors** once with the same rule: `search_company_logos(q=<competitor domain>)`; keep `linkedinUrl` and `companyName`.
+4. **Account profile.** `get_company_profile(url=<account url>, activities="include")`. Record:
+   - Incumbent check (context, not scored): competitor name in `products.items[].name` (with its `status`) or `technologies.items[].name`. Absent means "not on file", not "not a customer".
+   - `jobs.count` as hiring context. It gives no titles or descriptions; 0 means none listed on the profile.
+   - `headcountGrowthMetrics.trend` and `annualGrowthRate` as context.
+5. **Signal A — new functional leader (supplied contacts only).** For each supplied URL, up to `max_profiles_per_account`: `get_person_profile(profile=<url>)`. If `experience` is listed in `more` rather than in `data`, call `get_more(cursor=...)` once for it before evaluating A or B; if you do not page it, mark that contact "not checked (experience list not read)", never "none found". Do not substitute `currentCompanies`, `headline` or `jobTitle` for the `experience[]` check. Keep the profile only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the account URL (drops same-name companies and subsidiaries). It is a leader when that entry's `title` matches `leader_titles`, or its `jobFunction` matches `buyer_function` with `isDecisionMaker` true. Days in role = run date − `startDate`; `YYYY-MM` uses the 1st of the month and `date_precision: "month"`; `YYYY` only → "start year only", not scored.
+6. **Signal B — competitor alumni (same profiles, no extra calls).** In each kept profile, look for an `experience[]` entry whose `company.url` equals a competitor URL with an `endDate` on or before the current role's `startDate`. Record `joined_target` = the current role's `startDate`.
+7. **Signal C — migration language in posts.** `get_company_posts(url=<account url>, page=1, pageSize=50)` (free); read the next page only while the oldest post on the page is still inside the lookback window, up to 10 pages per account (all free). If the cap is reached before the window is covered, label Signal C "partially checked through <oldest publishedDate read>" in the headline, table and JSON; do not write "none found" and do not ask the user whether to continue below the cap. Match `title` against `migration_keywords` and competitor names; capture a ≤ 20-word quote with `publishedDate` and `url`, and say the match is on post previews (titles are truncated). Count a post only when the wording is about the account's own tooling or vendor ("we are migrating off…", "we replaced…"); posts promoting the account's own products, customer stories or events are not migration evidence — mention at most one as unscored context. Job postings are not available on v3 yet; do not infer them from `jobs.count` or from posts.
+8. **Score (0–100):**
    - A: new leader ≤ 30 days → 40, ≤ 60 → 30, ≤ 90 → 20.
    - B: each competitor alumnus in a relevant function → 15, or 10 if they joined before `lookback_days` (max 30).
-   - C: confirmed migration/competitor mention → 30; title-only keyword match → 10.
-   Window: ≥ 60 Open now, 30–59 Opening, < 30 Monitor.
-8. **Explain the window.** One sentence per account citing the signals and their dates. Never fabricate signals or fields; stamp every claim with its API date.
+   - C: post in window naming the competitor or using migration wording → 30; such a post older than the window but within 365 days → 10.
+   Window: ≥ 60 Open now, 30–59 Opening, < 30 Monitor. Signals not checked score 0 and are labeled "not checked", not "none found": no contacts supplied → "not checked"; contacts supplied but none passes the company-URL check for an account → A and B both "not checked (no supplied contact currently at this account)". A signal is "none found" only when every required check for it finished.
+9. **Explain the window.** One sentence per account citing the signals and their dates. Never fabricate signals, people or postings; stamp every claim with `startDate`, `publishedDate` or `meta.updatedAt`.
 
 ## Output Format
 
+If every account scores 0, do not rank: lead with one line saying no signals were found and what was and was not checked, then the table. Every signal cell carries its status (found, none found, not checked, partial).
+
 ```markdown
 ## Displacement Targets — vs. <competitor> — run 2026-12-15
-| Rank | Account | Score | Window | New leader (start) | Competitor alumni | Migration evidence |
-|---|---|---|---|---|---|---|
-| 1 | acme.com | 85 | Open now | VP Security, 2026-11-03 (42d) | 1 (ex-<competitor>, joined 2026-10) | "migrating off legacy SIEM" — posted 2026-12-04 |
-```
-
-```mermaid
-flowchart LR
-  A[New leader ≤ 90d] --> W{Switch window}
-  B[Competitor alumni joined] --> W
-  C[Migration language in jobs] --> W
+| Rank | Account | Score | Window | New leader (start) | Competitor alumni | Migration evidence (post) | Incumbent on file | Open jobs |
+|---|---|---|---|---|---|---|---|---|
+| 1 | acme.example | 85 | Open now | VP Security, 2026-11-03 (42d) | 1 (ex-<competitor>, joined 2026-10) | "migrating off our legacy SIEM" — 2026-12-04 | yes (products) | 12 |
 ```
 
 ```json
 {
-  "account": "acme.com",
   "run_date": "2026-12-15",
-  "signals": {
-    "new_leader": {"name": "", "title": "", "starts_at": "2026-11-03", "days_in_role": 42, "date_precision": "day"},
-    "competitor_alumni": [{"profile_url": "", "competitor": "", "joined_target": "2026-10"}],
-    "migration_evidence": [{"job_url": "", "quote": "", "posted_on": "2026-12-04", "seniority_level": "", "total_applicants": null}]
-  },
-  "score": 85,
-  "window": "Open now",
-  "credits_spent": 58
+  "credits_estimate": 6,
+  "credits_worst_case": 110,
+  "credits_spent": 6,
+  "not_available_on_v3": ["leader and alumni discovery by search", "job postings"],
+  "unassigned_contacts": [{"profile_url": "", "reason": ""}],
+  "accounts": [{
+    "account": "acme.example",
+    "company_url": "",
+    "signals": {
+      "new_leader": {"status": "found|none found|not checked|partial", "profile_url": "", "fullName": "", "title": "", "startDate": "2026-11-03", "days_in_role": 42, "date_precision": "day"},
+      "competitor_alumni": {"status": "found", "items": [{"profile_url": "", "competitor": "", "joined_target": "2026-10"}]},
+      "migration_evidence": {"status": "found", "posts_checked_through": "YYYY-MM-DD", "items": [{"post_url": "", "quote": "", "publishedDate": "2026-12-04"}]}
+    },
+    "context": {"incumbent_on_file": "products", "jobs_count": 12, "headcount_trend": "", "company_updatedAt": ""},
+    "score": 85,
+    "window": "Open now"
+  }]
 }
 ```
 
@@ -88,14 +97,18 @@ flowchart LR
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter (malformed URL or domain) — fix the input or skip that item and note it. Not charged. |
 | 401 | Bad or missing API key — stop; ask the user to reconnect. |
-| 403 | Out of credits — stop, return scored accounts so far with spend. |
-| 404 | Profile/company/job not found — skip that item, note it. |
+| 403 | Out of credits or no access — stop, return scored accounts so far with the summed `creditCost`. |
+| 404 | Company or profile not found — free; skip that item and note it. |
+| 409 | Fresh copy unavailable and stored copy older than `maxAgeSeconds` — retry later or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds`, and label the data with its age. Not charged. |
 | 429 | Back off and retry the same call (max 3 tries). |
-| 503 | Retry once, then mark the signal "unavailable" (not "absent"). |
-| Null lookup / empty list | Signal recorded as "none found"; no guessed people or dates. |
-| Profile fails company-URL post-filter | Drop it (same-name/subsidiary noise). |
-| Empty `job_functions` / null `apply_url` | Expected — ignore; rely on `job_description`. |
-| Unsorted Signal A page full, no recent leader | Offer the opt-in `sort_by="recently-joined"` re-run (+100); never run it silently. |
-| Combined `past_company_profile_url` + `current_company_profile_url` search rejected | Re-run with `past_company_profile_url` only, `page_size="3"`, and keep profiles currently at the account. |
-| Missing `starts_at` | Exclude from Signal A; list as "start date not returned". |
+| 5xx | Retry once, then mark the signal "unavailable" (not "absent"). |
+| No posts in window (window fully read) | Signal C "none found"; no guessed companies, people or dates. |
+| No contacts supplied | Signals A and B "not checked"; say person search is not available on v3 yet and ask for profile URLs. Do not guess URLs. |
+| Profile fails company-URL check | Drop it (left the account, same-name company or subsidiary). |
+| Contacts supplied but none passes the check for an account | A and B "not checked (no supplied contact currently at this account)", score 0. |
+| `experience` in `more`, not paged | That contact "not checked (experience list not read)". |
+| No or ambiguous domain match | "not found", or list the candidates and ask; no paid call. |
+| 10-page post cap reached inside the window | Signal C "partially checked through <date>". |
+| Missing or year-only `startDate` | Exclude from Signal A scoring; list as "start date not returned" or "start year only". |

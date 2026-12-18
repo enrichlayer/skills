@@ -1,21 +1,24 @@
 # Hiring Demand Map
 
-Measures and samples open roles for a keyword across a numeric `geo_id` (a sample of up to 10 postings) or a cohort of companies found by country/city/industry filters (at least 11 employees, headquartered in the chosen country), using Enrich Layer job tools. Job descriptions are cleaned of HTML and Markdown before scanning. To compare a named list of peer companies side by side, use `job-posting-benchmark`. Compensation is reported only when it appears verbatim in a job description.
+Ranks a cohort of companies by hiring activity. You supply the companies (profile URLs, domains, names, or a CSV export), or 1–3 seed companies whose similar companies form the cohort. For each company it reads the open posting count on the company profile (all roles, all locations), headcount and its growth over time, and — for free — recent company posts that mention your role keyword alongside hiring language. An optional region keeps only companies with an office there. Post mentions are reported as posts, not as job listings. To compare a few named peers side by side, use `job-posting-benchmark`.
 
 ## Example prompts
-- "How many remote data engineer roles were posted worldwide (geo_id 92000000) in the past week?"
-- "For fintech companies in London with 200–500 employees, map who is hiring account executives."
-- "Which German SaaS companies are hiring senior backend engineers, and do any job posts mention salary?"
+- "Here are 10 fintech domains — which are hiring hardest right now, and do any mention data engineers in their posts?"
+- "Start from acme.example and find similar companies that are growing headcount and have open postings."
+- "From this CSV of German SaaS accounts, rank the ones with an office in Berlin by open postings."
 
 ## Credit estimate
-- Geo-only query: ~2 credits (1 `enrich_job_search` page — a sample of ≤ 10 postings, `10+` when more pages exist), +2 per sampled `enrich_job_profile`.
-- 10-company cohort from an enriched search: ~70 credits including 5 sampled job profiles (`total_applicants`, `seniority_level`, `employment_type`, description).
-- `enrich_job_search` is retried once on 503; posting dates (`list_date`) are ISO `YYYY-MM-DD` strings.
+- 10 supplied companies: ~10 credits (1 per company profile; domain/name resolution and post scans are free).
+- 2 seeds grown to a 10-company cohort: ~12 credits.
+- Worst case if profiles must be fetched live: +9 each (up to 100 and 120 credits). Not-found companies and errors are free.
+- Optional: +1 per large company if you ask for headcount points that did not fit in the profile answer.
+- The estimate is quoted before running; the report shows the actual total.
+
+## On v3
+Works: open posting count per company, headcount growth, cohort growth from seeds, keyword hiring mentions in company posts. Needs user input: the company list or seeds, because job search and filtered company search are not available on v3 yet. Not available: postings by keyword or region, job titles and listings, applicant counts, and pay.
 
 ## Output preview
-| Company | Open roles | Demand | Latest list_date |
-|---|---|---|---|
-| Example Co | 10+ | High | 2026-12-11 |
-| Sample Ltd | 3 | Low | 2026-12-02 |
-
-Sampled listing: Senior Data Engineer @ Example Co — 48 applicants — "€85,000–€100,000" (JD text)
+| Company | Open postings (all roles) | Demand | Per 100 employees | Annual headcount growth | Keyword hiring posts (90 days) |
+|---|---|---|---|---|---|
+| Acme Example | 42 | High | 6.1 | +18% | 2 (latest 2026-12-09) |
+| Example CFO Labs | 3 | Medium | 1.2 | not on file | 0 |

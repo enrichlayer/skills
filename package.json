@@ -1,7 +1,7 @@
 {
   "name": "@enrichlayer/skills",
   "version": "1.0.0",
-  "description": "59 Enrich Layer skills for B2B enrichment, prospecting, org mapping, hiring intelligence, recruiting, RevOps, and inbound engineering.",
+  "description": "59 Enrich Layer skills on the v3 MCP tools for B2B enrichment, account research, prospect qualification, org mapping, hiring signals, recruiting, RevOps, and inbound engineering.",
   "license": "MIT",
   "type": "module",
   "keywords": [

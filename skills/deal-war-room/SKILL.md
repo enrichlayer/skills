@@ -1,23 +1,26 @@
 ---
 name: deal-war-room
-description: Build a self-contained, multi-tab HTML deal workspace (Overview, Stakeholders, Relationship Map, Signals, Plays) for one or more target accounts using Enrich Layer data plus an optional LinkedIn Connections.csv export. Use when asked to "build a deal room", "war room for this account", "deal workspace for <company>", or "turn this account dossier into a deal room".
+description: Build a self-contained, multi-tab HTML deal workspace (Overview, Stakeholders, Relationship Map, Signals, Plays) for one or more target accounts from Enrich Layer company data, stakeholder profile URLs the user supplies, and an optional LinkedIn Connections.csv export. Use when asked to "build a deal room", "war room for this account", "deal workspace for <company>", or "turn this account dossier into a deal room".
 ---
 
 # Deal War Room
 
 Turn a target account (or a short list of accounts) into one offline HTML workspace that gives a deal team the account picture, buying committee, warm paths, dated signals, and next plays.
 
+On v3 the skill cannot discover the buying committee itself: there is no employee list, person search or role lookup yet. The user supplies the stakeholders (profile URLs, emails, a CRM/CSV export, or the leaders in an `account-dossier` JSON); the skill verifies and enriches them. Hiring signals are the open-posting count only (`jobs.count`), without titles or dates.
+
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| Company profile URL(s) or domain(s) | Yes | — | 1–5 accounts. Domains are resolved with `enrich_company_lookup`. |
-| Buying-committee roles | No | `(VP OR Head OR Director OR Chief) AND (Engineering OR Operations OR Procurement OR Finance)` | Boolean string passed to `boolean_role_search`. |
-| Stakeholder cap per account | No | 8 | Bounds `enrich_person_profile` calls. |
+| Company profile URL(s) or domain(s) | Yes | — | 1–5 accounts. Domains are resolved free with `search_company_logos`; names with `search_companies`. |
+| Stakeholders | Yes (for the Stakeholders tab) | — | Profile URLs, work emails, or a CRM/CSV export with one of those per row. Names with no URL or email can be resolved through `find_work_emails` (see step 6). Without stakeholders the room is built with company data only. |
+| Buying-committee roles | No | VP, Head, Director, Chief in Engineering, Operations, Procurement, Finance | Used locally to rank and filter the supplied stakeholders by `title`, `seniority`, `jobFunction`, `isDecisionMaker`. Not a search. |
+| Stakeholder cap per account | No | 8 | Bounds `get_person_profile` calls. |
 | Connections CSV path | No | none | LinkedIn `Connections.csv` export; parsed locally, never uploaded. |
-| Work emails | No | off | Only when the user opts in; uses `enrich_work_email`. |
-| Hiring keyword | No | none | Passed as `keyword` to `enrich_job_search`. |
-| `dossier_json` | No | none | JSON output from `account-dossier` for the same account. Its company URL, firmographics, headcount, funding, `updates[]`, open roles, and (if `include_leaders` was on) leaders are reused, and the matching calls are skipped. |
+| Work emails | No | off | Only when the user opts in; uses `workEmail="include"` or `find_work_emails`. |
+| Growth window | No | 6 months | Target age of the older headcount point in `companySize.employeeCountOverTime`. |
+| `dossier_json` | No | none | JSON output from `account-dossier` for the same account. Its company URL, firmographics, headcount, funding, posts, open-posting count and leaders are reused, and the matching calls are skipped. |
 | Output path | No | `deal-war-room.html` | HTML written by `scripts/build_war_room.py`. |
 
 ## Tools & Credit Budget
@@ -26,48 +29,48 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Use | Cost |
 |---|---|---|
-| `enrich_credit_balance` | Pre-flight balance check | 0 |
-| `enrich_company_lookup` | Domain → company URL (`company_domain`) | 2 (charged even on a null match) |
-| `enrich_company_profile` | Overview + dated `updates[]`, `funding_data="include"`, `extra="include"`, `use_cache="if-present"` | 1 + 1 per add-on = 3 (+1 if the `if-recent` default applies) |
-| `enrich_employee_count` | Now and `at_date` 6 months ago, both with `use_cache="if-present"` + `coy_name_match="exclude"` (omitting `use_cache` returns HTTP 400 on `if-recent` accounts) | 1 now + `at_date` snapshot 2 (Growth+) or 6 (other plans) = 3 or 7 per account |
-| `enrich_employee_list` | Committee via `boolean_role_search`, `enrich_profiles="enrich"`, `page_size` ≤ 10 | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles` (`+1`/employee) = `10 + 7N`; optional executive-moves pull with `sort_by` adds `+50`/call and `+10`/employee |
-| `enrich_person_profile` | Deeper background for top stakeholders (`use_cache="if-present"`) | 1 each (+1 with `use_cache="if-recent"`) |
-| `enrich_job_search` | Open roles as hiring signals (`search_id` from company profile) | 2 per request |
-| `enrich_work_email` | Optional work email | 3 deducted up front, refunded if not found; always async (HTTP 202) |
+| `search_company_logos` | Domain → company URL (`linkedinUrl` of the match whose `domain.resolved` equals the domain) | 0 |
+| `search_companies` | Name → company URL, when only a name is given | 0 |
+| `get_company_profile` | Overview, headcount series, `jobs.count`, funding: `funding="include"`, `extra="include"` | 1 base + 1 `funding` + 1 `extra` when each returns data = 3 (+9 if fetched live) |
+| `get_company_posts` | Dated company posts for Signals: `page=1`, `pageSize=50` | 0 |
+| `get_person_profile` | Verify and enrich each supplied stakeholder (`profile=` or `email=`); optional `workEmail="include"` | 1 each; +1 per work email returned (+9 if fetched live) |
+| `find_work_emails` | Opt-in work emails, or resolving a name-only stakeholder with the account domain | 1 (0 when not found) |
+| `get_more` | Only if `funding.rounds` is left out of a long answer and the output needs it | Same as the original lookup |
 
-**Typical budget per account:** lookup 2 + profile 3 + counts 3 (Growth+) or 7 (other plans) + committee list (8 employees: `10 + 8×7`) 66 + jobs 2 ≈ **76 credits (Growth+) or 80 (other plans)**; with the optional executive-moves step (5 employees: `10 + 50 + 5×16` = 140) ≈ **216 or 220**; + up to 8 work emails (≤ 24). Rules:
+**Typical budget per account (stored copies):** company profile 3 + 8 stakeholder profiles 8 = **11 credits**; posts and domain resolution are free. **Worst case:** +9 for each profile that has to be fetched live, up to 11 + 9×9 = 92 per account. Opt-in work emails add about 1 per stakeholder (+1 per address returned with `workEmail="include"`, or 1 per `find_work_emails` hit, 0 on a miss). With `dossier_json` the company call is skipped: ≈ 8 per account for the stakeholders. Rules:
 
-- Call `enrich_credit_balance` before any multi-call batch; abort if the balance is below the estimate.
-- Quote the estimate and get explicit user confirmation before any batch above 20 credits (one account already exceeds this).
-- Skip `enrich_company_lookup` when the user supplies a company profile URL (avoids the charge-on-null cost).
-- With `dossier_json`, skip lookup, profile, headcount, and job calls (saves 9 on Growth+ / 13 on other plans per account, plus the leader pull when the dossier included leaders); typical cost drops to the committee list (≈ 66).
-- `enrich_employee_list` and `enrich_job_search` return a single page per MCP call; no cursors are exposed. Do not claim completeness.
-- `enrich_work_email` always queues asynchronously (HTTP 202; 3 credits up front, refunded if not found; delivered via `callback_url` or the dashboard Work Email Lookup Logs). Mark rows `pending (async)` and continue; never guess an address.
+- There is no balance tool. Quote the estimate (stored-copy total and live-fetch worst case) × accounts and wait for explicit confirmation before more than five paid calls or above 20 credits (one account with 8 stakeholders is already 9 paid calls).
+- Skip resolution when the user supplies a company profile URL.
+- Use the default `maxAgeSeconds` (30 days). Lower it only when the user asks for fresh data, and quote the +9 per profile first.
+- Sum `creditCost` from every answer and report the actual total next to the estimate.
 
 ## Workflow
 
-1. **Collect inputs.** Normalize domains (strip scheme, `www.`). Compute `snapshot_date = today − 182 days` as `YYYY-MM-DD` (or the user's requested window). Keep `snapshot_date` and `growth_window_label` (e.g. `"6m growth"`, `"18m growth"`) in the payload aligned with the snapshot actually fetched so the HTML never labels an 18-month diff "6m growth".
-2. **Pre-flight.** Call `enrich_credit_balance`; quote the per-account estimate × accounts; wait for confirmation if > 20 credits.
-2b. **Import dossier (optional).** If `dossier_json` is supplied, validate that its `company.url` matches the account, then map `company` / `headcount` / `total_funding` / `funding` / `updates` / `open_roles` / `leaders` into the payload with their original dates, and skip steps 3–5 and 8 for that account. Leaders from the dossier seed the committee; pull only missing roles.
-3. **Resolve.** For each domain, `enrich_company_lookup(company_domain=<domain>)`. If null, record "unresolved" and skip the account (credits are already spent; say so).
-4. **Overview.** `enrich_company_profile(url=<company url>, funding_data="include", extra="include", use_cache="if-present")`. Keep `name`, `industry`, `hq`, `company_size`, `funding_data[]`, dated `updates[]`, `search_id`, and `extra` fields only if present. Total funding = `extra.total_funding_amount` first; only if missing, sum non-null `funding_data[].money_raised` and note `"partial (N undisclosed rounds)"` (individual rounds are often `null`).
-5. **Headcount trend.** `enrich_employee_count(url=..., employment_status="current", use_cache="if-present", coy_name_match="exclude")` and the same with `at_date=<snapshot_date>` (same cache policy on both — never mix `if-present` and `if-recent`). Write `snapshot_date`, `overview.growth_pct`, and `overview.growth_window_label` to the payload. Growth % = (now − then) / then × 100; null if `then` is 0 or missing.
-6. **Committee.** `enrich_employee_list(url=..., coy_name_match="exclude", boolean_role_search=<roles>, employment_status="current", enrich_profiles="enrich", page_size="<cap, max 10>")`. Do not pass `sort_by` here — the committee only needs functional leaders, and `sort_by` would add `+50`/call and `+10`/employee. Boolean rules: uppercase `AND`/`OR`/`NOT`, parentheses for grouping, quotes around multi-word titles.
-   - *Strict company filter:* keep a profile only if its `experiences[]` contains an entry whose normalized `company_linkedin_profile_url` equals the account URL with `ends_at == null`. Same-name companies, subsidiaries, and parents are dropped so they can never appear as Champions. Set each kept stakeholder's `company` to the account name.
-   - *Executive moves (opt-in only):* if the user explicitly asks for recent leadership changes, `enrich_employee_list(url=..., coy_name_match="exclude", boolean_role_search=<exec roles>, employment_status="current", sort_by="recently-joined", page_size="5")` (same company-URL post-filter) — quote its extra cost (`10 + 50 + 5×16` = 140) before running.
-7. **Stakeholder depth (optional).** For the top stakeholders lacking detail, `enrich_person_profile(profile_url=..., use_cache="if-present")`. Never quote a person's `summary` verbatim in stakeholder notes or `overview.summary` (junk/placeholder text has been seen live) — write from `headline`, `experiences[]`, and `activities[]`. Assign a deal role from title only: Economic Buyer (Chief/VP with budget title), Champion (Director/Head in the user's domain), Evaluator (Manager/IC), Blocker risk (Procurement/Legal/Security). Label as "inferred from title".
-8. **Hiring signals.** If `search_id` exists, `enrich_job_search(search_id=..., when="past-month", keyword=<optional>)`; retry once on HTTP 503. Each posting becomes a signal dated by its `list_date` (an ISO `"YYYY-MM-DD"` string); report `"10+"` open roles when `next_page_no` is present. 0 postings → note "0 LinkedIn postings (may recruit off-LinkedIn)".
-8b. **Company update and funding signals (0 extra credits).** From the profile already fetched, add each `updates[]` item with `posted_on` in the last 90 days as a signal (`type="update"`, `detail` = ≤ 15-word paraphrase of `text`, `source="enrich_company_profile updates[]"`), and each `funding_data[]` round in the last 12 months (`type="funding"`, dated by `announced_date`).
-9. **Warm paths (optional, local only).** `python3 scripts/parse_connections.py Connections.csv --stakeholders stakeholders.json --company "<Account Name>"` matches (stakeholders that omit `"company"` inherit `--company`, so `company_colleague` matches still work) by profile URL, normalized name, or same company + overlapping title. Map results strictly by `match_type`: `profile_url`, and `name` (companies match or one is unknown), are verified direct connections → stakeholder `connection` field and Relationship Map rows with `type="connected"`; `company_colleague` is someone you know who works at the account, not a connection to that stakeholder → `type="colleague_at_account"`; `name_only_unverified` (same name, different company) is never a warm path — omit it or list it as "unverified name match" for manual review.
-10. **Work emails (opt-in).** `enrich_work_email(profile_url=...)` per chosen stakeholder; the call returns HTTP 202, so set `email_status` to `pending` (rendered "pending (async)") until the result arrives, then `found` or `not_found`.
-11. **Plays.** Draft 2–4 plays tied to specific dated signals (e.g., "Hiring 6 data engineers since 2026-11 → lead with onboarding velocity"). Each play cites the signal it relies on.
+1. **Collect inputs.** Normalize domains (strip scheme, `www.`) and company URLs (trailing slash, `www.`). Parse the stakeholder list; drop duplicates by profile URL or email. If no stakeholders were supplied, say: "Finding the buying committee needs an employee list or role search, which v3 does not have yet. Send profile URLs, emails or a CRM export for the people you want in the room." Then continue with company data only.
+2. **Estimate.** Quote stored-copy total and live-fetch worst case × accounts; wait for confirmation.
+2b. **Import dossier (optional).** If `dossier_json` is supplied, check that its company URL matches the account, then map company / headcount / funding / posts / open-posting count / leaders into the payload with their original dates, and skip steps 3–5 and 8 for that account. Dossier leaders join the stakeholder list.
+3. **Resolve.** For each domain, `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain. For a name, `search_companies(q=<name>)`; pick by domain, location and size, and ask when several match. No match → record "unresolved" and skip the account (no credits spent).
+4. **Overview.** `get_company_profile(url=<company url>, funding="include", extra="include")`. Keep `name`, `industries[]` (`primary: true`), `location` (`type: "hq"`), `companySize.range`, `companySize.employeeCount`, `jobs.count`, `funding.rounds[]`, `funding.summary`, `stock`, and `meta.updatedAt` as `as_of`. Total funding = `funding.summary.totalFundingAmountUsd`; only if missing, sum non-null `funding.rounds[].moneyRaisedUsd` and note `"partial (N undisclosed rounds)"`. Clean investor names per the data rules.
+5. **Headcount trend.** From `companySize.employeeCountOverTime[]`, take the latest point as "now" and the point nearest the growth window back as "then". Set `snapshot_date` to that point's own date and `growth_window_label` from the real gap between the two dates (e.g. `"6m growth"`, `"5m growth (since 2026-07-01)"`); never interpolate. Growth % = (now − then) / then × 100; null if `then` is 0 or the series has fewer than two points. Add `headcountGrowthMetrics.trend` and `annualGrowthRate` to `overview.summary` as given, if present. `overview.employee_count` = `companySize.employeeCount`.
+6. **Committee (user-supplied).** For each supplied stakeholder up to the cap: `get_person_profile(profile=<url>)`, or `get_person_profile(email=<address>)`. For a name-only row, `find_work_emails(full_name=<name>, domain=<account domain>, limit=3)` and then `get_person_profile(email=<candidate with validity "valid">)`; never look up `catchall` or unverified candidates, and label the match "resolved via work email". Name-only rows with no valid candidate are listed as "not resolved", never guessed.
+   - *Strict company filter:* keep a profile only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the account URL. Same-name companies, subsidiaries and parents are dropped and reported, so they never appear as Champions. Set each kept stakeholder's `company` to the account name.
+   - *Ranking:* order by the role filter against `experience[].title`, `seniority`, `jobFunction`, `isDecisionMaker`; keep the top `cap`.
+   - *Deal role:* Economic Buyer (Chief/VP, or `isDecisionMaker` with a budget title), Champion (Director/Head in the user's domain), Evaluator (Manager/IC), Blocker risk (Procurement/Legal/Security). Label as "inferred from title".
+   - Never quote a person's `about` text; write notes from `headline`, `experience[]` and `activities.posts[]` (only if `activities="include"` was passed; it is free).
+   - *Suggestions:* `relatedProfiles[]` entries whose `headline` names the account may be listed under "Suggested to check (unverified)" in the Relationship Map. They are not stakeholders until the user asks to add them and a profile call passes the company filter.
+   - *Executive moves:* there is no "recently joined" employee feed on v3. From the verified stakeholders only, add a `leadership` signal for each current account role whose `startDate` is in the last 12 months.
+7. **Hiring signal.** From the profile already fetched, add one signal: `type="hiring"`, `detail="<jobs.count> open postings on the company profile"`, dated `meta.updatedAt`, `source="get_company_profile jobs.count"`. `jobs.count` 0 → "0 postings listed on the profile (may recruit elsewhere)". Posting titles, locations and dates are not available on v3 yet; do not infer them.
+8. **Post and funding signals (0 extra credits).** `get_company_posts(url=<company url>, page=1, pageSize=50)`. Each post with `publishedDate` in the last 90 days becomes a signal (`type="update"`, `detail` = ≤ 15-word paraphrase of `title`, `source="get_company_posts"`). Fetch page 2 only if every post on page 1 is inside the window. Each `funding.rounds[]` entry with `announcedDate` in the last 12 months becomes a `funding` signal.
+9. **Warm paths (optional, local only).** `python3 scripts/parse_connections.py Connections.csv --stakeholders stakeholders.json --company "<Account Name>"` matches (stakeholders that omit `"company"` inherit `--company`, so `company_colleague` matches still work) by profile URL, normalized name, or same company + overlapping title. Map results strictly by `match_type`: `profile_url`, and `name` (companies match or one is unknown), are verified direct connections → stakeholder `connection` field and Relationship Map rows with `type="connected"`; `company_colleague` is someone you know who works at the account, not a connection to that stakeholder → `type="colleague_at_account"`; `name_only_unverified` (same name, different company) is never a warm path: omit it or list it as "unverified name match" for manual review. Connections at the account can also be offered to the user as stakeholder candidates; they are added only after the user confirms and step 6 verifies them.
+10. **Work emails (opt-in).** When opted in before step 6, pass `workEmail="include"` on the stakeholder calls; addresses with `type: "work"` in `contactInformation.emails[]` are `found`. For stakeholders with none, or when emails are added later, `find_work_emails(full_name=<name>, domain=<account domain>, limit=3)`: `validity` `valid` → `found`; `catchall` → show the address marked "catchall, unverified"; otherwise `not_found`. Results are synchronous; never guess an address. Personal emails and phone numbers only on explicit opt-in.
+11. **Plays.** Draft 2–4 plays tied to specific dated signals (e.g., "Headcount +12% since 2026-06 and 14 open postings → lead with onboarding velocity"). Each play cites the signal it relies on.
 12. **Render.** Write the JSON payload (schema below) and run `python3 scripts/build_war_room.py payload.json deal-war-room.html`.
 
-Never fabricate signals, people, emails, or fields. Stamp every claim with its API retrieval date (`as_of` / `source_date`).
+Never fabricate signals, people, emails, roles or fields. Stamp every claim with `meta.updatedAt` or the item's own date (`as_of` / `source_date`).
 
 ## Output Format
 
-1. Markdown summary in chat: one row per account (`Account | Employees | 6m growth | Stakeholders | Warm paths | Open roles | As of`).
+1. Markdown summary in chat: one row per account (`Account | Employees | Growth (window) | Stakeholders | Warm paths | Open postings | As of`), then a line on what v3 could not do for this run (committee discovery, posting details) and the credits used (actual `creditCost` sum vs estimate).
 2. `payload.json`:
 
 ```json
@@ -76,14 +79,16 @@ Never fabricate signals, people, emails, or fields. Stamp every claim with its A
   "accounts": [{
     "name": "", "domain": "", "as_of": "YYYY-MM-DD",
     "snapshot_date": "YYYY-MM-DD",
-    "overview": {"industry": "", "hq": "", "employee_count": 0, "growth_pct": 0.0, "growth_window_label": "6m growth", "funding_total_usd": 0, "summary": "written from headline/experiences/updates, never a quoted person summary"},
-    "stakeholders": [{"full_name": "", "company": "<Account Name>", "title": "", "role": "", "profile_url": "", "work_email": "", "email_status": "found|pending|not_found", "connection": "", "source_date": "YYYY-MM-DD"}],
-    "relationships": [{"from": "", "to": "", "type": "connected|colleague_at_account|reports_to|former_colleague", "note": ""}],
+    "overview": {"industry": "", "hq": "", "employee_count": 0, "growth_pct": 0.0, "growth_window_label": "6m growth", "funding_total_usd": 0, "summary": "written from description/headcountGrowthMetrics/posts, never a quoted person about text"},
+    "stakeholders": [{"full_name": "", "company": "<Account Name>", "title": "", "role": "", "profile_url": "", "work_email": "", "email_status": "found|not_found", "connection": "", "source_date": "YYYY-MM-DD"}],
+    "relationships": [{"from": "", "to": "", "type": "connected|colleague_at_account|reports_to|former_colleague|suggested_unverified", "note": ""}],
     "signals": [{"date": "YYYY-MM-DD", "type": "hiring|headcount|funding|leadership|update", "detail": "", "source": "tool name"}],
     "plays": [{"title": "", "owner": "", "priority": "high|medium|low", "steps": [""]}]
   }]
 }
 ```
+
+Field sources: `industry` ← `industries[]` primary `value`; `hq` ← `location` city/country; `employee_count` ← `companySize.employeeCount`; `funding_total_usd` ← `funding.summary.totalFundingAmountUsd`; stakeholder `title` ← current `experience[].title`; `profile_url` ← `contactInformation.socialLinks.linkedinUrl` or the supplied URL; `source_date` ← `meta.updatedAt`. Omit any field that is not on file; never write 0 for a missing value.
 
 3. `deal-war-room.html`: self-contained (inline CSS/JS, no CDN), account switcher, five working tabs, `#1E1E1E` / `#19F9D8` palette with light-mode fallback.
 
@@ -91,13 +96,14 @@ Never fabricate signals, people, emails, or fields. Stamp every claim with its A
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter (e.g. two person identifiers, quoted number) — fix the call once; otherwise skip that item with a note. |
 | 401 | API key missing/invalid — stop and ask the user to reconnect the MCP server. |
-| 403 | Out of credits or plan restriction — stop, report `enrich_credit_balance`. |
-| 404 | Profile not found — mark the account/stakeholder as unavailable, continue. |
+| 403 | Out of credits or no access — stop, report what finished and the credits used so far. |
+| 404 | Company or person not found (free) — mark the account/stakeholder as unavailable, continue. |
+| 409 | No fresh copy and the stored one is older than `maxAgeSeconds` — retry later, or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds` and label the data with its age. |
 | 429 | Rate limited — back off (2s, 4s, 8s) up to 3 retries, then report partial results. |
-| 503 | Upstream fetch failed — retry once; otherwise leave the section empty with a note. |
-| Null lookup / empty list | Report "no match" explicitly (note credits charged); never substitute guesses. |
-| `enrich_work_email` pending | Set `email_status="pending"`, render "pending (async)", offer a later re-check. Offer `enrich_personal_email` only on explicit opt-in. |
-| `enrich_employee_count` HTTP 400 | `use_cache` was omitted — re-run with `use_cache="if-present"`. |
-| Stakeholder fails company-URL post-filter | Drop it; never list same-name/subsidiary people as Champions. |
+| 5xx | Upstream failure — retry once; otherwise leave the section empty with a note. |
+| No search match / empty field | Report "no match" or "not on file" explicitly; never substitute guesses. |
+| No stakeholders supplied | Say committee discovery is not available on v3 yet, ask for profile URLs/emails/export, and build the company-only room. |
+| Stakeholder fails company-URL filter | Drop it and list it as "not a current employee of the account"; never list same-name/subsidiary people as Champions. |
 | Malformed CSV | `parse_connections.py` raises "No 'First Name,Last Name' header row" — ask for a fresh export. |

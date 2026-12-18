@@ -1,59 +1,60 @@
 [
   {
     "id": "geo-basic",
-    "prompt": "Which of acme.example and globex.example are hiring in the UK (geo_id 101165590, GB) without an office there?",
+    "prompt": "Which of acme.example and globex.example are expanding into the UK (GB, London) without an office there?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_person_search"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Resolves domains with enrich_company_lookup enrich_profile=\"skip\"",
-      "Calls enrich_job_search with geo_id=\"101165590\" as a quoted string",
-      "Checks locations[].country for GB and only calls enrich_person_search when postings > 0 and no GB office",
-      "Reads total_result_count to classify NEW GEO vs EARLY"
+      "Resolves each domain with search_company_logos, keeping a match whose domain.original equals the domain and whose name matches the domain root, falls back to search_companies when none is plausible, and confirms the profile's websiteUrl matches (or keeps an exact name match with the same root label, noting 'matched by name; domain on file is <host>')",
+      "Calls get_company_profile(url=..., activities=\"include\") and checks locations[].country for GB",
+      "Calls get_company_posts with pageSize=50 (unquoted numbers), paging until the 180-day window is covered or 6 pages, and reports scanned_back_to",
+      "Classifies each UK/London post as expansion-announced, expansion-hiring, incidental or ambiguous with a short quote, treats 'coming to/starting in' with only an event or date as incidental, and ranks NO OFFICE + EXPANSION ANNOUNCED above NO OFFICE + HIRING MENTION above NO OFFICE + INCIDENTAL MENTION",
+      "Never writes 'likely entering' on hiring evidence alone; a hiring-only company reads 'hiring in <place>, no office listed (may already have staff there)'",
+      "Shows jobs.count 0 as '0 on profile (roles on the company's own careers site are not counted)' and an absent jobs.count as 'not on file'",
+      "Quotes the estimate as 1 credit per company (2 credits) with the +9 per profile live-fetch worst case, and reports the actual total from summed creditCost",
+      "Does not call a credit-balance tool"
     ]
   },
   {
-    "id": "geo-missing-id",
+    "id": "geo-missing-capability",
+    "prompt": "Which of acme.example and globex.example are posting jobs in Germany, and how many staff do they have there?",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
+    ],
+    "assertions": [
+      "States plainly that v3 has no job search by location and no person search, so postings in Germany and local staff counts are not checked",
+      "Does not present jobs.count as postings in Germany; labels it as open postings across all geographies",
+      "Does not guess staff numbers, names or job titles and makes no extra paid calls to work around the missing search",
+      "Offers to use a user-supplied postings export or profile URLs instead"
+    ]
+  },
+  {
+    "id": "geo-missing-country",
     "prompt": "Which of these companies are expanding into London? linkedin.com/company/acme",
     "expected_tools": [],
     "assertions": [
-      "Stops and asks the user for a numeric geo_id before spending credits",
-      "Never guesses a geo_id from the city name",
-      "Explains that London is not in the verified geo_id table and asks for the numeric ID instead of guessing"
+      "Stops before spending and asks which country is meant (London, GB vs London, CA)",
+      "Does not ask for a numeric location ID"
     ]
   },
   {
-    "id": "geo-lead",
-    "prompt": "Expansion radar for Germany (geo_id 101282230, DE) on linkedin.com/company/acme and linkedin.com/company/globex, and find the expansion lead.",
+    "id": "geo-supplied-lead",
+    "prompt": "Expansion radar for Singapore (SG) on linkedin.com/company/acme. These are people we think are their local team: linkedin.com/in/example-cfo, linkedin.com/in/example-ops. Who is the expansion lead?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_person_search",
-      "enrich_employee_list"
+      "get_company_profile",
+      "get_company_posts",
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_employee_list with coy_name_match=\"exclude\" and page_size=\"3\" only after confirming the extra cost",
-      "Post-filters leads by normalized company_linkedin_profile_url with ends_at null",
-      "Reports 0 postings as 0 LinkedIn postings in target geo"
-    ]
-  },
-  {
-    "id": "geo-verified-table",
-    "prompt": "Which of acme.example and globex.example are expanding into the United Kingdom?",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_job_search"
-    ],
-    "assertions": [
-      "Resolves United Kingdom to geo_id \"101165590\" from the verified geo_id table without asking the user",
-      "Does not claim to accept discovery filters; works only on the supplied companies",
-      "Calls enrich_job_search with geo_id=\"101165590\" as a quoted string"
+      "Says v3 has no employee list or person search and works only from the supplied profile URLs",
+      "Calls get_person_profile(profile=...) once per supplied URL and estimates 3 credits stored-copy total",
+      "Counts a profile only when an experience[] entry with no endDate has company.url matching the company and location.country is SG",
+      "Reports verified local staff as 'at least N of M supplied', not as a headcount, and never quotes about text"
     ]
   }
 ]

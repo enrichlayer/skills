@@ -1,22 +1,22 @@
 ---
 name: talent-flow-report
-description: Analyze where a company's recent hires came from (feeder companies) and where recent leavers went (destination companies), optionally by department. Use when asked about "talent flow", "where do their people come from/go", "feeder companies", or "attrition destinations" for a company domain or LinkedIn company URL.
+description: Analyze where a company's recent hires came from (feeder companies) and where recent leavers went (destination companies), optionally by department, from a list of profile URLs the user supplies (v3 has no person search to find joiners and leavers). Use when asked about "talent flow", "where do their people come from/go", "feeder companies", or "attrition destinations" for a company domain or company profile URL.
 ---
 
 # Talent Flow Report
 
-Show a company's inbound feeders and outbound destinations from people who joined or left within a date window, found with person search and verified from each profile's `experiences[]`.
+Show a company's inbound feeders and outbound destinations from people who joined or left within a date window, verified from each profile's `experience[]`. **Reduced on v3:** v3 has no person search or employee list, so the skill cannot find joiners and leavers by itself. The user supplies the people (profile URLs from an ATS/HRIS export, CRM export, or a list they collected); the skill classifies each one, separates external hires from internal promotions, and aggregates the flows. Headcount context comes from `companySize.employeeCountOverTime` and `headcountGrowthMetrics`.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `company` | Yes | — | Domain (e.g. `example.com`) or LinkedIn company URL (skips the lookup) |
-| `company_name` | No | none | Improves resolution |
-| `country` | Yes | — | ISO alpha-2; required by `enrich_person_search` |
+| `company` | Yes | — | Domain (e.g. `acme.example`) or company profile URL (skips resolution) |
+| `company_name` | No | none | Helps pick the right match when resolving a name |
+| `people` | Yes | — | Profile URLs or usernames (pasted list or CSV/CRM export) of people believed to have joined or left. Optional `direction` column (`joiner` / `leaver`) is a hint only; every profile is classified from `experience[]` |
 | `window_months` | No | `12` | Movement window; `window_start = today − window_months` |
-| `sample_size` | No | `25` | People per direction (`page_size`, max `"50"`); every URL returned is enriched |
-| `department` | No | none | Unquoted grouped boolean for `current_role_title`, e.g. `engineer OR developer OR (site AND reliability)` |
+| `sample_size` | No | `25` | Max profiles looked up per direction hint (or 50 total for an unlabelled list); the rest are listed as not checked |
+| `department` | No | none | Keywords matched locally against `experience[].title` and `jobFunction`, e.g. `engineer, developer, site reliability` |
 
 ## Tools & Credit Budget
 
@@ -24,28 +24,30 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight |
-| `enrich_company_lookup` | 2 — **charges on 200 even on null match** | Domain → company URL (skipped for a URL input) |
-| `enrich_employee_count` | 1 with `use_cache="if-present"` (required — omitting it returns HTTP 400 on `if-recent` accounts) | Current headcount context |
-| `enrich_person_search` | 3 per URL returned; **URLs only** | Joiners (`current_company_profile_url` + `current_role_after`) and leavers (`past_company_profile_url` + `current_role_after`) |
-| `enrich_person_profile` | 1 with `use_cache="if-present"` (+1 under `if-recent`) | `experiences[]` for feeder/destination and hire-type verification |
+| `search_company_logos` | 0 | Domain → company profile URL (keep the match whose `domain.resolved` equals the domain) |
+| `search_companies` | 0 | Name → company profile URL when only a name is given |
+| `get_company_profile` | 1 (no sections needed) | `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count` for context |
+| `get_person_profile` | 1 per profile (no sections needed) | `experience[]` for feeder/destination and hire-type verification |
+| `get_more` | Same as the lookup that produced the cursor | Only if a profile's `experience[]` was left out of `data` |
 
-Estimate (default `sample_size=25`): 2 + 1 + joiners `25 × (3 + 1)` + leavers `25 × (3 + 1)` = **~203 credits**; `sample_size=50` → **~403**. A URL input saves 2. Confirm (> 20 credits).
+Not available on v3 yet: **person search and employee lists**. The step that found joiners (current employees with a role start in the window) and leavers (past employees with a new role in the window) cannot run. The skill does not guess names, open `relatedProfiles[]` as a substitute, or call extra paid lookups to discover people; it only analyses the list the user supplies. 404s and errors are free.
+
+Estimate (default 25 + 25 profiles, stored copies): company 1 + 50 profiles × 1 = **~51 credits**. Worst case if every record must be fetched live (+9 each): 51 × 10 = **~510**. 10 + 10 profiles → ~21 (worst case ~210). Profiles that turn out to be neither joiners nor leavers in the window are still charged. Quote the estimate and wait for confirmation (> 5 paid calls or > 20 credits).
 
 ## Workflow
 
-1. `enrich_credit_balance`; quote estimate; confirm.
-2. If a LinkedIn company URL was given, use it. Otherwise `enrich_company_lookup(company_domain=..., company_name=..., enrich_profile="skip")`. If null, stop (credit spent) and ask for the company URL.
-3. `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present", employment_status="current")` for context.
-4. **Joiners:** `enrich_person_search(country=<country>, current_company_profile_url=<url>, current_role_after=<window_start>, current_role_title=<department>, page_size="<sample_size>")` (omit `current_role_title` without a department). Report `total_result_count` as the joiner pool in the window.
-5. **Leavers:** `enrich_person_search(country=<country>, past_company_profile_url=<url>, current_role_after=<window_start>, current_role_title=<department>, page_size="<sample_size>")` — people who used to work at the company and started their current role inside the window. Report `total_result_count`.
-6. Enrich every returned URL: `enrich_person_profile(profile_url=..., use_cache="if-present")`. Normalize URLs (lowercase, strip protocol, `www.`, query, trailing slash) and clamp a future year-only `ends_at` (`{day: 31, month: 12, year: YYYY}`) to today, labelled `"approx (year-only)"`.
-   - **Joiners — external hire vs internal promotion:** keep only people with an active (`ends_at == null`) entry at the target URL whose `starts_at` ≥ `window_start`. If the experience immediately before it is also at the target URL, it is an **internal promotion** — count it separately and exclude it from feeders. Otherwise it is an **external hire** and that prior employer is the feeder.
-   - **Leavers — mandatory still-employed check:** drop anyone who still has ANY `experiences[]` entry at the target company URL with `ends_at == null` (internal movers appear in past-company results). Keep those whose target entry has `ends_at` ≥ `window_start`; the experience starting on/after that `ends_at` is the destination (or `unknown`).
-7. Aggregate counts per company; compute median days between previous end and new start; list titles moving.
-8. Summarise: top 3 feeders, top 3 destinations, net flow per company (joined-from − left-to), external hires vs internal promotions, and the window covered. State sample size vs `total_result_count` — results are a sample of the search order, not a census.
+1. Count the supplied profiles, dedupe them (normalize: lowercase, strip protocol, `www.`, query, trailing slash), cap at `sample_size` per direction, quote the estimate with the live-fetch worst case, and wait for confirmation. If no `people` list is given, say that v3 cannot find joiners and leavers yet and ask for one; do not continue with guessed people.
+2. If a company profile URL was given, use it. Otherwise `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; with only a name, `search_companies(q=<company_name>)` and say when several match. If nothing matches, stop (no credits spent) and ask for the company profile URL.
+3. `get_company_profile(url=<company_url>)` for context: `companySize.employeeCount`, the `employeeCountOverTime[]` points nearest `window_start` and today (show each point's own `date`; never interpolate), `headcountGrowthMetrics.annualGrowthRate` / `trend`, and `jobs.count` (posting count only, no titles).
+4. For each supplied profile: `get_person_profile(profile=<url>)`. Treat a year-only `endDate` as approximate and label it `"approx (year-only)"`; a year-only end in the current year counts as inside the window. Match the target by `experience[].company.url` (normalize trailing slashes and `www.`); same-name companies are a different company. If `meta.experienceRestrictedOn` is set, mark the person "work history hidden" and skip them.
+   - **Joiners — external hire vs internal promotion:** keep only people with an ongoing entry (no `endDate`) at the target URL whose `startDate` ≥ `window_start`. If the entry immediately before it is also at the target URL, it is an **internal promotion**: count it separately and exclude it from feeders. Otherwise it is an **external hire** and that prior employer (`company.name`, `company.url`) is the feeder.
+   - **Leavers — mandatory still-employed check:** drop anyone who still has ANY ongoing entry at the target URL (internal movers). Keep those whose latest target entry has `endDate` ≥ `window_start`; the entry starting on/after that `endDate` is the destination (or `unknown`).
+   - Anyone else (moved outside the window, never at the company) is listed as "outside window / no match", not counted.
+5. Apply `department` keywords locally to the target-company `title` / `jobFunction` (joiners) or the last target-company title (leavers).
+6. Aggregate counts per company; compute the median gap in days between previous end and new start (only where both dates have a month); list titles moving.
+7. Summarise: top 3 feeders, top 3 destinations, net flow per company (joined-from − left-to), external hires vs internal promotions, the window covered, and how many supplied profiles were checked, classified, or excluded. State that results reflect the supplied list, not a census of the company's movements. Report the actual credit total from summed `creditCost` next to the estimate.
 
-Never fabricate signals or fields; stamp every claim with its API date.
+Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the experience date.
 
 ## Output Format
 
@@ -61,15 +63,18 @@ Destinations:
 
 JSON:
 ```json
-{"company":{"url":"","domain":"","headcount":0},"window":{"from":"YYYY-MM","to":"YYYY-MM"},"feeders":[{"company":"","count":0,"titles":[]}],"destinations":[{"company":"","count":0,"titles":[]}],"net_flow":[{"company":"","net":0}],"sample_size":{"joiners":0,"leavers":0},"pool":{"joiners_total_result_count":0,"leavers_total_result_count":0},"hire_type":{"external":0,"internal_promotion":0},"api_date":"YYYY-MM-DD"}
+{"company":{"url":"","domain":"","employeeCount":0,"employeeCountOverTime":[{"date":"YYYY-MM-DD","value":0}],"headcountGrowthMetrics":{"annualGrowthRate":0,"trend":""},"jobsCount":0},"window":{"from":"YYYY-MM","to":"YYYY-MM"},"feeders":[{"company":"","companyUrl":"","count":0,"titles":[]}],"destinations":[{"company":"","companyUrl":"","count":0,"titles":[]}],"net_flow":[{"company":"","net":0}],"input":{"supplied":0,"checked":0,"joiners":0,"leavers":0,"outside_window":0,"not_found":0,"history_hidden":0},"hire_type":{"external":0,"internal_promotion":0},"not_available_on_v3":["person search","employee lists"],"credits":{"estimate":0,"worst_case":0,"actual":0},"updatedAt":"YYYY-MM-DD"}
 ```
 
 ## Error Handling
 
+- **No `people` list**: person search is not available on v3 yet — say so and ask for profile URLs or an export; do not search for or guess people.
+- **400**: bad parameter (e.g. malformed profile URL) — fix the input or skip that row and report it.
 - **401**: invalid key — stop.
-- **403**: insufficient credits — show balance; lower `sample_size`.
-- **Leaver still has an active entry at the company**: drop it — internal move, not a departure.
-- **404**: company not found — ask for company profile URL.
+- **403**: out of credits or no access — stop, report what finished and the credits used so far.
+- **404**: company or profile not found (free) — ask for the company profile URL, or list the person as not found.
+- **409**: fresh copy unavailable and the stored one is older than `maxAgeSeconds` — retry later or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds`, and label the data with its age (not charged).
 - **429**: back off 2s/4s/8s.
-- **503**: retry once after 10s; else partial report.
-- **Null lookup / empty list**: say so plainly; do not infer flows from missing data.
+- **5xx**: retry once after 10s; else partial report.
+- **Leaver still has an ongoing entry at the company**: drop it — internal move, not a departure.
+- **Empty `experience[]` / no match**: say so plainly; do not infer flows from missing data.

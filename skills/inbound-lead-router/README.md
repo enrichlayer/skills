@@ -1,35 +1,40 @@
 # Inbound Lead Router
 
-Send every inbound signup to the right team. Free/disposable emails are filtered at 0 credits; corporate domains are resolved with Enrich Layer and scored against a declarative `rules.json`. An optional qualification mode identifies the person behind each business email and tiers leads `HOT` / `WARM` / `NURTURE`.
+Send every inbound signup to the right team. Free and disposable emails are filtered locally at 0 credits; corporate domains are resolved to a company for free, profiled with Enrich Layer, and scored against a declarative `rules.json`. An optional qualification mode identifies the person behind each business email and tiers leads `HOT` / `WARM` / `NURTURE`.
 
 ## Example prompts
 
 - "Route these 30 trial signups into Enterprise, Mid-Market, or Self-Serve."
 - "Using our rules file, assign today's demo requests to reps round-robin."
-- "Give me a TypeScript router I can run in our signup webhook."
 - "Qualify these 60 signups and tell me which are HOT for sales."
 
 ## Credit estimate
 
-- 3 credits per unique corporate domain (enriched company lookup)
-- +3 per company only when funding is actually needed to decide its segment (`funding_data="include"` + `extra="include"`, `use_cache="if-present"` → 6 total per such domain), or +4 under the `if-recent` default. Funding is fetched lazily: a domain already matched by a headcount rule never triggers it
-- +4 per identified person in qualification mode (`enrich_reverse_email`, 0 on null)
-- 30 signups, 22 unique corporate domains, 4 funding checks → 22×3 + 4×3 = 78 credits (~82 under `if-recent`)
+- 0 for free, disposable and malformed emails, and for domain → company resolution (`search_company_logos`)
+- 1 per unique company (`get_company_profile`)
+- up to +3 per company only when funding is actually needed to decide its segment (`funding="include"`, `extra="include"`; each section charges 1 only when it returns data). A company already matched by a headcount rule never triggers it
+- 1 per unmatched domain checked with `validate_email` (optional, run first); undeliverable or disposable addresses are finished there
+- 0 for the `search_companies` name fallback on unresolved or hosting domains (e.g. notion.so); +1 only to confirm a candidate whose search-result domain matches the email domain or is absent (mismatches are flagged as `possible_company`, not paid for)
+- 1 per identified person in qualification mode (`get_person_profile(email=...)`, 0 on 404)
+- 30 signups, 22 corporate domains (20 resolve to a company, 2 don't), 4 funding checks → 20×1 + 4×3 + 2×1 = **34 credits** from stored copies. Worst case, if all 20 companies need a live fetch: +9 each → 214 credits.
+
+The skill quotes the estimate and waits for confirmation above 20 credits, then reports the actual total from each answer's `creditCost`.
 
 ## Output preview
 
 | Email | Company | Headcount | Segment | Owner | Rule |
 |---|---|---|---|---|---|
-| li@orbitpay.com | OrbitPay | 1,240 | Enterprise | maya@yourco.example | enterprise-headcount |
-| ops@tinyforge.io | TinyForge | 18 | Self-Serve | queue:self-serve | default |
+| li@orbitpay.example | OrbitPay | 1,240 | Enterprise | maya@yourco.example | enterprise-headcount |
+| ops@tinyforge.example | TinyForge | 18 | Self-Serve | queue:self-serve | default |
 
-Live behaviors handled by the router:
+Behaviors handled by the router:
 
-- The disposable check is rate limited (~2 calls / 30s): known free/disposable domains are classified locally and cached per domain; on HTTP 429 the check **fails open** so corporate signups still get enriched.
-- Total funding uses `extra.total_funding_amount` first, falling back to summing non-null `funding_data[].money_raised`.
+- Known free/disposable domains are classified locally and cached per domain; unknown domains that don't resolve to a company can be checked with `validate_email`, which fails open on HTTP 429.
+- Total funding uses `funding.summary.totalFundingAmountUsd` first, falling back to summing non-null `funding.rounds[].moneyRaisedUsd`.
 - Malformed emails are rejected before any API call; rules are validated on load.
-- On HTTP 403 (out of credits) the batch returns the rows already paid for, and marks the rest `enrichment_error`.
-- Pass `roundRobinState` (persisted per-segment cursor) for fair rotation across serverless instances.
-- Runs directly on Node 26 `node --strip-types`.
+- On HTTP 403 (out of credits) the batch returns the rows already paid for and marks the rest `enrichment_error`.
+- Pass a persisted round-robin cursor for fair rotation across serverless instances.
 
-Snippets: `snippets/router.ts` (implementation) and `snippets/rules.json` (editable rules).
+**On v3:** routing, funding checks and person identification by email all work. Finding other people at a lead's company (person search, role lookup) is not available yet; supply their profile URLs instead. There is no credit-balance check, so the skill quotes an estimate instead.
+
+Rules: `snippets/rules.json` (editable).

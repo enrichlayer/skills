@@ -1,76 +1,102 @@
 ---
 name: partner-ecosystem-finder
-description: Finds agencies, consultancies, systems integrators, and tech partners actively hiring around an ecosystem keyword with Enrich Layer — discovers candidates by firmographics or expands from seed partners' similar companies, proves ecosystem activity with live job postings, and optionally surfaces Partnerships/Alliances contacts. Use when the user says "find partners in the HubSpot ecosystem", "which SIs are hiring Snowflake consultants", or "build a channel partner list".
+description: Ranks agencies, consultancies, systems integrators, and tech partners around an ecosystem keyword with Enrich Layer — expands seed partners via similarCompanies or checks a user-supplied company list, proves ecosystem focus from profile text, categories, website technologies and recent posts, adds the open-job count as a hiring signal, and optionally verifies user-supplied Partnerships/Alliances contacts. Use when the user says "find partners in the HubSpot ecosystem", "which of these SIs work with Snowflake", or "build a channel partner list from our seed partners".
 ---
 
 # Partner Ecosystem Finder
 
-Build a ranked list of channel / SI / agency partners whose current hiring proves they work in your ecosystem.
+Build a ranked list of channel / SI / agency partners whose profiles and recent posts show they work in your ecosystem.
+
+Reduced scope on v3: job search, filtered company search and employee lists are not available on v3 yet. Candidates come from seed partners' `similarCompanies[]` or a company list the user supplies (names, domains or URLs); ecosystem proof comes from the keyword in profile text, categories, website technologies and recent posts; hiring is shown as `jobs.count` (all open postings, not filtered by keyword, no titles). Contacts are verified only from profile URLs the user supplies.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `ecosystem_keyword` | Yes | — | Platform or category used as the job `keyword`, e.g. `Salesforce`, `Snowflake`. |
-| `industry` | No | — | e.g. `IT Services and IT Consulting`. |
-| `specialities` / `description` | No | — | Keyword filters for company search. |
-| `country` | No | — | ISO alpha-2. |
-| `seed_partners` | No | — | Known partner LinkedIn company URLs to expand via `similar_companies[]`. |
-| `employee_count_min` | No | `"11"` | Drops 2–10 person shells. |
-| `max_companies` | No | `"10"` | Search `page_size` (≤ 25). |
-| `include_contacts` | No | `false` | Opt-in Partnerships/Alliances contacts. |
-| `find_email` | No | `false` | Opt-in work emails for contacts. |
+| `ecosystem_keyword` | Yes | — | Platform or category matched against profiles and posts, e.g. `Salesforce`, `Snowflake`. |
+| `seed_partners` | One of these two | — | Known partner company URLs to expand via `similarCompanies[]`. |
+| `candidate_companies` | One of these two | — | User-supplied list (names, domains or company URLs, or a CSV/CRM export). Replaces firmographic search, which v3 does not have yet. |
+| `keyword_aliases` | No | — | Extra ecosystem terms, e.g. `Dreamforce`, `AppExchange`, `Agentforce`. Without this input, match only `ecosystem_keyword`; do not add aliases yourself. |
+| `country` | No | — | ISO alpha-2; drops `similarCompanies` candidates by HQ `location.country`. User-supplied rows are labelled, not dropped (see step 2). |
+| `employee_count_min` | No | `11` | Drops 2–10 person shells, using `companySize.range` or `employeeCount`. |
+| `max_companies` | No | `10` | Candidates to profile. |
+| `contact_profiles` | No | — | Partnerships/Alliances profile URLs per partner, supplied by the user. |
+| `find_email` | No | `false` | Opt-in work emails for supplied contacts. |
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`. Every parameter value is passed as a string.
+All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, sections as `"include"`.
 
 | Step | Tool | Credits |
 |---|---|---|
-| 1 | `enrich_credit_balance` | 0 (lags 5–30s) |
-| 2 | `enrich_company_search(enrich_profiles="enrich")` | 3 per URL + 1 per enriched result → 4 × C |
-| 2 | `enrich_company_profile(use_cache="if-present")` per seed | 1 per seed |
-| 3 | `enrich_company_profile(use_cache="if-present")` when `search_id` is missing | 1 per candidate |
-| 4 | `enrich_job_search` | 2 per company (single page per call) |
-| 5 | `enrich_employee_list(coy_name_match="exclude", boolean_role_search=..., enrich_profiles="enrich", page_size="3")` (opt-in) | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `enrich_profiles` (`+1`/employee) → ≤ 31 per partner |
-| 5 | `enrich_work_email` (opt-in) | 3 per contact up front, refunded if not found; async |
+| 2 | `search_companies(q=...)` / `search_company_logos(q=...)` to resolve user-supplied names or domains | 0 |
+| 2 | `get_company_profile(url=..., activities="include")` per seed | 1 per seed |
+| 3 | `get_company_profile(url=..., activities="include")` per candidate | 1 per candidate |
+| 4 | `get_company_posts(url=..., page=1, pageSize=50)` (optional deeper post scan) | 0 |
+| 5 | `get_person_profile(profile=...)` per supplied contact (opt-in) | 1 per contact |
+| 5 | `workEmail="include"` on that call when `find_email=true` | +1 per work email returned |
+| 5 | `find_work_emails(full_name=..., domain=..., limit=3)` fallback | 1 (0 when not found) |
 
-- Example: 10 candidates via search, no contacts = `40 + 0–10 + 20` = **60–70 credits** (~6–7 per partner). Contacts add ≤ 31 per partner.
-- `sort_by` is never used (it adds `+50`/call `+10`/employee). Confirm with the user when worst case > 20 credits.
+- `activities` is free; no paid sections are requested. 404s and errors are free.
+- Example: 2 seeds + 10 candidates, no contacts = `2 + 10` = **12 credits** from stored copies (~1 per partner). Worst case if every profile is fetched live: +9 each = **120 credits**.
+- User-supplied list of 10 companies = **10 credits** (worst case 100). Contacts add 1 each, up to 3 with email lookup.
+- There is no credit-balance tool. Quote the estimate and wait for confirmation before more than five paid calls or above 20 credits.
 
 ## Workflow
 
-1. **Pre-flight:** `enrich_credit_balance()`; quote best/worst case and confirm.
-2. **Discover candidates** (either or both):
-   - `enrich_company_search(industry="<industry>", specialities="<specialities>", description="<description>", country="<country>", employee_count_min="11", page_size="<max_companies>", enrich_profiles="enrich")`. Post-filter on `hq.country == country` (search can return companies headquartered elsewhere): drop mismatched rows before any job search and report `"dropped N rows: HQ outside <country>"`. Graph candidates from seeds are not country-filtered unless the user asks.
-   - Per seed: `enrich_company_profile(url="<seed_url>", use_cache="if-present")`; collect unique normalized `similar_companies[].link` (use `.link`, not `.url`). Drop seeds themselves and duplicates.
-3. **Ensure `search_id`:** for any candidate lacking it, `enrich_company_profile(url="<company_url>", use_cache="if-present")`.
-4. **Ecosystem hiring proof:** `enrich_job_search(search_id="<search_id>", keyword="<ecosystem_keyword>", when="past-month")` per candidate. Retry once on 503. Show `10+` when `next_page_no` is present. Parse ISO `list_date`. Report `0` as `0 LinkedIn postings (may recruit off-LinkedIn)`. Rank active ecosystem hirers first, then by posting count and recency.
-5. **Opt-in contacts (`include_contacts=true`):** confirm cost, then `enrich_employee_list(url="<company_url>", coy_name_match="exclude", employment_status="current", boolean_role_search='Partnerships OR Alliances OR "Channel" OR "Business Development" OR Founder', enrich_profiles="enrich", page_size="3")`. Strictly post-filter: keep only people whose `experiences[]` has an entry with normalized `company_linkedin_profile_url` equal to the partner URL and `ends_at == null`. Never quote `summary`. If `find_email=true`, `enrich_work_email(profile_url="<url>")` → `pending (async)`.
-6. Stamp all claims with API dates; never fabricate.
+1. **Pre-flight:** quote the stored-copy estimate and the live-fetch worst case; wait for confirmation.
+2. **Collect candidates** (either or both):
+   - Per seed: `get_company_profile(url="<seed_url>", activities="include")`; collect unique normalized `similarCompanies[].url` (normalize trailing slashes and `www.`). Drop the seeds themselves and duplicates. These are suggestions, not verified partners: each is profiled in step 3 before ranking.
+   - User list: resolve domains with `search_company_logos(q="<domain>")`, keeping matches whose `domain.resolved` equals the domain. When several pages share the domain, prefer the exact company-name match, then the highest `employeeCount`, and note `N other pages share this domain (regional/subsidiary), not profiled`. On a miss or a name-only row, try `search_company_logos(q="<name>")`, then `search_companies(q="<name>")`; accept a match only if the name and industry or size are plausible, and say when several match. Never guess a domain or URL; if still unresolved, report `unresolved — supply company URL (1 credit)`.
+   - Pre-filter on the free `employeeCount` before any paid call and report `"dropped N rows: below <employee_count_min> employees"`. The `country` HQ drop applies only to `similarCompanies` candidates (`"dropped N similar companies: HQ outside <country>"`). A user-supplied row whose HQ is elsewhere is kept and profiled within budget, labelled `HQ outside <country> (<HQ country>)`, with any same-domain in-country pages from the free search listed as alternatives (e.g. `Accenture Song, New York`). Drop such rows only if the user asks for strict exclusion.
+   - Firmographic discovery (industry, specialities, size, country filters) is not available on v3 yet. If the user gives only filters and no seeds or list, say so and ask for seed partners or a company list; do not guess company names.
+3. **Profile candidates:** `get_company_profile(url="<company_url>", activities="include")` for up to `max_companies`. Drop rows whose `companySize.range` max is below `employee_count_min`, and `similarCompanies` candidates whose HQ `location.country` (entry with `type: "hq"`) differs from `country`; label (do not drop) user-supplied rows as in step 2. Report counts.
+4. **Ecosystem proof** (case-insensitive match on `ecosystem_keyword`; `keyword_aliases` hits are labelled `alias match`):
+   - Profile text: `description`, `tagline`; tags: `specialties[]`, `categories[].name`, `industries[].value`.
+   - Website: `technologies.items[].name` (shows the company's own site runs the platform; weaker than a services claim).
+   - Posts: `activities.posts[].title` with `publishedDate` in the last 90 days. For finalists with no hit in the 10 newest posts, optionally `get_company_posts(url="<company_url>", page=1, pageSize=50)` (free). Titles are truncated excerpts, so report a miss as `no keyword in post excerpts (N scanned, <oldest>–<newest date>)`, never as "no posts mention it".
+   - Hiring: `jobs.count` is all open postings on the profile. It is not filtered by keyword and carries no titles; show it as `N open jobs (all roles)`. 0 means none listed there; the company may recruit elsewhere. Keyword-filtered job search is not available on v3 yet.
+   - Rank by tier, using the highest tier a company reaches:
+
+     | Tier | Evidence | `Evidence tier` label |
+     |---|---|---|
+     | 1 | Keyword in `tagline` or `description` plus keyword posts in the last 90 days | Strong |
+     | 2 | Keyword in `tagline` or `description` only | Strong |
+     | 3 | Keyword posts in the last 90 days only | Moderate |
+     | 4 | Keyword only in `specialties[]`, `categories` or `industries` tags | Weak |
+     | 5 | `technologies` only | Weak |
+     | 6 | None — `no ecosystem evidence on file` | None |
+
+     An alias-only hit counts one tier lower than the same exact-keyword hit. Within a tier, order by latest matching post date, then `jobs.count`.
+5. **Opt-in contacts:** employee lists and role lookup are not available on v3 yet, so the skill does not search for Partnerships/Alliances people. If the user supplies `contact_profiles`, confirm cost, then `get_person_profile(profile="<url>")` (add `workEmail="include"` when `find_email=true`). Keep only people with an `experience[]` entry with no `endDate` whose normalized `company.url` equals the partner URL. Never quote `about`. If no work email comes back, `find_work_emails(full_name="<fullName>", domain="<partner domain>", limit=3)`; only `valid` is confirmed, `catchall` is labelled as such. Without supplied URLs, report `contacts: not available on v3 yet — supply profile URLs`.
+6. Stamp every fact with `meta.updatedAt` or the post's `publishedDate`; never fabricate. Report the actual total from the summed `creditCost`.
 
 ## Output Format
 
-| Rank | Partner | Size | Country | Source (search / similar to seed) | Ecosystem postings (past month) | Latest posting | Contact |
-|---|---|---|---|---|---|---|---|
+Always show the table. Each keyword post is a linked title with its date, e.g. `[Proud Salesforce Summit partner…](<url>) (2026-12-07)`. Include the Contact column only when `contact_profiles` were supplied; otherwise replace it with one line: `Contacts: not requested (supply profile URLs to verify)`. List unresolved rows and same-domain notes below the table.
 
-JSON:
+| Rank | Partner | Size | Country | Source (list / similar to seed) | Evidence tier | Ecosystem evidence | Latest keyword post | Open jobs (all roles) | Contact |
+|---|---|---|---|---|---|---|---|---|---|
+
+Emit the JSON only when the user asks for an export or the input was a CSV/CRM file:
 
 ```json
-{"ecosystem_keyword": "", "partners": [{"name": "", "linkedin_url": "", "website": "", "company_size": "", "country": "", "source": "search|similar:<seed>", "ecosystem_postings": "0|N|10+", "latest_list_date": "YYYY-MM-DD", "sample_titles": [], "contacts": [{"name": "", "title": "", "profile_url": "", "work_email": {"status": "not_requested|pending (async)|found|not_found", "value": null}}], "as_of": "YYYY-MM-DD"}], "credits_used": 0}
+{"ecosystem_keyword": "", "partners": [{"name": "", "url": "", "websiteUrl": "", "companySize": {"range": [0, 0]}, "country": "", "source": "list|similar:<seed>", "hq_note": "", "evidence_tier": "Strong|Moderate|Weak|None", "evidence": {"profile_text": [], "technologies": [], "keyword_posts": [{"title": "", "url": "", "publishedDate": "YYYY-MM-DD"}]}, "jobs_count": "N|not on file", "contacts": [{"fullName": "", "jobTitle": "", "profile_url": "", "work_email": {"status": "not_requested|valid|catchall|not_found", "value": null}}], "as_of": "<meta.updatedAt>"}], "not_available_on_v3": ["keyword job search", "filtered company search", "employee list"], "credits_estimated": 0, "credits_used": 0}
 ```
 
 ## Error Handling
 
 | Case | Action |
 |---|---|
-| All search rows dropped by HQ filter | Report the count; suggest seeds or a narrower `description`. |
+| 400 | Bad parameter — fix the call (URL format, `pageSize` ≤ 50); not charged. |
 | 401 | Invalid key — reconnect; nothing spent. |
-| 403 | Out of credits — stop and return ranked partners so far. |
-| 404 | Company missing — drop and note. |
+| 403 | Out of credits or no access — stop and return ranked partners so far with credits used. |
+| 404 | Company or person not found (free) — drop and note. |
+| 409 | Fresh copy unavailable — retry later or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds`; label data with its age. Not charged. |
 | 429 | Back off 2s/4s/8s, max 3 retries. |
-| 503 on `enrich_job_search` | Retry once; then mark `unknown (503)`. |
-| 0 postings | `0 LinkedIn postings (may recruit off-LinkedIn)`; rank lower, do not drop. |
-| Empty company search | Suggest relaxing `specialities` / `description` or adding `seed_partners`. |
-| No contact after post-filter | Report `no partnerships contact found`. |
-| `enrich_work_email` HTTP 202 | `pending (async)`; never guess addresses. |
+| 5xx | Retry once; then mark the row `unknown (5xx)`. |
+| Only filters given, no seeds or list | Say filtered company search is not available on v3 yet; ask for seeds or a company list. |
+| All rows dropped by HQ or size filter | Report the counts; suggest other seeds or a wider list. |
+| `jobs.count` 0 or missing | `0 open jobs listed (may recruit elsewhere)` or `not on file`; rank lower, do not drop. |
+| No supplied contact passes the current-role check | Report `no current partnerships contact in supplied URLs`. |
+| Email candidate `catchall` / not found | Label `catchall (unconfirmed)` / `not_found`; never guess addresses. |

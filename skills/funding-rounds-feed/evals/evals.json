@@ -1,72 +1,66 @@
 [
   {
-    "id": "funding-feed-market",
+    "id": "funding-feed-market-no-list",
     "prompt": "Funding feed: US fintech Seed and Series A rounds announced between 2024-07-01 and 2025-06-30.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile"
-    ],
+    "expected_tools": [],
     "assertions": [
-      "Calls enrich_credit_balance first and quotes about 50 credits per page of 10 companies before spending",
-      "Calls enrich_company_search with industry, country=\"US\", funding_raised_after=\"2024-07-01\", funding_raised_before=\"2025-06-30\", and a quoted page_size, without enrich_profiles=\"enrich\"",
-      "Calls enrich_company_profile with funding_data=\"include\" and use_cache=\"if-present\" per company",
-      "Drops companies whose hq.country is not US and lists them in an excluded footnote",
-      "Outputs one row per funding round, sorted by announced_date descending, keeping only rounds inside the window",
-      "Strips Unicode Cf characters from investor names, never merges two records only because both have empty investor lists, and sets type strictly from investor_list[].type",
-      "Shows a most-active-investors rollup and never labels any investor as lead",
-      "Buckets funding_type case-insensitively so Seed Round, SEED and SEED+ count as Seed and Early Stage VC (Series A) counts as Series A, while showing the raw funding_type",
-      "Lists in-window Venture Round / LATE VC / Later Stage VC rows in a separate stage-not-specified table instead of dropping them",
-      "Merges a stage-unspecified record within 7 days of a labelled round into one row, keeping the non-null money_raised",
-      "Reads the next page token from the next_page URL and reports spent credits as the sum of per-call charges, not a balance difference",
-      "Warns that a broad early-stage market search returns mostly later-stage companies and offers founded_after_year or total_raised_max as labelled trade-offs"
-    ]
-  },
-  {
-    "id": "funding-feed-investor-filter",
-    "prompt": "German climate tech companies that raised rounds of $10M or more in 2024 \u2014 only the rounds Example Ventures was in.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile"
-    ],
-    "assertions": [
-      "Passes funding_amount_min=\"10000000\" to enrich_company_search as a total-raised floor and does not pass a round size maximum as funding_amount_max",
-      "Applies the 10M round-size filter to money_raised and lists undisclosed-amount rounds separately instead of counting them as in range",
-      "Applies the investor filter to cleaned investor_list[] names after alias normalization",
-      "States that the investor filter covers only the scanned companies because Enrich Layer cannot search rounds by investor",
-      "If no kept round includes the investor, says so with the number of companies scanned and shows the unfiltered feed"
+      "Says plainly that v3 cannot search companies by industry, location, or funding date yet",
+      "Asks for a company list, CSV/CRM export, or 1-5 seed companies instead of producing a market feed",
+      "Does not guess company names or make any paid call to work around the missing search",
+      "Does not claim the result would cover the whole US fintech market"
     ]
   },
   {
     "id": "funding-feed-recent-watchlist",
     "prompt": "What rounds did these companies raise in the last 18 months? acme.example, globex.example, initech.example, hooli.example",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Uses watchlist mode because the funding search index lags live profiles by about 12 months",
-      "Quotes 16 credits (4 lookups at 2 plus 4 profiles at 2) before spending",
-      "Resolves domains with enrich_company_lookup(enrich_profile=\"skip\") and never retries a null match",
-      "Labels null money_raised as undisclosed and empty investor_list[] as investor list undisclosed",
-      "Lists rounds without announced_date as undated and keeps them out of the window",
-      "Checks each profile website against the input domain and flags a name mismatch instead of silently trusting the lookup",
-      "Shows N of M listed when number_of_investor exceeds the listed investors",
-      "Reads funding_data from the full profile response and never reports no funding on file from a truncated response"
+      "Resolves each domain with search_company_logos(q=<domain>) at 0 credits and keeps only a match whose domain.resolved equals the domain",
+      "Quotes 8 credits (4 profiles at 2) and the live-fetch worst case of 44 before any paid call, without checking a credit balance",
+      "Calls get_company_profile(url=..., funding=\"include\") per company with no activities, extra, or other sections",
+      "Labels a missing moneyRaisedUsd as undisclosed and a missing investors[] as investor list undisclosed",
+      "Lists rounds without announcedDate as undated and keeps them out of the window",
+      "Checks each profile domain against the input domain and flags a name mismatch instead of silently trusting the match",
+      "Shows N of M listed when investorsCount exceeds the listed investors",
+      "Marks lead investors only from isLead: true",
+      "Reports spent credits as the sum of creditCost"
     ]
   },
   {
-    "id": "funding-feed-recent-market-warning",
-    "prompt": "Show me every Series A in UK SaaS from the last 3 months.",
+    "id": "funding-feed-export-investor-filter",
+    "prompt": "Here's my CRM export of 20 German climate tech accounts (domains in column B). Which raised rounds of $10M or more in 2024, and only the rounds Example Ventures was in?",
     "expected_tools": [
-      "enrich_credit_balance"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Warns before spending that market mode will likely return nothing for a window ending less than 12 months ago because of the search index lag",
-      "Offers watchlist mode or an older window instead of reporting that no rounds happened",
-      "If an empty search is run anyway, reports index lag possible rather than no matches"
+      "Quotes 40 credits (20 profiles at 2) with a live-fetch worst case of 220 and waits for confirmation",
+      "Drops companies whose location.country is not DE and lists them in an excluded footnote",
+      "Applies the 10M round-size filter to moneyRaisedUsd and lists undisclosed-amount rounds separately instead of counting them as in range",
+      "Applies the investor filter to cleaned investors[].name after alias normalization, merging names only by url, match key, or known alias",
+      "States that the investor filter covers only the scanned companies because v3 cannot search rounds by investor",
+      "If no kept round includes the investor, says so with the number of companies scanned and shows the unfiltered feed"
+    ]
+  },
+  {
+    "id": "funding-feed-seeds",
+    "prompt": "Use https://www.linkedin.com/company/acme-example and https://www.linkedin.com/company/globex-example as seeds; show Seed and Series A rounds at similar companies since 2024-01-01.",
+    "expected_tools": [
+      "get_company_profile"
+    ],
+    "assertions": [
+      "Quotes 4 credits for the two seed profiles, then lists the similarCompanies[] candidates and quotes 2 per candidate before reading them",
+      "Treats similarCompanies[] as suggestions and verifies each with a get_company_profile call before including its rounds",
+      "Buckets fundingType case-insensitively so Seed Round, SEED and SEED+ count as Seed and Early Stage VC (Series A) counts as Series A, while showing the raw fundingType",
+      "Before quoting the candidate batch, runs the 0-credit early-stage plausibility check (seed rounds, size, public status), orders candidates smallest first, and if the batch looks late-stage warns and asks for explicit confirmation of that warning",
+      "Shows the Companies scanned block (seeds, candidates read, dropped / not read) with the quote and again in the final answer",
+      "Lists in-window Venture Round / Early Stage VC rows in a separate stage-not-specified table, and counts LATE VC / Later Stage VC rows in the out-of-stage footnote instead",
+      "Merges a stage-unspecified record within 7 days of a labelled round into one row, keeping the non-null moneyRaisedUsd",
+      "Shows a most-active-investors rollup with rounds led counted only from isLead",
+      "States that the feed covers only the seeds and their similar companies, not the market"
     ]
   }
 ]

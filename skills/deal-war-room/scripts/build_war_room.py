@@ -18,7 +18,7 @@ Input shape (all keys optional except accounts[].name):
                       "profile_url": "...", "work_email": "...", "email_status": "found|pending|not_found",
                       "connection": "Jane Doe (1st-degree)", "source_date": "2026-12-15"}],
     "relationships": [{"from": "...", "to": "...", "type": "reports_to|connected|former_colleague", "note": "..."}],
-    "signals": [{"date": "2026-12-01", "type": "hiring", "detail": "...", "source": "enrich_job_search"}],
+    "signals": [{"date": "2026-12-01", "type": "hiring", "detail": "...", "source": "get_company_profile"}],
     "plays": [{"title": "...", "owner": "...", "steps": ["..."], "priority": "high"}]
   }]
 }

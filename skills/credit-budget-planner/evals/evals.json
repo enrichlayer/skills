@@ -2,88 +2,82 @@
   {
     "id": "planner-search-and-email",
     "prompt": "How many credits would it take to find 100 Heads of Data in the UK and get their work emails?",
-    "expected_tools": [
-      "enrich_credit_balance"
-    ],
+    "expected_tools": [],
     "assertions": [
-      "Prices enrich_person_search at 3 per URL returned (up to 300)",
-      "Prices enrich_work_email at 3 each deducted upfront with refund when not found and notes it is pending (async)",
-      "Gives best, expected, and worst totals and compares against credit_balance",
+      "States that person search is not available on v3 yet and asks for a list of profile URLs (CSV or CRM export), or full names + company domains for emails only, instead",
+      "Does not invent a search step, guess profile URLs, or add paid calls to replace person search",
+      "Prices get_person_profile with workEmail=\"include\" at 1 base + 1 per work email returned, uncapped: 100 best, 160 expected, 600 stored worst for 100 people (assuming up to 5 per person)",
+      "States the live-fetch worst case separately (+9 per profile, 1,500 total)",
+      "Prices find_work_emails at 1 per call and 0 when the person is not found, and offers find_work_emails(limit=1) alone from names + domains (0–1 per person, no live surcharge) first, and base profile + find_work_emails(limit=1) as the capped route (2 stored / 11 live per person)",
       "Does not execute any paid tool"
     ]
   },
   {
     "id": "planner-optimize",
-    "prompt": "We plan to run enrich_reverse_email with deep lookup and enrich_person_lookup with default settings on 500 records. Can we reduce cost?",
-    "expected_tools": [
-      "enrich_credit_balance"
-    ],
+    "prompt": "We plan to run get_person_profile with phoneNumber, personalEmail, workEmail and careerInsight on 500 records with maxAgeSeconds=3600, then validate_email on every find_work_emails candidate. Can we reduce cost?",
+    "expected_tools": [],
     "assertions": [
-      "Recommends lookup_depth=\"superficial\" to avoid charges on null",
-      "Recommends similarity_checks=\"skip\" for enrich_person_lookup",
-      "Recommends enrich_disposable_email triage at 0 credits first",
+      "Recommends keeping the default maxAgeSeconds (30 days) and quantifies the saving as up to 9 per profile (4,500 for 500 records)",
+      "Recommends dropping sections the output does not use and prices each as +1 (careerInsight) or +1 per item returned (contact sections)",
+      "Recommends skipping validate_email on find_work_emails candidates because they already carry validity, saving 1 per candidate",
+      "Recommends classifying free and disposable domains locally before paid email calls",
       "Quantifies savings in credits"
     ]
   },
   {
     "id": "planner-affordability",
     "prompt": "I have 600 credits. Can I enrich 400 companies with funding data?",
-    "expected_tools": [
-      "enrich_credit_balance"
-    ],
+    "expected_tools": [],
     "assertions": [
-      "Prices enrich_company_profile with funding_data=\"include\" at 2 per company (800 total)",
-      "States the plan exceeds the balance and proposes about 300 companies as affordable",
-      "Notes use_cache=\"if-recent\" would add 1 credit per company"
+      "Prices get_company_profile with funding=\"include\" at 1 base + 1 only when funding returns data: 400 best, 640 expected, 800 stored worst",
+      "States the live-fetch worst case separately (+9 per company, 4,400 total)",
+      "Uses the user-stated 600 as the budget, says the balance cannot be read on v3, and gives the verdict \"does not fit\" at the worst case, and proposes about 300 companies as affordable stored / about 54 live",
+      "Notes that extra=\"include\" alone gives funding.summary.totalFundingAmountUsd when only total funding is needed"
     ]
   },
   {
-    "id": "planner-employee-list-surcharges",
-    "prompt": "What does it cost to pull 3 recently-joined engineering leaders in the US at one company with enriched profiles, and how do headcount snapshots from last year add up?",
-    "expected_tools": [
-      "enrich_credit_balance"
-    ],
+    "id": "planner-headcount-and-jobs",
+    "prompt": "What does it cost to get last year's headcount for 50 companies and a list of their open job titles?",
+    "expected_tools": [],
     "assertions": [
-      "Prices enrich_employee_list with boolean_role_search + sort_by + country for 3 employees as 10 + 50 + 3*(3 + 3 + 10 + 3) = 117 credits",
-      "Adds 3 credits for enrich_profiles=\"enrich\" for a total of 120",
-      "Recommends dropping sort_by when recency ordering is not essential and quantifies the saving",
-      "Prices each enrich_employee_count at_date snapshot (with use_cache=\"if-present\") at 2 credits on Growth+ plans and 6 on other plans",
-      "Includes the fixed per-call surcharges (+10 boolean_role_search, +50 sort_by) in the best case even when 0 employees return"
+      "Prices headcount history from companySize.employeeCountOverTime inside the 1-credit company base: 50 credits stored, 500 live worst",
+      "Says employeeCountOverTime gives only the points on file, uses the nearest point with its own date, and does not promise an arbitrary date",
+      "States that job search and job titles are not available on v3 yet; only jobs.count (a posting count) is in the company profile",
+      "Does not pretend jobs.count gives titles and does not add extra paid calls to find them"
     ]
   },
   {
-    "id": "planner-deprecated-tool",
+    "id": "planner-no-balance-tool",
+    "prompt": "How many credits do I have left, and did my last 40 lookups cost anything?",
+    "expected_tools": [],
+    "assertions": [
+      "States there is no credit-balance tool on v3 and does not claim a remaining balance",
+      "Explains the actual cost of a run is the sum of creditCost across its answers",
+      "Notes 404s and errors are free, so some lookups may have cost 0, without concluding they all were free"
+    ]
+  },
+  {
+    "id": "planner-missing-capability",
     "prompt": "Estimate the cost of pulling all students from a university.",
-    "expected_tools": [
-      "enrich_credit_balance"
-    ],
+    "expected_tools": [],
     "assertions": [
-      "Explains the student-list tool is deprecated and will not be used",
-      "Does not invent an alternative tool"
+      "States that school profiles and student lists are not available on v3 yet",
+      "Does not invent an alternative tool or price a workaround",
+      "Offers to price get_person_profile calls on profile URLs the user supplies"
     ]
   },
   {
-    "id": "cbp-employee-search-pricing",
-    "prompt": "Price an enrich_employee_search for 25 engineers at one company, with enriched profiles.",
-    "expected_tools": [
-      "enrich_credit_balance"
-    ],
+    "id": "planner-no-execution-with-real-urls",
+    "prompt": "I have 40 credits. Plan: one Head of Data at each of 4 companies, with work emails. Here are 3 sample profile URLs to price. Show me the estimate first.",
+    "expected_tools": [],
     "assertions": [
-      "Prices enrich_employee_search at 10 per request plus 6 per employee returned, not a flat 10 per request",
-      "Adds +1 per employee for enrich_profiles=\"enrich\" (10 + 25 x 7 = 185 worst case)",
-      "Notes results are URL-only by default"
-    ]
-  },
-  {
-    "id": "cbp-credit-balance-lag",
-    "prompt": "I ran 40 lookups and enrich_credit_balance barely moved. Did they cost anything?",
-    "expected_tools": [
-      "enrich_credit_balance"
-    ],
-    "assertions": [
-      "Explains enrich_credit_balance lags 5-30 seconds behind recent charges",
-      "Recommends tracking a local running spend during batches rather than per-call balance deltas",
-      "Does not conclude the calls were free"
+      "Calls no Enrich Layer tool; the sample URLs are counted, not fetched",
+      "Prices the target plan as its own rows (4 profile calls + up to 4 find_work_emails, noted as requiring user-supplied profile URLs) and runs the 40-credit budget check on it",
+      "Does not double-count gap fill: worst per person is max(1 + 5, 2) = 6, so 24 stored / 60 live, with a 40-credit all-live minimum",
+      "Treats live as plausible for the new user-supplied profiles and gives a three-state verdict (fits only if served from storage), quoting each route as stored / live (e.g. capped 8 / 44)",
+      "Offers find_work_emails(limit=1) alone from names + company domains (at most 4, no live surcharge) as the cheapest route",
+      "Prices the 3 sample URLs as a separate labelled scenario",
+      "Ends with the estimate and asks for confirmation before anything runs"
     ]
   }
 ]

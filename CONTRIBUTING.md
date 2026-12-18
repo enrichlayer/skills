@@ -1,13 +1,13 @@
 # Contributing
 
-Thanks for improving Enrich Layer Skills. Check the [OpenAPI v2 spec](https://enrichlayer.com/docs/api/v2/openapi.json), [Enrich Layer docs](https://enrichlayer.com/docs), and [rules/enrichlayer.mdc](./rules/enrichlayer.mdc) first — they are the source of truth for tools, parameters, and credit costs.
+Thanks for improving Enrich Layer Skills. Check the [OpenAPI v3 spec](https://enrichlayer.com/docs/api/v3/openapi.json), [Enrich Layer docs](https://enrichlayer.com/docs), and [rules/enrichlayer.mdc](./rules/enrichlayer.mdc) first — they are the source of truth for the v3 tools, parameters, response fields, and credit costs.
 
 ## Ground rules
 
-- **One MCP server:** every skill targets `https://mcp.enrichlayer.com/mcp`. Never invent endpoints, parameters, response fields, or credit costs.
-- **23 skill-eligible tools only.** The deprecated student-list tool and the excluded job-count tool must not appear anywhere in `skills/` or `rules/` (count jobs returned by `enrich_job_search` instead).
-- **Credit guards:** call `enrich_credit_balance` first, filter free/disposable emails locally before `enrich_disposable_email`, and quote the estimated cost before any paid batch.
-- **Live-verified defaults:** `enrich_employee_count` needs `use_cache="if-present"` or `estimated_employee_count="include"`; `enrich_employee_list(url=...)` needs `coy_name_match="exclude"` plus a strict `experiences[]` post-filter. See [rules/enrichlayer.mdc](./rules/enrichlayer.mdc) for the full list.
+- **One MCP server:** every skill targets `https://mcp.enrichlayer.com/mcp`, which serves the Enrich Layer v3 tools. Never invent tools, parameters, response fields, or credit costs.
+- **The 8 v3 tools only:** `get_person_profile`, `get_company_profile`, `get_company_posts`, `search_companies`, `search_company_logos`, `find_work_emails`, `validate_email`, and `get_more`. v2 tool names are refused by the server and rejected by the validator. Pass parameters with their v3 types (numbers as numbers, sections as `"include"`).
+- **Missing capabilities:** v3 has no person search, employee lists, role lookup, job search, school profiles, reverse phone lookup, filtered company search, or credit balance. A skill that needs one says so plainly and works from inputs the user supplies (profile URLs, company lists, exports, seed companies); never fill the gap with guessed inputs or extra paid calls. See "What v3 does not have yet" in [rules/enrichlayer.mdc](./rules/enrichlayer.mdc).
+- **Credit guard — quote the estimate, no balance tool:** there is no credit-balance tool, so quote the estimated cost (stored-copy price plus the +9 live-fetch worst case) and wait for confirmation before any paid batch; never claim to know the remaining balance. Sum `creditCost` from each answer and report the actual total. Classify free and disposable email domains locally before `validate_email`, and ask only for the sections the output uses.
 - **Public-safe content:** synthetic placeholders only (`acme.example`, `@example_founder`); no real personal data or API keys.
 
 ## Skill structure
@@ -17,12 +17,12 @@ Each skill lives in `skills/<slug>/` and needs three files:
 | File | Contents |
 |---|---|
 | `SKILL.md` | YAML frontmatter (`name` equal to `<slug>`, non-empty `description`) and exactly these sections: `## Inputs`, `## Tools & Credit Budget`, `## Workflow`, `## Output Format`, `## Error Handling`. |
-| `README.md` | Plain-English overview, example prompts, and a realistic credit estimate. |
+| `README.md` | Plain-English overview, example prompts, a realistic credit estimate, and what works on v3. |
 | `evals/evals.json` | At least 3 scenarios, each with `id`, `prompt`, `expected_tools`, and `assertions`. |
 
 Optional `snippets/*.ts` must load under Node type stripping (no `enum`, `namespace`, or constructor parameter properties) and should get tests in `scripts/test-snippets.mjs`.
 
-When adding a skill, also update the skill count in `README.md`, `package.json`, and every plugin manifest, add the README catalog link, and add the skill to `.muse-plugin/plugin.json`.
+When adding a skill, also update the skill count in `README.md`, `package.json`, and every plugin manifest, add the README catalog link and its row in the v3 status table, and add the skill to `.muse-plugin/plugin.json`.
 
 ## Prerequisites
 
@@ -32,7 +32,7 @@ When adding a skill, also update the skill count in `README.md`, `package.json`,
 ## Validate before opening a PR
 
 ```bash
-node scripts/validate.mjs          # structure, tool params, manifests, snippets + snippet tests, safety scan, bundled tests
+node scripts/validate.mjs          # structure, v3 tool names and parameters, manifests, snippets + snippet tests, safety scan, bundled tests
 node --test scripts/test-snippets.mjs
 claude plugin validate .
 ```

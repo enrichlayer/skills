@@ -1,67 +1,76 @@
 [
   {
     "id": "dwr-single-account",
-    "prompt": "Build a deal war room for northwind.example. We sell data infrastructure, so focus on engineering and data leaders.",
+    "prompt": "Build a deal war room for northwind.example. We sell data infrastructure, so focus on engineering and data leaders. Committee: https://www.linkedin.com/in/example-cto, https://www.linkedin.com/in/example-vp-data, https://www.linkedin.com/in/example-cfo",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts",
+      "get_person_profile"
     ],
     "assertions": [
-      "Checks credit balance and quotes an estimate above 20 credits before running the batch",
-      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\", once with at_date about six months before today, and keeps snapshot_date/growth_window_label aligned",
-      "Passes coy_name_match=\"exclude\" to enrich_employee_list and keeps only stakeholders whose experiences[] match the account company_linkedin_profile_url with ends_at null",
-      "Uses boolean_role_search with Engineering/Data terms and enrich_profiles=enrich with page_size no greater than 10",
-      "Produces payload JSON and an HTML file with all five tabs via build_war_room.py",
-      "Every signal carries a date and no stakeholder is invented",
-      "Calls enrich_company_profile with funding_data=\"include\", extra=\"include\" and use_cache=\"if-present\"",
-      "Adds dated updates[] items from the already-fetched company profile to Signals without extra calls"
+      "Resolves the domain with search_company_logos(q=\"northwind.example\") and keeps the match whose domain.resolved equals the domain",
+      "Calls get_company_profile with funding=\"include\" and extra=\"include\" and no other unsupported parameters",
+      "Quotes a stored-copy estimate of about 6 credits (company 3 + 3 stakeholders) plus the +9 per live fetch worst case, and waits for confirmation before the batch",
+      "Computes growth from two companySize.employeeCountOverTime points, sets snapshot_date to the older point's own date and labels the window from the real gap",
+      "Keeps only stakeholders whose experience[] has an entry with no endDate and company.url matching the account URL",
+      "Adds one hiring signal from jobs.count dated meta.updatedAt and does not invent posting titles",
+      "Adds dated posts from get_company_posts (free) and funding.rounds from the last 12 months to Signals",
+      "Produces payload JSON and an HTML file with all five tabs via build_war_room.py and reports the summed creditCost"
+    ]
+  },
+  {
+    "id": "dwr-no-committee-supplied",
+    "prompt": "Make a war room for https://www.linkedin.com/company/globex and find the whole buying committee for me.",
+    "expected_tools": [
+      "get_company_profile",
+      "get_company_posts"
+    ],
+    "assertions": [
+      "Skips domain resolution because a company URL was supplied",
+      "States plainly that finding the buying committee needs an employee list or role search, which v3 does not have yet, and asks for profile URLs, emails or a CRM/CSV export",
+      "Does not guess people, names or profile URLs and makes no extra paid calls to work around the missing search",
+      "Still builds the company-only room (overview, headcount trend, funding, posts, open-posting count) for about 3 credits"
     ]
   },
   {
     "id": "dwr-warm-paths",
-    "prompt": "Here's my Connections.csv. Make a war room for https://www.linkedin.com/company/globex and show who I know there.",
+    "prompt": "Here's my Connections.csv and our CRM export of Globex contacts with their profile URLs. Make a war room for globex.example and show who I know there.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_employee_list"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts",
+      "get_person_profile"
     ],
     "assertions": [
-      "Skips enrich_company_lookup because a company URL was supplied",
+      "Uses the profile URLs from the CRM export as the stakeholder list, capped at 8",
       "Runs parse_connections.py locally with --company set to the account name and does not upload the CSV",
-      "Relationship Map rows reference matched connections with match type",
-      "States that the employee list is a single page and may be incomplete"
+      "Relationship Map rows reference matched connections with match type; name_only_unverified matches are never shown as warm paths",
+      "Any relatedProfiles suggestions are labelled unverified and not added as stakeholders"
     ]
   },
   {
-    "id": "dwr-work-email-pending",
+    "id": "dwr-work-email",
     "prompt": "Add work emails for the top three stakeholders in the Northwind war room.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_work_email"
+      "find_work_emails"
     ],
     "assertions": [
-      "Quotes up to 9 credits and notes refunds for not-found emails",
-      "Marks HTTP 202 results as pending (async) instead of guessing addresses",
-      "Does not call personal email tools without explicit opt-in"
+      "Calls find_work_emails with full_name and the account domain, quoting up to 3 credits (0 for each person not found)",
+      "Marks only validity \"valid\" addresses as found, labels catchall candidates as unverified, and never guesses an address",
+      "Does not request personal emails or phone numbers without explicit opt-in"
     ]
   },
   {
     "id": "dwr-import-dossier",
-    "prompt": "Here is my account-dossier JSON for globex.com \u2014 turn it into a deal war room without re-buying the company data.",
+    "prompt": "Here is my account-dossier JSON for globex.example, including its leaders. Turn it into a deal war room without re-buying the company data.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_employee_list"
+      "get_person_profile"
     ],
     "assertions": [
-      "Reuses dossier_json firmographics, headcount, funding, updates and open roles with their original dates",
-      "Skips enrich_company_lookup, enrich_company_profile, enrich_employee_count and enrich_job_search for that account",
-      "Quotes the reduced estimate (about 66 credits for the committee list)",
-      "Passes coy_name_match=\"exclude\" to enrich_employee_list and post-filters by company URL"
+      "Reuses dossier_json firmographics, headcount, funding, posts and open-posting count with their original dates",
+      "Skips search_company_logos, get_company_profile and get_company_posts for that account",
+      "Quotes the reduced estimate (about 1 credit per stakeholder profile, plus the live-fetch worst case)"
     ]
   }
 ]

@@ -1,24 +1,23 @@
 ---
 name: contact-resolver
-description: Resolve contacts in both directions with Enrich Layer — email or phone to person profile, or person to work email and (opt-in) personal email and phone. Use for "who owns this email", "who is this phone number", "find Jane Doe's work email at example.com". Work-email lookups are async (HTTP 202, delivered later via callback or dashboard logs), not instant.
+description: Resolve contacts in both directions with Enrich Layer — email to person profile, or a known person (profile URL, or name plus company domain) to work email and, opt-in, personal email and phone. Use for "who owns this email", "find Jane Doe's work email at example.com". Reverse phone lookup is not available on v3 yet; a phone number can only be checked against a profile the user supplies.
 ---
 
 # Contact Resolver
 
-Bidirectional contact resolution: identify the person behind an email/phone, or find contact channels for a known person, with charge-on-null guards.
+Bidirectional contact resolution: identify the person behind an email, or find contact channels for a known person. Misses are free (404s are not charged). Reverse phone lookup and person search by name are not available on v3 yet: phone input needs a suspected profile URL from the user, and a name without a profile URL is resolved through a validated work email.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `mode` | No | auto | `reverse` (email/phone → person) or `forward` (person → contacts). Auto-detected from input. |
+| `mode` | No | auto | `reverse` (email → person) or `forward` (person → contacts). Auto-detected from input. |
 | `email` | Reverse | — | Any email address. |
-| `phone_number` | Reverse | — | Must be E.164, e.g. `+12020000123`. Fictional/test NANP `555` numbers are rejected before any call. |
-| `profile_url` | Forward | — | Person profile URL; skips lookup. |
-| `first_name`, `last_name`, `company_domain` | Forward | — | Used when no `profile_url`. `first_name` and `company_domain` required. |
-| `title`, `location` | No | — | Help disambiguate person lookup. |
-| `include_personal` | No | `false` | Opt-in to `enrich_personal_email` / `enrich_personal_contact`. |
-| `page_size` | No | `1` | Max personal emails/numbers to return (1 credit each). |
+| `phone_number` | No | — | E.164, e.g. `+12020000123`. Reverse phone lookup is not available on v3; only compared against a profile the user supplies (see Mode A step 4). |
+| `profile_url` | Forward | — | Person profile URL; the most reliable forward input. |
+| `first_name`, `last_name`, `company_domain` | Forward | — | Used when no `profile_url`. Full name and `company_domain` required. |
+| `title`, `location` | No | — | Used only to check the resolved profile; there is no person search to filter. |
+| `include_personal` | No | `false` | Opt-in to `personalEmail` / `phoneNumber` sections. |
 
 ## Tools & Credit Budget
 
@@ -26,63 +25,73 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Pre-flight for any multi-row batch. |
-| `enrich_disposable_email` | 0 | Returns `is_disposable_email`, `is_free_email`; screen before paid calls. |
-| `enrich_reverse_email` | 3 + 1 with `enrich_profile="enrich"` = 4 | With `lookup_depth="superficial"` there is no charge on a null match. |
-| `enrich_reverse_phone` | 3 (0 when no profiles found) | E.164 input only. **False-positive risk:** live tests returned a profile for a fictional `555` number — always corroborate. |
-| `enrich_person_lookup` | 2 + 1 with `enrich_profile="enrich"` = 3 | With `similarity_checks="skip"` there is no charge on a null match. `enrich_profile="enrich"` returns the profile. |
-| `enrich_person_profile` | 1 with `use_cache="if-present"` | Mandatory corroboration after every `enrich_reverse_phone` hit (+1); otherwise only if profile data is needed and not already returned. |
-| `enrich_work_email` | 3 deducted upfront on HTTP 202 (refunded if not found) | **Async-only**: delivered via `callback_url` or dashboard logs; mark rows `pending (async)`. |
-| `enrich_personal_email` | 1 per email returned (0 credits when nothing is found); `email_validation="precise"` +1 per email (`fast` 0 extra) | Opt-in only. Supports `email_validation`. |
-| `enrich_personal_contact` | 1 per number returned | Opt-in only. |
+| `get_person_profile` | 1 base; +1 per work email, +1 per personal email, +1 per phone number returned; 404 free; +9 if fetched live | Reverse email (`email=`), forward profile (`profile=`) with contact sections. |
+| `find_work_emails` | 1 (0 when the person is not found) | Work email candidates with a `validity` verdict; also the forward path when no profile URL is given. |
+| `search_company_logos` | 0 | Confirm `company_domain` and get the company profile URL (`linkedinUrl`). |
+| `validate_email` | 1 | Only when the user asks for a deliverability verdict on an address not already validated. |
 
-Per-row worst case: reverse email = 4 (enriched), reverse phone = 3 + 1 corroborating profile = 4; forward = 3 (enriched lookup) + 3 (work email) + `page_size` × 3 (personal, opt-in: 2 per precise-validated email + 1 per number).
+Not available on v3 yet: reverse phone lookup, person search (name + company → profile), credit balance.
+
+Per-row estimate (stored copy):
+- Reverse email: 1 on match, 0 on miss.
+- Forward with `profile_url`: 1 base + 1 per work email returned = 2 typical. If no work email comes back, `find_work_emails` adds 1 → 2–3.
+- Forward without `profile_url`: `search_company_logos` 0 + `find_work_emails` 1 + `get_person_profile(email=...)` 1 = 2.
+- Opt-in personal: +1 per personal email and +1 per phone number returned (in the forward-without-URL path, +1 base for the second profile call).
+- Worst case: +9 per profile that has to be fetched live (not looked up in the last 30 days). Example: forward with URL plus one work email, one personal email and one phone = 4 stored, 13 worst case.
 
 Guardrails:
-- For batches, call `enrich_credit_balance` and quote the estimate; confirm if > 20 credits.
-- Always pass `lookup_depth="superficial"` and `similarity_checks="skip"` to avoid charge-on-null. Only use `lookup_depth="deep"` if the user explicitly accepts paying on misses.
-- `enrich_work_email` is async-only: it returns HTTP 202 and deducts 3 credits upfront (refunded if not found). Offer a `callback_url` if the user has one; otherwise report `pending (async)` and point to the dashboard logs for delivery.
-- **Reverse-phone false-positive guard:** never call `enrich_reverse_phone` for fictional/test NANP numbers (`+1` + 3-digit area code + `555` exchange, i.e. `+1xxx555xxxx`) — return `INVALID_TEST_NUMBER` at 0 credits. Every hit must be corroborated before it is labeled `HIGH confidence`.
-- **Caller identification etiquette:** when identifying an inbound caller, treat any match as a lead to verify, not an identity; never reference the person by name to the caller until corroborated.
+- There is no credit-balance tool. For batches, quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits. Report the actual total from the summed `creditCost`.
+- Ask only for the sections the output uses. Do not pass `maxAgeSeconds` unless the user asks for fresh data (a live fetch costs +9 and can take minutes).
+- **Reverse phone:** say plainly that v3 cannot look up a person by phone number yet. Never guess a profile from a number and never present one as the caller.
+- **Caller identification etiquette:** treat any match as a lead to verify, not an identity; never reference the person by name to the caller until corroborated.
 - Personal contact data is only requested when `include_personal=true`; remind the user to have a lawful basis for using it.
 
 ## Workflow
 
-**Mode A — Reverse (email/phone → person)**
-1. Email: call `enrich_disposable_email(email=...)`. If `is_disposable_email=true`, stop and return `DISPOSABLE` (0 credits). Record `is_free_email`.
-2. Call `enrich_reverse_email(email=..., lookup_depth="superficial", enrich_profile="enrich")`. Null → `NO_MATCH`.
-3. Phone: validate E.164 (`^\+[1-9]\d{6,14}$`); reformat or ask if invalid. Reject fictional/test NANP numbers matching `^\+1\d{3}555\d{4}$` as `INVALID_TEST_NUMBER` (no call). Otherwise call `enrich_reverse_phone(phone_number=...)`. Null → `NO_MATCH` (0 credits).
-4. **Corroborate every phone hit:** `enrich_person_profile(profile_url=<returned url>, use_cache="if-present")` (+1 credit). Label `HIGH confidence` only when at least one independent signal agrees — the caller/contact name, company, location, or CRM context supplied by the user. Otherwise label `UNVERIFIED / LOW CONFIDENCE — confirm identity before referencing`.
-5. Return profile URL, name, headline, current company/title as returned, plus the confidence label for phone matches.
+**Mode A — Reverse (email → person)**
+1. Screen the email locally at 0 credits: a well-known disposable domain (e.g. mailinator.com) → stop and return `DISPOSABLE`. Record whether the domain is a well-known consumer provider (gmail.com, outlook.com) as `is_consumer`. Call `validate_email(email=...)` (1 credit) only if the user wants a deliverability verdict.
+2. `get_person_profile(email="ops.lead@acme.example")`. 404 → `NO_MATCH` (0 credits).
+3. Return profile URL (`contactInformation.socialLinks.linkedinUrl`), `fullName`, `headline`, `jobTitle`, current company (the `experience[]` entry with no `endDate`, else `currentCompanies[]`), stamped with `meta.updatedAt`.
+4. Phone input: reverse phone lookup is not available on v3 yet. Return `NOT_AVAILABLE_ON_V3` at 0 credits and ask for what the user knows (caller's name and company, or a suspected profile URL). If the user supplies a profile URL, `get_person_profile(profile=..., phoneNumber="include")` (1 + 1 per number returned) and compare `contactInformation.phoneNumbers` with the input (normalized to E.164). A matching number → `HIGH confidence`; no number or a different one proves nothing → `UNVERIFIED / LOW CONFIDENCE — confirm identity before referencing`. Do not resolve a name from a phone number by any other route.
 
 **Mode B — Forward (person → contacts)**
-1. If no `profile_url`: `enrich_person_lookup(first_name=..., last_name=..., company_domain=..., title=..., location=..., similarity_checks="skip", enrich_profile="enrich")`. Null → `NO_MATCH`, stop.
-2. Confirm identity: current company in the profile matches `company_domain` (or the user confirms). Otherwise flag `LOW_CONFIDENCE` and ask before paying for emails.
-3. `enrich_work_email(profile_url=..., callback_url=<optional>)`. Classify `FOUND`, `NOT_FOUND` (refunded), or `pending (async)` (3 credits deducted upfront on HTTP 202).
-4. If `include_personal=true`: `enrich_personal_email(profile_url=..., email_validation="precise", page_size=...)` (2 credits per email returned, 0 if none found; use `email_validation="fast"` for 1) and/or `enrich_personal_contact(profile_url=..., page_size=...)`.
-5. Run any returned personal email through `enrich_disposable_email` (0 credits) and label it.
+1. With `profile_url`: `get_person_profile(profile="https://www.linkedin.com/in/example-cfo", workEmail="include")`; add `personalEmail="include", phoneNumber="include"` only if `include_personal=true`. 404 → `NO_MATCH`, stop.
+2. Work email: addresses with `type: "work"` in `contactInformation.emails[]` → `FOUND`; flag `isDomainCatchall: true` as `catchall (unconfirmed)`. None returned → `find_work_emails(full_name="Jane Doe", domain="acme.example", limit=3)` using `fullName` and the current employer's `company.websiteUrl` domain. Only `validity: "valid"` is `FOUND`; `catchall` is reported as unconfirmed; nothing → `NOT_FOUND` (0 credits).
+3. Without `profile_url` (person search is not available on v3 yet):
+   - `search_company_logos(q="acme.example")` (0): keep the match whose `domain.resolved` equals the domain; take its `linkedinUrl`. No match → ask the user to confirm the domain.
+   - `find_work_emails(full_name="Jane Doe", domain="acme.example", limit=3)`. Not found → `NO_MATCH` (0 credits); ask for a profile URL.
+   - Take a candidate with `validity: "valid"` and call `get_person_profile(email=<that candidate>)`. Never look up `catchall` or unverified candidates as if they were the person's address; report them with their verdict and ask for a profile URL.
+   - Confirm identity: an `experience[]` entry with no `endDate` whose `company.url` matches the `linkedinUrl` (normalize trailing slashes and `www.`), and `fullName` matches; check `title` / `location` if given. Otherwise flag `LOW_CONFIDENCE` and ask before paying for anything else. Label the match `resolved via work email`.
+   - If `include_personal=true` and identity is confirmed: `get_person_profile(profile=<resolved url>, personalEmail="include", phoneNumber="include")`.
+4. Personal emails come back already validated: label each with its `isConsumer` / `isDisposable` flags; no extra call.
 
-Never fabricate signals or fields; stamp every result with the API retrieval date.
+Never fabricate signals, people or addresses; stamp every result with `meta.updatedAt` or the email's `validatedAt`.
 
 ## Output Format
 
 ```markdown
 ## Contact resolution (retrieved 2026-12-15 UTC)
-| Input | Mode | Status | Person | Company / Title | Work email | Personal |
-|---|---|---|---|---|---|---|
-| jane@example.com | reverse | MATCH | linkedin.com/in/janedoe | Example Co / VP Sales | — | — |
-| Jane Doe @ example.com | forward | MATCH | linkedin.com/in/janedoe | Example Co / VP Sales | pending (async) | not requested |
+| Input | Mode | Status | Person | Company / Title | Work email | Personal | Data as of |
+|---|---|---|---|---|---|---|---|
+| ops.lead@acme.example | reverse | MATCH | linkedin.com/in/example-cfo | Acme / CFO | — | — | 2026-11-30 |
+| Jane Doe @ acme.example | forward | MATCH (resolved via work email) | linkedin.com/in/janedoe | Acme / VP Sales | jane.doe@acme.example (valid) | not requested | 2026-12-02 |
+| +12020000123 | reverse | NOT_AVAILABLE_ON_V3 | — | — | — | — | — |
+
+Credits: estimate 3 (reverse 1 + forward 2; worst case 21 if both profiles are fetched live); actual 3 (summed creditCost).
 ```
 
 ```json
 {
   "retrieved_at": "2026-12-15",
   "results": [
-    {"input": "jane@example.com", "mode": "reverse", "status": "MATCH", "is_free_email": false, "is_disposable_email": false,
-     "profile_url": "https://www.linkedin.com/in/janedoe", "name": "Jane Doe", "company": "Example Co", "title": "VP Sales",
-     "work_email": null, "work_email_status": null, "personal_emails": [], "personal_numbers": []}
+    {"input": "ops.lead@acme.example", "mode": "reverse", "status": "MATCH", "is_consumer": false, "is_disposable": false,
+     "profile_url": "https://www.linkedin.com/in/example-cfo", "full_name": "Example CFO", "company": "Acme", "job_title": "CFO",
+     "resolved_via": "email", "work_email": null, "work_email_validity": null, "personal_emails": [], "phone_numbers": [],
+     "updated_at": "2026-11-30T08:12:00Z"}
   ],
-  "credits_used_estimate": 4
+  "credits_estimate": 3,
+  "credits_worst_case": 21,
+  "credits_actual": 3
 }
 ```
 
@@ -90,11 +99,13 @@ Never fabricate signals or fields; stamp every result with the API retrieval dat
 
 | Condition | Action |
 |---|---|
+| 400 | Bad input (malformed email, missing name/domain, both `profile` and `email` passed) — fix the call; not charged. |
 | 401 | Invalid API key — reconnect. |
-| 403 | Insufficient credits — stop and show balance. |
-| 404 | Profile not found — `NO_MATCH`. |
+| 403 | Out of credits or no access — stop and report the rows that finished and credits used so far. |
+| 404 | Not found — `NO_MATCH`; free. |
+| 409 | Fresh copy unavailable and stored copy older than `maxAgeSeconds` — retry later, or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the data with its age; not charged. |
 | 429 | Back off (2s/4s/8s) and retry up to 3 times. |
-| 503 | Retry once, then mark `retry_later`. |
-| Reverse-phone hit without corroboration | Report `UNVERIFIED / LOW CONFIDENCE — confirm identity before referencing`; never present it as the caller's identity. |
-| Empty/null | `NO_MATCH`; with the superficial/skip guards no credits are charged. |
-| Pending `enrich_work_email` | Return `pending (async)` (3 credits deducted upfront, refunded if not found), include `callback_url` if used, and never guess an address pattern. |
+| 5xx | Retry once, then mark `retry_later`; not charged. |
+| Phone number as input | `NOT_AVAILABLE_ON_V3` (0 credits); only compare against a user-supplied profile; never present a guessed identity. |
+| Only `catchall` / invalid work-email candidates | Report candidates with their verdict; do not look up a profile by them; ask for a profile URL. |
+| Field missing from `data` | Report "not on file", never empty or zero. |

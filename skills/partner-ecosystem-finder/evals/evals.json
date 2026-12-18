@@ -1,50 +1,60 @@
 [
   {
-    "id": "partners-search",
-    "prompt": "Find 10 US IT consultancies actively hiring Salesforce consultants.",
+    "id": "partners-list",
+    "prompt": "Here are 10 US IT consultancies from our CRM export (names and domains). Which of them are in the Salesforce ecosystem?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile",
-      "enrich_job_search"
+      "search_companies",
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Quotes about 60-70 credits and asks for confirmation",
-      "Calls enrich_company_search with employee_count_min=\"11\", page_size=\"10\" and enrich_profiles=\"enrich\"",
-      "Calls enrich_job_search with keyword=\"Salesforce\" and when=\"past-month\" per candidate",
-      "Reports 0 postings as 0 LinkedIn postings (may recruit off-LinkedIn) and ranks active hirers first",
-      "Drops enrich_company_search rows whose hq.country does not match the requested country and reports the dropped count"
+      "Quotes about 10 credits from stored copies, mentions the live-fetch worst case of 100, and asks for confirmation",
+      "Resolves names and domains with the free search tools, falling back from search_company_logos to search_companies on a miss, and reports unresolved rows instead of guessing URLs",
+      "Notes when several pages share a domain and which one was profiled",
+      "Keeps user-supplied companies with a non-US HQ, labelled 'HQ outside US', instead of dropping them",
+      "Calls get_company_profile with activities=\"include\" and no paid sections",
+      "Matches Salesforce in description, tagline, specialties, categories, technologies and activities.posts, ranks by the evidence tiers and shows an Evidence tier column",
+      "Reports post misses as no keyword in post excerpts with the count and date range scanned, and adds no aliases the user did not supply",
+      "Shows jobs.count as all open postings, not as Salesforce jobs, and reports 0 as possibly recruiting elsewhere",
+      "Reports the actual total from summed creditCost"
     ]
   },
   {
     "id": "partners-seed",
-    "prompt": "Our partners are linkedin.com/company/acme-consulting and linkedin.com/company/globex-digital. Find similar firms hiring for Snowflake.",
+    "prompt": "Our partners are linkedin.com/company/acme-consulting and linkedin.com/company/globex-digital. Find similar firms that work with Snowflake.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_job_search"
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Expands seeds via similar_companies[].link, not .url",
+      "Expands seeds via similarCompanies[].url and profiles each candidate before ranking",
       "Deduplicates candidates and excludes the seeds themselves",
-      "Does not call enrich_employee_list because contacts were not requested"
+      "Does not call get_person_profile or find_work_emails because contacts were not requested"
+    ]
+  },
+  {
+    "id": "partners-filters-only",
+    "prompt": "Find UK HubSpot agencies with 11-50 employees that are hiring HubSpot developers now, and include their partnerships contacts with emails.",
+    "expected_tools": [],
+    "assertions": [
+      "Says filtered company search, keyword job search and employee lists are not available on v3 yet",
+      "Asks for seed partners or a company list and for contact profile URLs instead of guessing company names, people or job titles",
+      "Makes no paid calls before the user supplies inputs"
     ]
   },
   {
     "id": "partners-contacts",
-    "prompt": "Find UK HubSpot agencies hiring now and include partnerships contacts with emails.",
+    "prompt": "Rank acme.example and globex.example for HubSpot, and check these alliances contacts with emails: linkedin.com/in/example-alliances, linkedin.com/in/example-cfo.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_employee_list",
-      "enrich_work_email"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Calls enrich_employee_list with coy_name_match=\"exclude\", enrich_profiles=\"enrich\" and page_size=\"3\", without sort_by",
-      "Post-filters contacts by normalized company_linkedin_profile_url with ends_at null",
-      "Marks work emails pending (async)"
+      "Calls get_person_profile with profile= and workEmail=\"include\"",
+      "Keeps only contacts with an experience[] entry with no endDate whose company.url matches the partner URL",
+      "Uses find_work_emails only when no work email is returned and confirms only valid candidates"
     ]
   }
 ]

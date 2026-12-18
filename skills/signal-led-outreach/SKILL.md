@@ -1,6 +1,6 @@
 ---
 name: signal-led-outreach
-description: Drafts a concise cold email for one person grounded in a single verifiable, dated Enrich Layer signal (posts, articles, role change, company update, funding, or job listing), with opt-in work email lookup. Use when the user says "write a cold email to this person", "signal-based outreach", or "personalize an email from their LinkedIn".
+description: Drafts a concise cold email for one person grounded in a single verifiable, dated Enrich Layer signal (their posts or articles, a role change, a company post, or a funding round), with opt-in work email lookup; job-listing hooks are not available on v3 yet. Use when the user says "write a cold email to this person", "signal-based outreach", or "personalize an email from their LinkedIn".
 ---
 
 # Signal-Led Outreach
@@ -11,11 +11,11 @@ Find one real, dated hook for a prospect and write a short email around it — o
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `profile_url` | Yes* | — | LinkedIn person URL. *Or `first_name` + `last_name` + `company_domain`. |
+| `profile_url` | Yes* | — | LinkedIn person URL. *Or `first_name` + `last_name` + `company_domain` (resolved via work email, see step 2). |
 | `company_url` | No | Current employer from profile | LinkedIn company URL. |
 | `offer` | No | from `.enrichlayer/gtm-context.md` | One line on what you sell. |
 | `signal_window_days` | No | 90 | Max age of a usable hook. |
-| `find_email` | No | `false` | Opt-in `enrich_work_email`. |
+| `find_email` | No | `false` | Opt-in work email (`workEmail="include"`, then `find_work_emails`). |
 
 ## Tools & Credit Budget
 
@@ -23,56 +23,58 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | Notes |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Pre-flight |
-| `enrich_person_lookup` | 2 (charges on null unless `similarity_checks="skip"`) | Only when no `profile_url` |
-| `enrich_person_profile` | 1 (+1 `if-recent`) | Always |
-| `enrich_company_profile(funding_data="include")` | 2 (+1 `if-recent`) | Always |
-| `enrich_job_search` | 2 | Single page per MCP call (up to 10 jobs); retry once on 503 |
-| `enrich_work_email` | 3 deducted up front (refunded if not found) | Opt-in only; always async (HTTP 202) → `pending (async)` via `callback_url` or dashboard logs |
+| `find_work_emails` | 1 (0 when not found) | Only when no `profile_url`, or as the email fallback |
+| `get_person_profile` | 1 base; `activities` 0; +1 per work email returned with `workEmail="include"` | Always |
+| `get_company_profile` | 1 base; +1 `funding` when it returns rounds; `activities` 0 | Always |
+| `get_company_posts` | 0 | Only when the 10 newest company posts are all still inside the window |
 
-- Typical: **5–7 credits** (5 with `use_cache="if-present"`; 7 when the `if-recent` default — new accounts — adds 1 to both profile calls), **8–10** with email, +2 with lookup. Run `enrich_credit_balance` first; confirm if a multi-prospect batch exceeds 20 credits.
+- Typical (stored copies): **2–3 credits** per prospect (person 1 + company 1, +1 when the company has funding rounds). **+1** with `find_email` (one work email returned, or one `find_work_emails` call). **+1** when the person is resolved from name + domain (`find_work_emails`; that call also yields the email).
+- Worst case: +9 per profile fetched live (not looked up in the last 30 days) — up to **+18** per prospect, so a single prospect can reach 21–23 credits.
+- No credit-balance tool exists. Quote the estimate (stored-copy figure plus the live worst case) before the paid calls; for more than one prospect or above 20 credits, wait for confirmation. Report the actual total from the summed `creditCost`.
 
 ## Workflow
 
-1. `enrich_credit_balance`.
-2. No URL → `enrich_person_lookup(first_name, last_name, company_domain, similarity_checks="include")`; warn it charges on null.
-3. `enrich_person_profile(profile_url=<profile_url>)`: collect `activities[]` (title, link — the richest hook source; live profiles carry up to ~38 posts), `headline`, `experiences[]` (current role `starts_at`), and `articles[]` (title, `published_date`) — `articles[]` is often empty; skip it gracefully. **Never quote `summary` verbatim** (polluted/lorem-ipsum text has been observed on real profiles) and never build the hook from it.
-4. `enrich_company_profile(url=<company_url>, funding_data="include")`: dated `updates[]` (`posted_on` — announcements and launches), `funding_data[]` (`announced_date`, `funding_type`), `search_id`.
-5. `enrich_job_search(search_id=<search_id>, when="past-month", keyword=<prospect function>)`; retry once on HTTP 503. Keep job titles and `list_date` — an ISO `"YYYY-MM-DD"` string (not a `{day, month, year}` object).
-6. Date every activity for 0 credits before filtering: `activities[]` carry no date field, but a LinkedIn `link` containing `urn:li:activity:<id>` (or `activity-<id>`) encodes its timestamp. Compute `BigInt(id) >> 22n` = Unix epoch milliseconds → UTC date `YYYY-MM-DD` (verified 11/11 against live `updates[].posted_on`). Caveat: for reshares and likes the ID is the original post's date, so it is an upper bound on activity age. Items whose `link` has no decodable ID are labelled `undated`.
-7. `cutoff` = today − `signal_window_days`. Every hook, including decoded activities, must have a date ≥ cutoff. Never call an activity "recent" unless its decoded date passes the cutoff.
-8. Pick one hook by priority: in-window decoded `activities[]` post relevant to `offer` > company `updates[]` (dated) > relevant job listing (`list_date`) > new role (`starts_at` ≤ 90 days) > company funding > prospect article (only if `articles[]` is non-empty) > `undated` activity (last resort; reference it as "your post on …" with no recency claim and label it `undated`).
+1. Quote the estimate (see above); for a batch, wait for confirmation.
+2. No `profile_url` → v3 has no person search by name + company. With a confirmed `company_domain`: `find_work_emails(first_name=<first_name>, last_name=<last_name>, domain=<company_domain>, limit=3)`. Only a candidate whose `validity` is `"valid"` may be used: `get_person_profile(email=<that address>, activities="include")`, labelled "resolved via work email". No `valid` candidate → stop and ask for the profile URL; never look up `catchall` candidates or guess a URL.
+3. `get_person_profile(profile=<profile_url>, activities="include")` (add `workEmail="include"` when `find_email=true`). Collect `activities.posts[]` (`title`, `url`, `publishedDate` — the richest hook source, up to 100), `activities.articles[]` (`title`, `publishedDate`; often absent — skip it gracefully), `headline`, `jobTitle`, and `experience[]` (current role = entry with no `endDate`; its `startDate` and `company.url`). **Never quote `about` verbatim** and never build the hook from it.
+4. `get_company_profile(url=<company_url>, funding="include", activities="include")`, where `company_url` defaults to the current role's `company.url`. Collect `activities.posts[]` (10 newest, `publishedDate` — announcements and launches), `funding.rounds[]` (`announcedDate`, `fundingType`, `moneyRaisedUsd`), `domain.resolved`, `jobs.count`, `meta.updatedAt`. If the 10th company post is still inside the window, page the archive with `get_company_posts(url=<company_url>, page=1, pageSize=30)` (free).
+5. Job-listing hooks are **not available on v3 yet** (no job search; `jobs.count` gives only the number of open postings, with no titles or dates). Do not use jobs as a hook and never name a role the company is hiring for. `jobs.count` may appear as context only ("N open postings on the company profile as of `meta.updatedAt`").
+6. Date every post: use `publishedDate`. When it is missing, a `url` containing `urn:li:activity:<id>` (or `activity-<id>`) encodes its timestamp for 0 credits: `Number(BigInt(id) >> 22n)` = Unix epoch ms → UTC `YYYY-MM-DD`. For reshares the ID is the original post's date, so it is an upper bound on age. Posts with neither are labelled `undated`. Dates given as `YYYY` or `YYYY-MM` stay at that precision.
+7. `cutoff` = today − `signal_window_days`. Every hook must have a date ≥ cutoff; a `YYYY-MM` date passes only if the whole month is inside the window. Never call a post "recent" unless its date passes the cutoff.
+8. Pick one hook by priority: in-window person post relevant to `offer` > in-window company post > new role (`startDate` ≤ 90 days ago) > company funding round (`announcedDate`) > prospect article (only if `activities.articles[]` is present) > `undated` person post (last resort; reference it as "your post on …" with no recency claim and label it `undated`).
 9. Draft ≤ 120 words: subject ≤ 6 words; line 1 cites the hook with its date; 1–2 lines linking hook to `offer`; one soft CTA. No hook → role/priority fallback, labelled "fallback: no dated signal".
-10. If `find_email=true`: `enrich_work_email(profile_url)`. The call always queues (HTTP 202): return the draft with `email_status="pending (async)"` and tell the user to retry later or supply a `callback_url`. Personal email/phone only if the user explicitly opts in.
-11. Never fabricate signals or fields; stamp every claim with its API date.
+10. If `find_email=true`: use a `contactInformation.emails[]` entry with `type: "work"` from step 3. None → `find_work_emails(full_name=<fullName>, domain=<domain.resolved>, limit=3)`. Report only a `valid` candidate as found; `catchall` is reported as "unconfirmed (catch-all domain)". Personal email/phone only if the user explicitly opts in (`personalEmail` / `phoneNumber`, +1 per item returned).
+11. Never fabricate signals or fields; stamp every claim with its API date, and the profile with `meta.updatedAt`. Report the actual credit total from the summed `creditCost`.
 
 ## Output Format
 
 | Field | Value |
 |---|---|
-| Hook | Post on warehouse automation (activity ID decoded: 2026-11-28) or company update (posted 2026-11-30) |
+| Hook | Post on warehouse automation (publishedDate 2026-11-28) or company post (publishedDate 2026-11-30) |
 | Subject | … |
 | Body | … |
-| Work email | found / pending (async) / not found / not requested |
+| Work email | found (valid) / unconfirmed (catch-all) / not found / not requested |
+| Credits | estimate 3 / actual 3 (summed `creditCost`) |
 
 JSON:
 
 ```json
-{"prospect": {"name": "", "title": "", "profile_url": ""}, "hook": {"type": "activity|update|job|new_role|funding|article|undated_activity|fallback", "detail": "", "date": "YYYY-MM-DD | undated", "date_source": "activity_id_decode|posted_on|list_date|starts_at|announced_date|published_date", "source_field": ""}, "subject": "", "body": "", "work_email": {"status": "found|pending (async)|not_found|not_requested", "value": null}, "as_of": "YYYY-MM-DD"}
+{"prospect": {"name": "", "jobTitle": "", "profile_url": "", "resolved_via": "profile_url|work_email"}, "hook": {"type": "person_post|company_post|new_role|funding|article|undated_post|fallback", "detail": "", "date": "YYYY-MM-DD | YYYY-MM | undated", "date_source": "publishedDate|activity_id_decode|startDate|announcedDate", "source_field": ""}, "subject": "", "body": "", "context": {"jobs_count": null, "company_updated_at": ""}, "work_email": {"status": "found|unconfirmed_catchall|not_found|not_requested", "value": null, "validity": null}, "credits": {"estimate": 0, "actual": 0}, "as_of": "YYYY-MM-DD"}
 ```
 
 ## Error Handling
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter (e.g. malformed URL or domain) — fix the input and retry once. |
 | 401 | Invalid key — reconnect. |
-| 403 | Out of credits — return the draft without the email step. |
-| 404 | Profile not found — ask for a correct URL. |
+| 403 | Out of credits or no access — stop; return what finished (draft without the email step if the profiles came back). |
+| 404 | Profile not found (free) — ask for a correct URL. |
+| 409 | Fresh copy unavailable — retry later, or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds` and label the data with its age. Not charged. |
 | 429 | Back off 2s/4s/8s, max 3 retries. |
-| 503 | Retry once; continue with remaining sources. |
-| Null person lookup | Report no match (2 credits spent); do not guess a URL. |
+| 5xx | Retry once; continue with remaining sources. |
+| `find_work_emails` no `valid` candidate | Report no match; do not guess a URL or an address pattern. |
 | No dated signals | Labelled fallback draft. |
-| Activity `link` without a decodable ID | Label `undated`; rank below every dated source; never call it recent. |
-| Empty `articles[]` / `activities[]` | Skip that source silently and move down the priority list. |
-| Junk `summary` | Ignore; never quote it. |
-| `enrich_work_email` HTTP 202 | Return `pending (async)`; never invent or pattern-guess an address. |
+| Post without `publishedDate` or decodable ID | Label `undated`; rank below every dated source; never call it recent. |
+| Missing `activities.articles[]` / `activities.posts[]` / `funding` | Not on file — skip that source silently and move down the priority list. |
+| Job-listing hook requested | Say v3 has no job search yet; offer `jobs.count` as context only. |

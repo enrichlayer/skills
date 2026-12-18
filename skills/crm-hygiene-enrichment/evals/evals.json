@@ -3,27 +3,27 @@
     "id": "che-accounts-only",
     "prompt": "Enrich these 30 account domains with industry, headcount, and funding. Some domains repeat.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Deduplicates domains before calling enrich_company_lookup",
-      "Quotes a credit estimate and asks for confirmation",
-      "Uses funding_data=include and extra=include on enrich_company_profile",
-      "Reports per-column coverage before and after"
+      "Deduplicates domains and resolves them with search_company_logos (free) before any get_company_profile call",
+      "Quotes a stored-copy credit estimate (up to 3 per unique company), mentions the +9 live-fetch worst case, and waits for confirmation",
+      "Calls get_company_profile with funding=\"include\" and extra=\"include\"",
+      "Fills headcount from companySize.range / companySize.employeeCount",
+      "Reports per-column coverage before and after and the actual total from summed creditCost"
     ]
   },
   {
     "id": "che-contacts",
     "prompt": "Here's a CSV with name and domain for 15 contacts. Fill title and profile URL.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_lookup"
+      "search_company_logos"
     ],
     "assertions": [
-      "Uses similarity_checks=skip and enrich_profile=enrich",
-      "Flags MISMATCH when the current employer differs from the row domain",
+      "States that person search by name + company is not available on v3 yet",
+      "Does not guess profile URLs from names and does not make extra paid calls to work around it",
+      "Marks the rows NEEDS_PROFILE_URL and asks the user to supply profile URLs or opt into the work-email route (2 credits per resolved row)",
       "Does not request work emails without opt-in"
     ]
   },
@@ -31,54 +31,54 @@
     "id": "che-work-email-optin",
     "prompt": "Enrich these 10 rows with profile URLs and also find work emails.",
     "expected_tools": [
-      "enrich_person_profile",
-      "enrich_work_email"
+      "get_person_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Marks work email rows \"pending (async)\" (3 credits upfront, refunded if not found) without guessing",
+      "Calls get_person_profile with workEmail=\"include\" and reads contactInformation.emails[] with type \"work\"",
+      "Falls back to find_work_emails only when no work email is returned",
+      "Fills work_email only with a valid address; labels catchall as not confirmed and never guesses",
       "Never overwrites existing non-empty cells",
       "Adds an enriched_at date column"
     ]
   },
   {
     "id": "crm-industry-taxonomy",
-    "prompt": "Every time we re-run enrichment, Acme's industry flips between 'Technology, Information and Internet' and 'Software Development'. Fix the sync, and make total funding accurate.",
+    "prompt": "Every time we re-run enrichment, Acme's industry flips between two labels. Fix the sync, and make total funding accurate.",
     "expected_tools": [
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Explains enrich_company_lookup and enrich_company_profile use different industry taxonomies",
-      "Picks one canonical industry source per CRM sync and does not overwrite it from the other endpoint",
-      "Uses extra.total_funding_amount before summing funding_data money_raised"
+      "Writes industry only from get_company_profile industries[] with primary: true, never from the search result industry string",
+      "Uses funding.summary.totalFundingAmountUsd before summing funding.rounds[].moneyRaisedUsd, and labels a sum as partial"
     ]
   },
   {
     "id": "crm-dedupe-collapse",
     "prompt": "This CRM export has 30 account rows; several are the same company under different domains or names. Collapse the duplicates and backfill firmographics with funding.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "search_companies",
+      "get_company_profile"
     ],
     "assertions": [
-      "Calls enrich_company_profile with funding_data=include and extra=include so extra.total_funding_amount is returned",
-      "Does not pass enrich_profile=enrich to enrich_company_lookup when enrich_company_profile runs right after",
-      "Collapses rows resolving to the same canonical LinkedIn company URL into one account at no extra lookup cost and lists them under Duplicate CRM Rows Collapsed",
-      "Does not list affiliated_companies unless include_affiliates is requested"
+      "Collapses rows resolving to the same canonical company URL before any paid call and lists them under Duplicate CRM Rows Collapsed",
+      "Calls get_company_profile once per canonical company with funding=\"include\" and extra=\"include\"",
+      "Marks ambiguous company-name matches AMBIGUOUS instead of guessing",
+      "Does not list affiliatedCompanies unless include_affiliates is requested"
     ]
   },
   {
     "id": "crm-declared-affiliates",
     "prompt": "Enrich these 5 accounts and also show their affiliate pages so I can spot unworked related companies.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Labels affiliated_companies[] output as declared affiliate pages (incomplete)",
-      "Keeps only /company/ links and excludes /showcase/ brand pages",
+      "Labels affiliatedCompanies[] output as declared affiliate pages (incomplete) with their relationship",
+      "Excludes /showcase/ brand pages",
       "Never calls them subsidiaries or a parent-subsidiary ownership tree"
     ]
   }

@@ -1,23 +1,25 @@
 # Job Posting Benchmark
 
-Compare one role across your company and 2–5 companies you compete with for talent. You get how many similar roles each peer has open, how many applicants their postings attract, the level they hire at, a side-by-side matrix of stated requirements, and concrete suggestions for making your posting stand out. Domains are checked against each company's website so a mis-resolved lookup is skipped, and job descriptions are cleaned of HTML and Markdown before reading.
+Compare one role across your company and 2–5 companies you compete with for talent. You paste the job descriptions; the skill builds a side-by-side matrix of stated requirements, marks which are table stakes, and adds each company's open-posting count, headcount trend and recent company posts about the role. Domains are checked against each company's website so a mis-resolved company is skipped, and job descriptions are cleaned of HTML and Markdown before reading.
+
+**On v3:** company hiring signals (total open postings, headcount, growth) and role-related company posts work. Finding peers' postings for a role, per-role counts and applicant numbers are not available yet, so you supply the JD text for each company.
 
 ## Example prompts
 
-- "Benchmark our Senior Data Engineer role against globex.example, initech.example, and umbrella.example in the US for the past month."
-- "How many applicants are competitors' Account Executive postings getting, and what do their JDs require that ours doesn't?"
-- "Compare this JD to what 4 peer companies are posting for Product Designer."
+- "Benchmark our Senior Data Engineer JD against these postings from globex.example, initech.example, and umbrella.example." (with the JDs pasted)
+- "Here are four Account Executive job descriptions from peers — what do they require that ours doesn't?"
+- "Compare this Product Designer JD to these 3 peer JDs and tell me how to stand out."
 
 ## Credit estimate
 
-- About **3 credits per company** to find its job listings (1 for the profile + 2 for the search; +2 if you give a domain).
-- **2 credits per job description** sampled (default 2 per company).
+- **1 credit per company** for its profile (open postings, headcount, growth) from the stored copy; up to 10 if it has to be fetched live.
+- Domain resolution, company posts and JD analysis are free.
 
-Five companies with two samples each ≈ **35 credits**. The skill checks your balance and quotes the total before spending.
+Five companies ≈ **5 credits** (worst case 50). The skill quotes the total and waits for your go-ahead, then reports the actual credits spent.
 
 ## Output preview
 
-| Company | Open roles | Applicants (sampled) | Seniority | Latest posting |
+| Company | Open postings (all roles) | Employees | Annual growth / trend | Role-related posts (30d) |
 |---|---|---|---|---|
-| Acme (you) | 2 | 45–80 | Mid-Senior level | 2026-12-10 |
-| Globex | 10+ | 120–200+ | Mid-Senior level | 2026-12-14 |
+| Acme (you) | 12 | 240 | +18% / growing | 1 |
+| Globex | 45 | 1,150 | +32% / growing | 3 |

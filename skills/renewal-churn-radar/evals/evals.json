@@ -3,87 +3,77 @@
     "id": "churn-basic",
     "prompt": "Renewal risk check for acme.example with champion linkedin.com/in/example-champion.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_person_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Quotes both Growth+ and other-plans totals before running",
-      "Calls enrich_employee_count twice with use_cache=\"if-present\" and coy_name_match=\"exclude\" on both",
-      "Classifies the champion as IN_ROLE, PROMOTED or LEFT_COMPANY from experiences[] with ends_at null",
-      "Scores the account RED, YELLOW or GREEN with dated evidence",
+      "Resolves acme.example with search_company_logos and keeps the match whose domain.resolved equals the domain",
+      "Quotes a stored-copy estimate (up to 4 credits, +1–3 for large accounts whose headcount curve needs paging) and the +9 per live fetch worst case, then waits for confirmation; does not call or mention a credit-balance tool",
+      "Calls get_company_profile with funding and acquisitions as \"include\" and does not request extra or activities",
+      "Classifies the champion as IN_ROLE, PROMOTED, LEFT_COMPANY or UNKNOWN from experience[] entries with no endDate at the matching company.url",
+      "Treats a current title that contains the signing title, or a title change dated before lookback_months, as IN_ROLE (noting the difference) and never tiers it YELLOW",
       "Reports both a churn risk tier (RED/YELLOW/GREEN) and an expansion tier (HIGH/MEDIUM/NONE) from the same calls without extra credits",
-      "Renders a null acquisitions.acquired_by as 'acquisition data not on file (not a clean signal)', never as clean or not acquired"
+      "Renders a missing acquisitions.acquiredBy as 'acquisition data not on file (not a clean signal)', never as clean or not acquired",
+      "Prints a credits line listing each paid call with its creditCost, the total versus the estimate (including paging), and whether any call was a live fetch (+9)"
     ]
   },
   {
     "id": "churn-freeze-logic",
     "prompt": "Churn radar on linkedin.com/company/acme and linkedin.com/company/globex, 12-month lookback.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "get_company_profile"
     ],
     "assertions": [
-      "Treats 0 postings as freeze risk only alongside flat or declining headcount",
-      "Reads acquisitions.acquired_by as scalar or null and flags non-null as RED",
-      "Does not call enrich_employee_list because check_new_execs was not enabled",
-      "Labels 0 postings as '0 LinkedIn postings (may recruit off-LinkedIn)'"
+      "Computes the headcount delta from companySize.employeeCountOverTime using the latest point and the point nearest 12 months ago, showing each point's own date and never interpolating",
+      "Treats a now/then point that differs by more than 50% from both neighbours as a bad point: uses the adjacent valid point with its date, adds a Data quirk line, and marks headcount 'not on file' if no valid point is within ±30 days",
+      "Treats jobs.count 0 as freeze risk only alongside flat or declining headcount",
+      "Labels jobs.count 0 as '0 open postings on profile (may recruit elsewhere)'",
+      "Flags a present acquisitions.acquiredBy as RED",
+      "When employeeCountOverTime is in more, re-quotes before paging it with get_more (1 credit per page) or marks headcount 'not paged' and caps the tier at YELLOW",
+      "Dates jobs.count and renders a round ceiling such as 2,000 as '2,000+ (may be capped)'"
     ]
   },
   {
     "id": "churn-new-execs",
     "prompt": "Check renewal risk for linkedin.com/company/acme and also find new finance execs who joined recently.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search",
-      "enrich_employee_list"
+      "get_company_profile"
     ],
     "assertions": [
-      "Warns that sort_by recently-joined adds 50 per call plus 10 per employee and quotes up to 145 per account",
-      "Requests separate confirmation before calling enrich_employee_list",
-      "Calls enrich_employee_list with coy_name_match=\"exclude\" and post-filters by company URL with ends_at null"
+      "States that finding new execs by employee search or join date is not available on v3 yet",
+      "Does not guess names or profile URLs and makes no extra paid calls to work around the missing search",
+      "Offers to verify finance exec profile URLs the user supplies with get_person_profile at 1 credit each"
     ]
   },
   {
     "id": "churn-expansion-signals",
-    "prompt": "Expansion signals for my accounts linkedin.com/company/acme and linkedin.com/company/globex \u2014 where can I upsell into Data? Also show their affiliates.",
+    "prompt": "Expansion signals for my accounts linkedin.com/company/acme and linkedin.com/company/globex — where can I upsell into Data? Also show their affiliates.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search"
+      "get_company_profile"
     ],
     "assertions": [
-      "Flags SEAT GROWTH when the headcount delta is at least +15% and FUNDING UNLOCK for a round within lookback_months",
-      "Passes expansion_dept_keyword=Data as the enrich_job_search keyword and notes 0 postings as possibly off-LinkedIn",
-      "Shows only affiliated_companies[] links containing /company/ and drops /showcase/ brand pages",
-      "Labels affiliates 'declared affiliate (unverified ownership)' and excludes them from scoring and ranking",
-      "Does not size affiliates with extra enrich_company_profile calls by default (max_affiliates_to_size=0)",
-      "Does not call enrich_employee_list because find_new_dept_buyer was not enabled",
-      "Never describes affiliates as subsidiaries or sister brands"
+      "Flags SEAT GROWTH when the headcount delta is at least +15% and FUNDING UNLOCK for a funding.rounds[] announcedDate within lookback_months",
+      "For a companyType PUBLIC_COMPANY, does not evaluate FUNDING UNLOCK and renders Recent round as 'n/a (public company)'; never converts currencies itself",
+      "Says department-level (Data) hiring is not available on v3 yet and shows jobs.count only as the total open-posting count, never as Data hiring",
+      "Drops affiliatedCompanies[] with /showcase/ URLs and labels the rest with relationship or 'declared affiliate (unverified ownership)'",
+      "Excludes affiliates from scoring and ranking and does not size them with extra get_company_profile calls by default",
+      "Never describes affiliates as subsidiaries or sister brands",
+      "Lists at most 10 affiliates; when affiliatedCompanies is in more, does not page it and reports the count with declared_affiliates null, not []"
     ]
   },
   {
     "id": "churn-new-dept-buyer",
-    "prompt": "Customer health check for linkedin.com/company/acme and find a new Security buyer there (find_new_dept_buyer=true).",
+    "prompt": "Customer health check for linkedin.com/company/acme. Check whether linkedin.com/in/example-cfo is a new Security buyer there and get their work email.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_job_search",
-      "enrich_employee_list"
+      "get_company_profile",
+      "get_person_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Quotes up to 31 credits per account for the opt-in buyer and confirms first",
-      "Calls enrich_employee_list with coy_name_match=\"exclude\", boolean_role_search and page_size=\"3\"",
-      "Keeps a buyer only if experiences[] shows a current role at the exact company URL"
+      "Quotes the candidate check (1 credit plus 1 per work email returned) and confirms first",
+      "Calls get_person_profile(profile=..., workEmail=\"include\") on the supplied URL and keeps the candidate only with an ongoing experience[] entry at the exact company URL",
+      "Uses find_work_emails with the full name and company domain only when no work email came back, and presents only a 'valid' verdict as confirmed"
     ]
   }
 ]

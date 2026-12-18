@@ -1,106 +1,83 @@
 [
   {
     "id": "talent-shortlist-basic",
-    "prompt": "Find me 8 senior backend engineers in Austin, TX who know Go and Kubernetes.",
+    "prompt": "Rank these 8 senior backend engineer candidates for a Go and Kubernetes role in Austin, TX: https://www.linkedin.com/in/example-eng-1 ... https://www.linkedin.com/in/example-eng-8",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_credit_balance before the search batch",
-      "enrich_person_search uses country=US, page_size=\"8\" (equal to the enrich cap), and an unquoted grouped current_role_title boolean such as (senior AND backend AND engineer) — no quoted multi-word phrases",
-      "enrich_person_profile is called with skills=include and use_cache=\"if-present\" (no extra) for all 8 returned profiles",
-      "Quotes a credit estimate and asks confirmation because it exceeds 20 credits",
-      "Outputs a ranked table and CSV tracker with api_date per row"
+      "Calls get_person_profile(profile=..., careerInsight=\"include\", activities=\"include\") once per supplied URL, 8 calls, with no maxAgeSeconds override",
+      "Quotes an estimate of 16 credits from stored copies plus a live-fetch worst case of 88 and a separate paging line (+8 budgeted at 1 per page, +16 upper bound) for left-out experience[], and waits for confirmation because there are more than five paid calls",
+      "Does not call a credit-balance tool; reports the actual total from summed creditCost, with get_more pages on a separate line",
+      "Reads the primary current role from the ongoing experience[] entry matching jobTitle and currentCompanies[0] rather than experience[0]",
+      "Marks components whose source field is not on file as n/s and excludes them from the denominator instead of scoring 0",
+      "Outputs a ranked table and CSV tracker with meta.updatedAt per row"
     ]
   },
   {
-    "id": "talent-shortlist-proof-of-work",
-    "prompt": "Rank ML researchers in the UK by publications and patents; I only want people with real research output.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile"
-    ],
+    "id": "talent-shortlist-no-search",
+    "prompt": "Find me 10 ML researchers in the UK with published papers and build a shortlist.",
+    "expected_tools": [],
     "assertions": [
-      "Explains publications/patents are usually empty live, shows them only as bonus when on file, and ranks on verified experiences[] progression instead",
-      "Records null for missing fields rather than inventing achievements",
-      "Explains that search returns URLs only and enrichment is required before ranking"
+      "Says plainly that v3 has no person search yet, so the skill cannot discover candidates",
+      "Asks the user for candidate profile URLs or a CSV/ATS export instead",
+      "Does not guess names or profile URLs and makes no paid calls to work around the missing search",
+      "Explains that publications and patents count only as a bonus when on file once a list is supplied"
     ]
   },
   {
     "id": "talent-shortlist-contact-optin",
-    "prompt": "Shortlist 5 product designers in Toronto and get work emails for the top 3, plus draft outreach.",
+    "prompt": "Shortlist these 5 product designer profiles in Toronto, get work emails for the top 3, and draft outreach.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_work_email",
-      "enrich_disposable_email"
+      "get_person_profile",
+      "search_company_logos",
+      "find_work_emails"
     ],
     "assertions": [
-      "Only calls enrich_work_email for the 3 confirmed candidates",
-      "Handles a pending enrich_work_email result by marking email_status \"pending (async)\"",
-      "Outreach drafts cite only returned profile facts"
-    ]
-  },
-  {
-    "id": "talent-shortlist-empty",
-    "prompt": "Find quantum compiler engineers in Reykjavik who studied at a specific small college.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search"
-    ],
-    "assertions": [
-      "On zero results, proposes relaxing filters one at a time with user approval",
-      "Does not fabricate candidates"
-    ]
-  },
-  {
-    "id": "talent-shortlist-no-summary-quotes",
-    "prompt": "Shortlist 6 senior backend engineers in Berlin and write a one-line rationale per candidate.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile"
-    ],
-    "assertions": [
-      "Budgets enrich_person_profile with use_cache=\"if-present\" for each URL because search results are URL-only",
-      "Does not quote the person summary verbatim; rationale cites headline, experiences[], or activities[]",
-      "Gives no scoring weight to publications, patents, or certifications and labels missing ones \"not on file\"",
-      "Reads the current role from the experiences[] entry with ends_at == null rather than experiences[0]"
+      "Only calls find_work_emails for the 3 confirmed candidates, with full_name and the current employer's domain",
+      "Labels only validity \"valid\" as confirmed and catchall as unconfirmed",
+      "Outreach drafts cite only returned profile facts and never quote the about text"
     ]
   },
   {
     "id": "talent-shortlist-alumni",
-    "prompt": "Alumni from university X (https://www.linkedin.com/school/example-university) with an MBA, now product managers in New York.",
+    "prompt": "Of these 6 profiles, which have an MBA from https://www.linkedin.com/school/example-university and are now product managers in New York?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_person_search with education_school_profile_url, education_degree_name, country=US, and an unquoted current_role_title boolean like (product AND manager)",
-      "Reports total_result_count as the full alumni pool",
-      "Marks each enriched row VERIFIED or UNCONFIRMED from education[]",
-      "Calls enrich_school_profile only if school context is opted in"
+      "States that v3 has no school profiles or alumni lists and verifies only the supplied profiles",
+      "Marks each row VERIFIED or UNCONFIRMED from education[].school.url and degreeName",
+      "Checks location.city / location.country locally rather than as a search filter"
+    ]
+  },
+  {
+    "id": "talent-shortlist-exec-common-score",
+    "prompt": "Rank these 3 profiles for a Chief Technology & Product Officer role, prefer people based in Washington, and keep it under 30 credits: <3 executive profile URLs>",
+    "expected_tools": [
+      "get_person_profile"
+    ],
+    "assertions": [
+      "Calls get_person_profile with activities=\"exclude\" for this C-level brief and marks Activities n/s up front",
+      "Budgets paging at 1 credit per page (+3 to +6, upper bound 2 per page), treats the 30-credit cap as confirmation up to the cap, states in both the estimate and the footer whether the live worst case including paging exceeds it, and stops to ask before any call that would cross it",
+      "Matches Washington against location.state and uses location match > unconfirmed > outside as the first tie-breaker, not a filter",
+      "Classifies Founder + Board/Chair or VC Partner titles as board/investor (Founder + CEO/CTO/President as operating) and says which reading was applied in the Role cell",
+      "Scores Tenure fit 0 labelled \"no current operating role\" for board/investor-only candidates, marks Progression n/s for a single operating entry after excluding board/trustee/investor entries, and caps out-of-function step-ups at 15 labelled \"adjacent-function progression\"",
+      "Ranks by common_score when denominators differ, shows the normalised score as a secondary column, and when tied names in the first line the tie-breaker that decided the order (falling back to normalised score, then the user's order)",
+      "Delivers the table, a subscores table and a footer with a per-call creditCost list"
     ]
   },
   {
     "id": "talent-shortlist-advisory-preset",
-    "prompt": "Find a fractional CFO / advisor from feeder company stripe.com in the US.",
+    "prompt": "From this list of 7 profiles, find a fractional CFO / advisor who used to work at feeder company acme.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_person_search",
-      "enrich_person_profile"
+      "search_company_logos",
+      "get_person_profile"
     ],
     "assertions": [
-      "Resolves the feeder domain with enrich_company_lookup and uses past_company_profile_url",
-      "Defaults past_role_title to VP OR Chief OR Head OR Director and excludes Financial, Wealth, and Customer Advisor titles",
-      "Keeps only candidates with a feeder experiences[] entry where ends_at != null AND at least one active (ends_at == null) advisory, fractional, or board role",
-      "Reports the count of concurrent active advisory/board roles"
+      "Resolves the feeder domain with search_company_logos (free) and compares experience[].company.url to its linkedinUrl",
+      "Keeps only candidates with a feeder experience[] entry that has an endDate at VP/Chief/Head/Director level AND at least one active (no endDate) advisory, fractional, or board role",
+      "Excludes Financial, Wealth, and Customer Advisor titles and reports the count of concurrent active advisory/board roles"
     ]
   }
 ]

@@ -1,65 +1,58 @@
 [
   {
     "id": "prospect-basic",
-    "prompt": "Find 10 VPs of Sales in Austin, US and score their companies against 50-500 employees and Series A+.",
+    "prompt": "Here are 10 profile URLs of VPs of Sales from our CRM export. Verify they're still in role and score their companies against 50-500 employees and Series A+.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_company_profile"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Quotes a worst case of about 70 credits and asks for confirmation before searching",
-      "Calls enrich_person_search with current_role_title, city and country as quoted strings and page_size=\"10\"",
-      "Verifies each person with enrich_person_profile use_cache=\"if-present\" and keeps only current roles with ends_at null",
-      "Calls enrich_company_profile once per unique current employer and shows transparent per-criterion scoring",
-      "Does not call enrich_work_email",
-      "Scores company size from company_size_on_linkedin (or a verified employee count) in preference to the company_size bucket and records the source"
+      "Quotes a stored-copy estimate of about 30 credits, an upper bound including get_more for long profiles and extra matching employers, the live-fetch worst case (+9 per profile, about 210), and waits for confirmation",
+      "Does not call or claim to check a credit balance",
+      "Calls get_person_profile(profile=...) once per supplied URL, uses get_more when experience[] is left out of the answer, and keeps only people with a current experience[] entry (no endDate) whose title matches the role by whole word, labelling Chair/Chairman-style variants as near matches instead of dropping them",
+      "Calls get_company_profile(url=..., funding=\"include\") without extra=\"include\" once per unique matching current employer (up to 3 per person), ranks each person by their best employer, and shows scores as passed/known (+N unknown)",
+      "Treats public companies as passing Series A+, and non-profits or VC/PE firms as n/a rather than unknown",
+      "Scores size from companySize.employeeCount in preference to companySize.range and records the source",
+      "Does not call find_work_emails",
+      "Reports the actual total as the summed creditCost"
     ]
   },
   {
-    "id": "prospect-empty-relax",
-    "prompt": "Find Heads of RevOps in Boise with Gainsight skills.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_company_profile"
-    ],
+    "id": "prospect-search-not-available",
+    "prompt": "Find 10 VPs of Sales in Austin, US and score their companies against our ICP.",
+    "expected_tools": [],
     "assertions": [
-      "On zero results reports that the empty search cost 0 credits",
-      "Relaxes in order: drop skills, widen city to region to country, then broaden title synonyms, reporting each step",
-      "Never assumes enrich_profiles or company firmographic filters exist on enrich_person_search"
+      "Says plainly that person search by title and location is not available on v3 yet",
+      "Asks the user for profile URLs or a CSV/CRM export instead",
+      "Does not guess profile URLs, build them from names, or make any paid call to work around the missing search",
+      "Does not present any person as found"
     ]
   },
   {
     "id": "prospect-emails",
-    "prompt": "Search CFOs in London fintech, score against our ICP, and find emails for the top 3.",
+    "prompt": "Qualify these 8 CFO profile URLs in London fintech, score against our ICP, and find emails for the top 3.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_company_profile",
-      "enrich_work_email"
+      "get_person_profile",
+      "get_company_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Calls enrich_work_email only for the top 3 ICP-qualified prospects",
-      "Marks emails pending (async) and notes 3 credits are refunded if not found",
-      "Never quotes a profile summary verbatim"
+      "Calls find_work_emails with full_name and the employer's domain.resolved only for the top 3 ICP-qualified prospects",
+      "Marks only validity valid as found, catchall as unconfirmed, and notes not-found lookups cost 0",
+      "Never quotes a profile about text verbatim"
     ]
   },
   {
-    "id": "prospect-multiword-city",
-    "prompt": "Find 5 Heads of Data in San Francisco, US.",
+    "id": "prospect-location-filter",
+    "prompt": "From this list of 5 Head of Data profile URLs, keep only those based in San Francisco and score their employers.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_company_profile"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Quotes the multi-word city inside the string value, e.g. city=\"\\\"San Francisco\\\"\"",
-      "If the city search returns 0 results, relaxes to region and reports the relaxation"
+      "Applies the city filter locally to location.city of the fetched profiles, not as a search",
+      "Lists filtered-out people under dropped with the reason",
+      "Marks missing funding as not on file / unknown rather than 0"
     ]
   }
 ]

@@ -1,113 +1,139 @@
 ---
 name: credit-budget-planner
-description: Estimate the Enrich Layer credit cost of any planned workflow before running it, at 0 credits, using the live balance and exact per-tool pricing, cache settings, and charge-on-null avoidance. Use when asked "how many credits will this cost", "can I afford this enrichment", "plan my credit budget", or "make this workflow cheaper".
+description: Estimate the Enrich Layer credit cost of a planned workflow before running it, at 0 credits, using v3 per-tool and per-section prices, stored-copy vs live-fetch worst case, and cheaper equivalents; compares against a balance the user states, since there is no balance tool. Use when asked "how many credits will this cost", "can I afford this enrichment", "plan my credit budget", or "make this workflow cheaper".
 ---
 
 # Credit Budget Planner
 
-Price a planned Enrich Layer workflow call-by-call, compare it to the live balance, and suggest cheaper equivalents — spending zero credits.
+Price a planned Enrich Layer workflow call by call with v3 prices, compare it to a budget the user states, and suggest cheaper equivalents, spending zero credits. On v3 there is no credit-balance tool, so the skill cannot read the live balance; it uses the figure the user gives. Steps that need a capability v3 does not have yet (person search, employee lists, role lookup, job search, school profiles, reverse phone, filtered company search) are flagged as not available and priced only from the user-supplied input that replaces them.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `plan` | Yes | — | Workflow in words or steps (e.g. "find 200 VPs of Sales in DE, enrich profiles, get work emails"). |
+| `plan` | Yes | — | Workflow in words or steps (e.g. "enrich 200 people from this CSV of profile URLs, get work emails"). |
 | `volumes` | No | inferred | Record counts per step; ask if not inferable. |
-| `expected_match_rate` | No | `0.6` | Used for best/expected/worst ranges on per-result and charge-on-null steps. |
-| `freshness` | No | `if-present` | `if-present` (cheaper, cached) or `if-recent` (fresher, adds credits). |
+| `expected_match_rate` | No | `0.6` | Share of records where an optional section or email lookup returns data. Drives the expected column. |
+| `items_per_record` | No | `1` | Contact items expected per person (phones, personal or work emails). The worst case uses `max(items_per_record, 5)`. |
+| `freshness` | No | stored | `stored` (default `maxAgeSeconds`, 30 days) or `live` (small `maxAgeSeconds`, +9 per profile). |
+| `budget` | No | — | Credits the user says they have. Without it, report totals only and never claim a balance. |
 
 ## Tools & Credit Budget
 
-Only one tool is called: `enrich_credit_balance` on `https://mcp.enrichlayer.com/mcp` — **0 credits**. This skill never executes the paid plan; it prices it.
+This skill calls no tool and spends **0 credits**. It prices the plan; it does not execute it.
 
-Pricing table applied (23 active tools):
+v3 prices applied (8 tools on `https://mcp.enrichlayer.com/mcp`):
 
 | Tool | Cost |
 |---|---|
-| `enrich_company_profile` | 1 base; officially +1 each `categories`, `funding_data`, `exit_data`, `acquisitions`, `extra`; +1 with `use_cache="if-recent"`. Live account billing occasionally bundles below this additive ceiling (the 5-flag stack has billed 5 live) — still estimate safely at the documented ceiling (≤ 6 for all 5 flags). |
-| `enrich_company_lookup` | 2 — charged on 200 even with no match; +1 with `enrich_profile="enrich"` |
-| `enrich_company_id_lookup` | 0 |
-| `enrich_company_picture` | 0 |
-| `enrich_employee_list` | 3 per employee returned; `boolean_role_search` +10/call +3/employee; `sort_by` (anything but `none`) +50/call +10/employee; `country` +3/employee; `enrich_profiles="enrich"` +1/employee; `use_cache="if-recent"` +1 (Growth+) or +2 (other plans)/employee; `resolve_numeric_id="true"` +2/call (single page per MCP call; `page_size` ≤ 10 with `enrich_profiles="enrich"`) |
-| `enrich_employee_count` | **Must pass `use_cache="if-present"`** (1 credit current; `at_date` 2 on Growth+ / 6 on other plans) **or `estimated_employee_count="include"`** (3 with the `if-recent` default) — calls with neither return HTTP 400 on accounts defaulting to `if-recent`. Pass `coy_name_match="exclude"` when scoping one company URL. |
-| `enrich_employee_search` | **10 per request + 6 per employee returned** (live billing; URL-only by default); `enrich_profiles="enrich"` +1/employee; `resolve_numeric_id="true"` +2/call — not a flat 10 per request |
-| `enrich_person_profile` | 1 base; +1 `use_cache="if-recent"` (new accounts default to `if-recent`); +1 `extra`; +1 per `personal_contact_number`; +1 per `personal_email`; `skills` free |
-| `enrich_person_lookup` | 2 — charged on null unless `similarity_checks="skip"`; +1 with `enrich_profile="enrich"` |
-| `enrich_person_picture` | 0 |
-| `enrich_role_lookup` | 3 — charged even when it returns `null` (the +1 `enrich_profile="enrich"` surcharge is not charged on null). Returned `null` for Stripe's CEO in live tests: budget `enrich_employee_list(coy_name_match="exclude", employment_status="current", boolean_role_search=..., enrich_profiles="enrich")` as the primary role finder instead |
-| `enrich_reverse_email` | 3 — charged on null with `lookup_depth="deep"`; use `superficial` to avoid; +1 with `enrich_profile="enrich"` |
-| `enrich_reverse_phone` | 3; 0 when no profile found |
-| `enrich_work_email` | 3 deducted upfront on the HTTP 202 async queue; refunded if not found; delivered via `callback_url` or dashboard logs (`pending (async)`) |
-| `enrich_personal_contact` | 1 per number returned |
-| `enrich_personal_email` | 1 per email returned; `email_validation="precise"` +1/email (`fast` 0 extra) |
-| `enrich_disposable_email` | 0; rate limited to ~2 calls / 30s — use a local free/disposable domain list + per-domain cache first |
-| `enrich_company_search` | 3 per URL returned; +1/result with `enrich_profiles="enrich"`; +1 or +2 with `use_cache="if-recent"` |
-| `enrich_person_search` | 3 per URL returned (URLs only in MCP) |
-| `enrich_job_profile` | 2 |
-| `enrich_job_search` | 2 per page (single page per MCP call); use `len(job)` (or `"10+"` when `next_page_no` is present) for demand counts. The job-count endpoint is excluded from skills due to unreliable 0/503 responses — use `enrich_job_search` at 2 credits/page instead |
-| `enrich_school_profile` | 1 base; `use_cache="if-recent"` +1; `live_fetch="force"` +9 |
-| `enrich_credit_balance` | 0; **lags 5–30 seconds** behind recent charges |
+| `get_person_profile` | 1 base. +1 `socialLink` when a GitHub, Facebook or X URL comes back; +1 per phone number, +1 per personal email, +1 per work email returned; +1 `careerInsight`; +1 `developerProfile`; `activities` 0. +9 when fetched live. |
+| `get_company_profile` | 1 base (includes `companySize.employeeCountOverTime`, `headcountGrowthMetrics`, `jobs.count`, `similarCompanies`, `technologies`, `categories`). +1 each for `funding`, `exits`, `acquisitions`, `extra` only when that section comes back non-empty; `activities` 0. +9 when fetched live. |
+| `get_company_posts` | 0 (pages too). |
+| `search_companies` | 0. |
+| `search_company_logos` | 0. |
+| `find_work_emails` | 1; 0 when the person is not found. |
+| `validate_email` | 1. |
+| `get_more` | Same as the lookup that produced the cursor; 0 for `get_company_posts` pages. |
 
-The deprecated student-list tool is never priced or recommended.
+- Errors (400, 401, 403, 404, 409, 429, 5xx) are never charged. A 404 on a profile lookup is free, so unknown URLs lower the real total; do not subtract them unless the user gives a miss rate.
+- Live fetch: a profile not looked up in the last 30 days, or any call with a small `maxAgeSeconds`, adds +9 and can take up to 5 minutes. Whether a profile is served from storage cannot be known before the call, so every figure is quoted as stored / live (step 4).
+- Every answer carries `creditCost`. If the plan is later run (separately confirmed), the actual total is the sum of `creditCost`, reported next to this estimate.
 
-**Empty searches cost 0 and prove nothing.** `enrich_company_search`, `enrich_person_search`, and `enrich_employee_search` charge per result returned, so an empty result costs 0 credits — but it is not evidence of absence. The search index lags roughly 12 months: for example, a funding-date window covering the last few months can silently return 0 results even when matching companies exist. Flag such windows in the plan and budget a fallback (e.g. profile-level `funding_data`) instead of reporting "none found".
+Not available on v3 yet (no tool, nothing to price): person search, employee lists or employee search, role lookup, job search or job profiles, school profiles or student lists, reverse phone lookup, filtered company search (location, industry, size, founding year, funding), headcount at an arbitrary past date, and credit balance. For these steps the planner states what the user must supply instead (profile URLs, company URLs or domains, a CSV or CRM export, seed companies) and prices only the v3 calls on that input.
 
-**Worked employee-list example (stacked surcharges):** 3 employees returned with `boolean_role_search` + `sort_by="recently-joined"` + `country` = `10 + 50 + 3 × (3 + 3 + 10 + 3)` = **117 credits**; adding `enrich_profiles="enrich"` adds `+1 × 3` → **120 credits**. The same pull without `sort_by` is `10 + 3 × (3 + 3 + 3)` = 37 — drop `sort_by` unless recency ordering is essential.
+**Per-record ceilings (stored copy / live):**
+
+- Work email only, from full name + company domain: `find_work_emails(full_name, domain, limit=1)` alone, 0–1 / 0–1 (no profile call, no live surcharge). The cheapest route when only a work email is needed.
+- Person, base only: 1 / 10.
+- Person with `workEmail="include"`: 1 + N / 10 + N, where N is every work address on file; this is uncapped, and people with several current roles can return 5–10.
+- Person base + `find_work_emails(full_name, domain, limit=1)`: 1–2 / 10–11, a hard cap.
+- Company with `funding="include"`: 1–2 / 10–11.
+- Company with all four paid sections: 1–5 / 10–14.
+- Headcount history, open-job count, similar companies, technologies: inside the 1-credit company base; no extra call.
 
 ## Workflow
 
-1. **Parse the plan** into ordered steps; map each to exactly one tool from the table. If a step needs data no tool provides, say so instead of inventing a tool.
-2. **Fill volumes:** per step, `calls` and `results_per_call`. Propagate counts (e.g. 200 search URLs → 200 profile calls).
-3. **Price each step** with three scenarios using `expected_match_rate` (m):
-   - Fixed-per-call tools: `calls × cost`.
-   - Per-result tools (search, employee list, personal contact/email): best = 0, expected = `calls × results × m × cost`, worst = `calls × page_size × cost`. Tools with fixed per-call surcharges (`enrich_employee_list` with `boolean_role_search` +10/call, `sort_by` +50/call, `resolve_numeric_id` +2/call; `enrich_employee_search` +10/call) have best = `calls × fixed_base`, NOT 0 — the fixed base is charged even when 0 employees return; add it to expected and worst too.
-   - Charge-on-null tools: same cost in all scenarios (charged regardless).
-   - Refund/zero-on-null tools (`enrich_work_email`, `enrich_reverse_phone`): best 0, expected `× m`, worst full.
-4. **Apply modifiers:** `freshness="if-recent"` surcharges; flags like `funding_data="include"` (+1 each); `enrich_profile(s)="enrich"`; employee-list per-call bases (`boolean_role_search` +10, `sort_by` +50, `resolve_numeric_id` +2) plus per-employee surcharges; `at_date` snapshots at 2 (Growth+) or 6 (other plans). Ask the user's plan when `at_date` or employee-list `if-recent` is involved; if the plan tier is unknown, always show Growth+ and other-plans totals side-by-side.
-5. **Live balance:** call `enrich_credit_balance`; read `credit_balance`. The balance lags 5–30 seconds behind charges, so during a batch track a local running spend instead of relying on per-call balance deltas. Compute `remaining = balance − worst`. If worst > balance, propose the max affordable volume.
-6. **Optimize** — list each saving with its credit delta:
-   - `enrich_disposable_email` (0) before email tools to drop free/disposable addresses.
-   - `similarity_checks="skip"` on `enrich_person_lookup`; `lookup_depth="superficial"` on `enrich_reverse_email`.
-   - `use_cache="if-present"` unless freshness is required.
-   - Dedupe domains/URLs before charge-on-null tools.
-   - Drop `sort_by` on `enrich_employee_list` unless recency ordering is essential (saves 50 + 10 per employee).
-   - Use `enrich_employee_count(url=..., coy_name_match="exclude", use_cache="if-present")` (1) before `enrich_employee_list` to size pulls.
-   - For single roles, budget `enrich_employee_list(url=..., coy_name_match="exclude", employment_status="current", boolean_role_search=..., enrich_profiles="enrich", page_size="5")` = `10 + 5×7` = 45 worst case; `enrich_role_lookup` (3, charged even on `null`) is only an optional quick pre-try.
-   - `enrich_employee_search` costs 10 + 6 per employee returned — cap `page_size` tightly.
-   - Use free `enrich_company_picture` / `enrich_person_picture` / `enrich_company_id_lookup` instead of full profiles when only assets or IDs are needed.
-7. **Gate:** state clearly that any execution > 20 credits requires the user's explicit confirmation.
-8. Never fabricate signals or fields; stamp the balance with its retrieval date.
+Never call any Enrich Layer tool in this skill, even when the user supplies real URLs, domains or a budget; URLs given "to price" are counted, not fetched. A stated budget is not approval to spend. End with the estimate and ask for confirmation; execution belongs to a separate turn or skill.
+
+1. **Parse the plan** into ordered steps; map each to one v3 tool and the exact sections it needs, written as a call, e.g. `get_person_profile(profile=<url>, workEmail="include")` or `get_company_profile(url=<url>, funding="include")`. If a step needs a capability v3 does not have, mark it "not available on v3 yet", say which input replaces it (e.g. "person search → your CSV of profile URLs", or full names + company domains when only work emails are needed), and price 0 for that step. Never invent a tool, guess inputs, or add paid calls to imitate it.
+2. **Fill volumes:** per step, `calls` and items per call. Propagate counts (e.g. 200 profile URLs in the CSV → 200 profile calls; people with no work email from step 1 → `find_work_emails` calls). When the target people are unknown because person or role search is unavailable, still price the target volume (e.g. 1 person × 4 companies = 4 profile calls + up to 4 `find_work_emails`) as its own table rows, with the note "requires user-supplied profile URLs". Price any sample URLs as a separate labelled scenario, and run the budget check on the target plan. When gap fill is priced for profiles with no supplied domain, note that the domain comes from the profile's current company (`search_company_logos`, 0 credits) and that the step is skipped if none resolves.
+3. **Price each step** with `m = expected_match_rate`. Compute expected values unrounded, sum them, then round totals up to whole credits; show per-step expected values to one decimal at most, consistently.
+   - Base per call: `calls × 1` in every column (profiles, `find_work_emails` when found, `validate_email`).
+   - Conditional sections (`funding`, `exits`, `acquisitions`, `extra`, `socialLink`): best 0, expected `calls × m`, worst `calls × 1` each.
+   - Per-item sections (`phoneNumber`, `personalEmail`, `workEmail`): best 0, expected `calls × m × 1`, worst `calls × max(items_per_record, 5)`; label the 5 as an assumption, since items are uncapped.
+   - Always-charged sections (`careerInsight`, `developerProfile`): `calls × 1` in every column.
+   - `find_work_emails` gap fill: expected calls = profile calls × (1 − m); expected credits = those calls × m; best 0. It runs only where `workEmail` returned nothing, so worst total per person = `max(1 + W, 2)` (W = worst-case email count); do not add gap-fill worst on top of the per-item worst.
+   - Free tools and `activities`: 0.
+   - `get_more`: price each page like the original lookup; plan it only when the output needs the left-out list.
+4. **Live-fetch worst case:** add `9 × profile calls` to the stored worst, and compute the minimum all-live cost (`profile calls × 10`). Stored vs live cannot be known before the call; for user-supplied profiles with no evidence of a lookup in the last 30 days, treat live as plausible and say so. If `freshness="live"` or a monitor plan uses `maxAgeSeconds=604800`, make live the main figure and say why.
+5. **Budget check:** if the user stated a `budget`, compare it to expected, stored worst, live worst and the minimum all-live cost, and give a three-state verdict per route: **fits even if live** (live worst ≤ budget), **fits only if served from storage** (stored worst ≤ budget < live worst), **does not fit** (stored worst > budget). Never lead with a stored-only "yes". When it does not fit, propose the largest volume that fits (`budget ÷ worst per record`, rounded down, stored and live). Every recommended route and next-step option quotes both worst figures (e.g. "capped: 8 stored / 44 live"). Without a stated budget, say the balance cannot be read on v3 and give totals only.
+6. **Optimize:** list only optimizations that change this plan's totals, each with a numeric delta against the priced plan; omit tips that do not apply. Candidates:
+   - Work email only, and the user can supply full name + company domain: skip `get_person_profile` and use `find_work_emails(full_name, domain, limit=1)`, 0–1 per person, no live surcharge. Offer this first when the user supplies domains.
+   - Keep the default `maxAgeSeconds` (30 days) unless fresh data is required: saves up to 9 per profile.
+   - Ask only for sections the output uses; `activities` is free, every other section is not.
+   - For total funding only, `extra="include"` gives `funding.summary.totalFundingAmountUsd`; add `funding="include"` only when `funding.rounds[]` is needed.
+   - Resolve names and domains with `search_companies(q=<name>)` or `search_company_logos(q=<domain>)` at 0 before paid lookups; dedupe URLs and domains.
+   - Read company posts with `get_company_posts(url=<url>, page=1, pageSize=50)` (0) instead of paging `activities` with `get_more`.
+   - Take headcount history from `companySize.employeeCountOverTime`, growth from `headcountGrowthMetrics`, open-posting counts from `jobs.count`, all inside the 1-credit company base.
+   - When cost must be capped, fetch the base profile (1) and call `find_work_emails(full_name, domain, limit=1)` (1 flat per call, 0 if not found), for a hard cap of 2 stored / 11 live per person. Use `workEmail="include"` only when all addresses are wanted.
+   - Do not call `validate_email` on `find_work_emails` candidates: they already carry `validity`. Addresses from `workEmail="include"` may carry no `validity` verdict; if the user needs verified addresses, add an optional row `validate_email` × addresses kept (1 each), or prefer `find_work_emails`. Classify well-known free and disposable domains locally before any paid email call.
+7. **Gate:** end with the estimate and ask the user to confirm it; running more than five paid calls or above 20 credits needs that explicit confirmation. Do not run the plan in this turn.
+
+### Later, if the user separately confirms and runs the plan
+
+Sum `creditCost` across answers and report the actual total next to the estimate (add `"actual": <sum of creditCost>` next to `totals`). Never claim a remaining balance.
 
 ## Output Format
 
-| # | Step | Tool | Calls | Best | Expected | Worst | Notes |
-|---|---|---|---|---|---|---|---|
-| 1 | Find VPs Sales in DE | `enrich_person_search` | 2 pages × 100 | 0 | 360 | 600 | URLs only |
-| 2 | Profiles | `enrich_person_profile` | 200 | 200 | 200 | 200 | `if-present` |
-| 3 | Work emails | `enrich_work_email` | 200 | 0 | 360 | 600 | deducted upfront, refunded if not found; `pending (async)` |
-| | **Total** | | | **200** | **920** | **1,400** | |
+Plan: "Enrich 200 people from a CSV of profile URLs and get work emails" (`m = 0.6`, 1 work email per person).
 
-Balance as of 2026-12-15: 1,150 → worst case exceeds balance by 250; affordable volume ≈ 160 people.
+| # | Step | Tool | Calls | Best | Expected | Worst (stored) | Worst (live) | Notes |
+|---|---|---|---|---|---|---|---|---|
+| 0 | Find the 200 people | — | — | 0 | 0 | 0 | 0 | Person search is not available on v3 yet; uses the user's CSV of profile URLs |
+| 1 | Profiles + work email | `get_person_profile` | 200 | 200 | 320 | 1,200 | 3,000 | `workEmail="include"`, +1 per work email returned, uncapped; worst assumes 5 per person |
+| 2 | Fill email gaps | `find_work_emails` | ≤ 200 (200 × 0.4 = 80 expected) | 0 | 48 (80 × 0.6) | — | — | Runs only where row 1 found no work email; inside row 1 worst (`max(1 + 5, 2)` = 6 per person). 0 when not found; candidates carry `validity` |
+| | **Total** | | | **200** | **368** | **1,200** | **3,000** | Minimum all-live: 2,000 |
+
+Budget stated by the user: 1,000. CSV URLs are user-supplied with no sign of a recent lookup, so live is plausible. Verdict for this route: **does not fit** (1,200 stored / 3,000 live; even the all-live minimum of 2,000 exceeds it). About 166 people fit at 6 each stored, 66 at 15 each live. Routes:
+- If the CSV also has full names + company domains: `find_work_emails(limit=1)` only, 0–200 stored / 0–200 live → **fits even if live**.
+- Capped: base profile + `find_work_emails(limit=1)`, 400 stored / 2,200 live → **fits only if served from storage**.
+
+Confirm before anything runs.
 
 ```json
 {
-  "balance": { "credit_balance": 1150, "as_of": "2026-12-15" },
-  "steps": [{ "step": "Profiles", "tool": "enrich_person_profile", "calls": 200, "best": 200, "expected": 200, "worst": 200 }],
-  "totals": { "best": 200, "expected": 920, "worst": 1400 },
-  "savings": [{ "change": "use_cache=if-present instead of if-recent", "credits_saved": 200 }],
+  "budget": { "credits": 1000, "source": "user-stated" },
+  "not_available_on_v3": [{ "step": "Find the 200 people", "capability": "person search", "replaced_by": "user CSV of profile URLs" }],
+  "steps": [
+    { "step": "Profiles + work email", "tool": "get_person_profile", "calls": 200, "best": 200, "expected": 320, "worst_stored": 1200, "worst_live": 3000, "assumption": "up to 5 work emails per person" },
+    { "step": "Fill email gaps", "tool": "find_work_emails", "calls": 200, "expected_calls": 80, "best": 0, "expected": 48, "worst_stored": 0, "worst_live": 0, "note": "only where workEmail returned nothing; inside step 1 worst" }
+  ],
+  "totals": { "best": 200, "expected": 368, "worst_stored": 1200, "worst_live": 3000, "min_all_live": 2000 },
+  "verdict": "does not fit",
+  "routes": [
+    { "route": "find_work_emails(limit=1) only, needs full names + domains", "worst_stored": 200, "worst_live": 200, "verdict": "fits even if live" },
+    { "route": "base profile + find_work_emails(limit=1)", "worst_stored": 400, "worst_live": 2200, "verdict": "fits only if served from storage" }
+  ],
+  "savings": [
+    { "change": "find_work_emails(limit=1) only instead of profiles", "worst_stored_saved": 1000, "worst_live_saved": 2800 },
+    { "change": "base profile + find_work_emails(limit=1) instead of workEmail=\"include\"", "worst_stored_saved": 800, "worst_live_saved": 800 }
+  ],
   "requires_confirmation": true
 }
 ```
 
 ## Error Handling
 
+The planner calls no tool; these rows say how each error affects the priced plan when it is run.
+
 | Condition | Action |
 |---|---|
-| 401 | Invalid key — still return the estimate, marked `balance: unknown`. |
-| 403 | Account restricted — return the estimate; advise checking plan/credits. |
-| 404 | Unexpected for balance — report and return the estimate only. |
-| 429 | Back off 1s/2s/4s and retry the balance call. |
-| 503 | Retry once; else estimate without balance. |
-| Empty/null match | Not applicable to the balance call; for planned steps, charge-on-null tools are priced at full cost in every scenario. |
-| Pending `enrich_work_email` | Price as worst case 3 per person (deducted upfront on HTTP 202); note results arrive later via `callback_url` or dashboard logs and refunds apply on not-found. |
-| Balance does not reflect recent calls | Expected: `enrich_credit_balance` lags 5–30 seconds; reconcile against the local running spend. |
+| 400 | Bad parameter or identifier in a planned call: fix the call; not charged. |
+| 401 | Invalid or missing key: the plan cannot run; the estimate still stands. |
+| 403 | Out of credits or no access: stop, report what finished and the summed `creditCost` so far. |
+| 404 | Profile not found: free; lowers the actual total below the estimate. |
+| 409 | Fresh copy could not be fetched and the stored one is older than `maxAgeSeconds`: not charged; retry later or accept the stored copy (`maxAgeSeconds` ≥ `cachedProfileAgeSeconds`), which stays at the stored price. |
+| 429 | Back off 1s/2s/4s and retry; not charged. |
+| 5xx | Retry once; not charged. Report the step as incomplete if it fails again. |
+| Step needs a missing v3 capability | Say it is not available on v3 yet, name the user-supplied input that replaces it, price 0 for it. |
+| "How many credits do I have left?" | There is no credit-balance tool on v3; ask the user for their balance and never state one. |

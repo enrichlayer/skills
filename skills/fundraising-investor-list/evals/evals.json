@@ -3,47 +3,65 @@
     "id": "fundraising-investor-list-seed-comparables",
     "prompt": "We're raising a Seed round for AI sales tooling. Comparables: acme.example, globex.example, initech.example, umbrella.example. Who should we pitch?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Quotes the startup-scan cost before spending credits",
-      "Calls enrich_company_profile with funding_data=\"include\", extra=\"include\", and use_cache=\"if-present\"",
-      "Aggregates funding_data[].investor_list[] instead of relying on VC exit_data",
-      "Ranks investors by comparables backed, then recent rounds, then stage alignment",
+      "Resolves each domain with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
+      "Quotes the startup-scan estimate at about 2 credits per comparable (8 for 4) and the +9 per live fetch worst case (44 for 4); because the worst case exceeds 20 credits (or any user cap), stops after free resolution and waits for an explicit go-ahead",
+      "When several logo matches share domain.resolved, picks by companyName matching the domain label then largest employeeCount; falls back to search_companies only accepting a result whose domain.resolved equals the input domain, and reports the fallback in Notes",
+      "Calls get_company_profile with funding=\"include\" and no other paid sections",
+      "Shows a Comparable coverage table (in-window rounds, rounds with investors, latest round, total raised, meta.updatedAt) before the ranking",
+      "Aggregates funding.rounds[].investors[] and ranks investors by comparables backed, then recent rounds, then exact then adjacent stage matches, then most recent in-window round date, then lead count, marking remaining ties with =",
+      "Counts only Pre-Seed and Series A as adjacent to Seed, shown separately from exact matches, never chaining adjacency",
+      "Adds a zero-credit Stage-matched backers (any date) section listing investors in Seed rounds regardless of recency_years",
+      "If fewer than half the comparables have an in-window round with disclosed investors, says so at the top and also shows a clearly labelled ranking at the smallest wider window that covers at least half",
+      "Lists rounds with no announcedDate in the undisclosed table as 'undated – excluded'",
       "Strips every Unicode Cf format character (e.g. U+200E/U+200F and U+FEFF) from investor names",
       "Normalizes firm aliases (e.g. GV / Google Ventures, GGV Capital / Notable Capital, HPA / Hyde Park Angels) and deduplicates them within each round before counting; drops suffixes like Capital/Ventures only on in-round collisions so Bain Capital and Bain Capital Ventures stay distinct",
-      "Sets Type strictly from investor_list[].type: organization as firm, person as angel, null as unknown, never guessed from the name",
-      "Counts rounds from returned funding_data[] entries, not extra.number_of_funding_rounds",
-      "Builds a ### Co-Investor Pairing Matrix at 0 extra credits strictly from the cleaned, intra-round-deduped investor_list[] of retained rounds, counting distinct comparables co-backed, co-invested rounds in-window, and stages per pair",
-      "Collapses duplicate rounds dated within 45 days that share an identical cleaned investor set before counting rounds and pairs"
+      "Sets Type strictly from investors[].type (organization as firm, person as angel, missing as unknown), never guessed from the name",
+      "Counts rounds from returned funding.rounds[] entries, not funding.summary.roundsCount",
+      "Builds a ### Co-Investor Pairing Matrix at 0 extra credits strictly from the cleaned, intra-round-deduped investors[] of retained rounds, capped at the top 15 pairs with the omitted count stated",
+      "Collapses duplicate rounds dated within 45 days that share an identical cleaned investor set before counting rounds and pairs",
+      "Reports the actual total from the summed creditCost next to the estimate"
     ]
   },
   {
-    "id": "fundraising-investor-list-partners-opt-in",
+    "id": "fundraising-investor-list-partners-no-discovery",
     "prompt": "Take the top 3 firms from that list and find their current partners.",
+    "expected_tools": [],
+    "assertions": [
+      "Says plainly that partner discovery (employee list / role lookup) is not available on v3 yet",
+      "Asks the user for partner profile URLs instead and does not guess names, profile URLs, or emails",
+      "Does not use relatedProfiles[] or extra paid calls to work around the missing employee list",
+      "Does not check or claim a credit balance"
+    ]
+  },
+  {
+    "id": "fundraising-investor-list-partners-supplied",
+    "prompt": "Here are partner profile URLs for Example Ventures and Sample Capital: https://www.linkedin.com/in/example-partner, https://www.linkedin.com/in/example-cfo. Verify they're current and get work emails.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_list"
+      "search_companies",
+      "get_person_profile",
+      "find_work_emails"
     ],
     "assertions": [
-      "Quotes about 45 credits per firm and asks for confirmation before partner discovery",
-      "Calls enrich_employee_list with coy_name_match=\"exclude\", employment_status=\"current\", a Partner/Principal boolean_role_search, enrich_profiles=\"enrich\", and page_size=\"5\"",
-      "Keeps only people whose experiences[] match the firm company_linkedin_profile_url with ends_at null",
-      "Does not quote a person summary verbatim"
+      "Quotes about 1 credit per profile plus 1 per work email returned, with the +9 live-fetch worst case, and waits for confirmation",
+      "Calls get_person_profile with profile=<url>, activities=\"include\" and workEmail=\"include\"",
+      "Keeps a partner only if an experience[] entry with no endDate has a company.url matching the firm URL",
+      "Cites activities.posts[] with their publishedDate and never quotes about text",
+      "Uses find_work_emails only when no work address comes back, and presents only valid candidates as confirmed"
     ]
   },
   {
     "id": "fundraising-investor-list-undisclosed",
     "prompt": "Build a Series A investor list from these 5 comparable company profile URLs; some rounds may not list investors.",
     "expected_tools": [
-      "enrich_company_profile"
+      "get_company_profile"
     ],
     "assertions": [
-      "Labels rounds with an empty investor_list[] as \"investor list undisclosed\"",
-      "Uses extra.total_funding_amount first and labels summed round totals \"partial (N undisclosed)\"",
+      "Labels rounds with no investors[] as \"investor list undisclosed\"",
+      "Uses funding.summary.totalFundingAmountUsd first and labels summed moneyRaisedUsd totals \"partial (N undisclosed)\"",
       "Never invents investors, check sizes, or theses not present in the response"
     ]
   },
@@ -51,8 +69,7 @@
     "id": "fundraising-investor-list-focus-investor",
     "prompt": "From these 6 comparable profile URLs, who co-invests most often with Example Ventures?",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile"
+      "get_company_profile"
     ],
     "assertions": [
       "Normalizes focus_investor with the same alias rules before matching",

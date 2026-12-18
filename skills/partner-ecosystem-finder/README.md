@@ -1,18 +1,23 @@
 # Partner Ecosystem Finder
 
-Find consultancies, agencies, systems integrators, and tech partners that are hiring right now around your platform or category — proof they actively work in your ecosystem. Start from a firmographic search, from known partners' lookalikes, or both, and optionally pull Partnerships/Alliances contacts.
+Find consultancies, agencies, systems integrators, and tech partners that work in your platform's ecosystem. Start from known partners' lookalikes, from a list of companies you already have, or both. Each candidate is checked for your keyword in its profile, categories, website technologies and recent posts, and shown with its open-job count. Optionally verify Partnerships/Alliances contacts you supply.
 
 ## Example prompts
-- "Find 10 US IT consultancies hiring Salesforce consultants this month."
-- "Expand from our partners acme.example and globex.example — which similar firms are hiring for Snowflake?"
-- "Build a channel partner list for HubSpot in the UK and include partnerships contacts."
+- "Expand from our partners acme.example and globex.example — which similar firms work with Snowflake?"
+- "Here are 10 US IT consultancies from our CRM export. Which of them show Salesforce focus?"
+- "Rank these UK agencies for HubSpot and check these two alliances contacts, with emails."
 
 ## Credit estimate
-10 candidates from search without contacts ≈ 60–70 credits (40 for search, up to 10 to fetch missing search IDs, 20 for job checks at 2 each). Search results headquartered outside your country are dropped (and counted) before the job checks. Seeds cost 1 each to expand. Contacts are opt-in at up to 31 per partner; work emails 3 each (refunded if not found).
+2 seeds + 10 candidates without contacts ≈ 12 credits (1 per company profile, recent posts included free). Worst case, if every profile has to be fetched live: 120 credits. Resolving names and domains and scanning post archives are free. Supplied contacts cost 1 each, plus 1 per work email returned (or 1 for a fallback email lookup, free when no one is found).
+
+## On v3
+Works: seed expansion via similar companies, profile/post/technology keyword evidence, open-job counts, contact verification and work emails. Needs your input: a seed list or company list (no filtered company search yet), and contact profile URLs (no employee lists yet). Job postings filtered by keyword, with titles, are not available yet; the open-job count covers all roles.
 
 ## Output preview
 
-| Rank | Partner | Size | Ecosystem postings | Latest | Contact |
-|---|---|---|---|---|---|
-| 1 | Acme Consulting | 51-200 | 10+ | 2026-12-10 | Head of Alliances |
-| 2 | Globex Digital | 11-50 | 0 LinkedIn postings (may recruit off-LinkedIn) | — | — |
+| Rank | Partner | Size | Evidence tier | Ecosystem evidence | Latest keyword post | Open jobs (all roles) | Contact |
+|---|---|---|---|---|---|---|---|
+| 1 | Acme Consulting | 51-200 | Strong | description, 3 posts | 2026-12-10 | 14 | Head of Alliances |
+| 2 | Globex Digital | 11-50 | Weak | technologies only | — | 0 listed (may recruit elsewhere) | — |
+
+Companies you name are never silently dropped: an HQ outside your country is labelled, and names that cannot be resolved are listed so you can supply the URL.

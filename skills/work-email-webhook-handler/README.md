@@ -1,34 +1,22 @@
 # Work Email Webhook Handler
 
-Enrich Layer's work-email lookup is asynchronous: it answers "queued" right away, holds 3 credits, and sends the result to your webhook later (refunding the credits when no email is found). This skill gives you a ready-to-use TypeScript handler that makes the flow safe:
+Adds Enrich Layer work-email lookups to your backend. On the v3 tools the lookup is synchronous: `get_person_profile` with `workEmail="include"` returns validated work addresses in the same answer, and `find_work_emails` (name + company domain) is the fallback. There is no queued state and no callback, so no webhook is needed. The skill keeps what made the old handler safe:
 
-- **No double charges** — repeat requests for the same person reuse the pending or found job.
-- **Signed callbacks** — each callback URL carries a correlation ID and an optional HMAC signature.
-- **Idempotent webhooks** — duplicate deliveries never change a finished result.
-- **Canonical status** — the callback `{ email, status: "email_found" | "email_not_found", profile_url }` is finalized by `status`; `email_not_found` refunds the 3 credits.
-- **Expiry** — jobs that never get a result are marked expired so you know when to stop waiting.
+- **No double charges** — profile URLs are canonicalized and a person already `found` in your store is never looked up again.
+- **Honest verdicts** — only a single `valid` address (or a non-catchall profile address at the employer's domain) is stored as found; `catchall` and ambiguous results (several valid or several work addresses) are kept as `unconfirmed` with every candidate listed.
+- **Idempotent store** — one record per canonical profile URL, with source, validity, dates and the credits it cost.
+- **Cost reporting** — the estimate up front, the summed `creditCost` at the end.
 
-The handler lives in [`snippets/work-email-webhook.ts`](./snippets/work-email-webhook.ts). It has no dependencies and runs on Node 22.18+ (runs .ts directly; Node 26 also accepts --strip-types).
+[`snippets/work-email-webhook.ts`](./snippets/work-email-webhook.ts) is a zero-dependency Node service for this flow on the v3 REST API: `requestWorkEmail({ profileUrl, companyDomain? })` canonicalizes the URL, shares one lookup between concurrent calls, stores one record per person, retries 429/503, and records the credits charged. It has no callback route, because v3 sends no callbacks.
 
 ## Example prompts
 
-- "Add Enrich Layer work-email lookups with a webhook to our Node backend."
-- "Our work email lookups always say pending — how do we receive the results?"
-- "Make our work-email webhook idempotent and verify its signature."
+- "Add Enrich Layer work-email lookups to our Node backend."
+- "Our work email lookups always say pending — how do we get the results now?"
+- "Look up work emails for these 20 profile URLs from our CRM export and store them without double charges."
 
 ## Credit estimate
 
-**3 credits per unique person**, held up front and refunded if no email is found. Repeat requests for a person who is already pending or found cost **0**. Testing with 20 profiles holds at most 60 credits.
+About **2–3 credits per unique person** from a stored copy: 1 for the profile plus 1 per work email returned (usually one, sometimes more), or 1 for the profile plus 1 for `find_work_emails` when the profile has none. 20 profiles ≈ 40–60 credits. Worst case, a profile not looked up in the last 30 days is fetched live for +9, so up to 220 credits for 20. Repeat lookups for someone already found cost 0; not-found profiles (404) are free.
 
-## Quick start
-
-```ts
-import { requestWorkEmail, handleWorkEmailWebhook, expireStaleJobs } from "./work-email-webhook.ts";
-
-await requestWorkEmail({
-  profileUrl: "https://www.linkedin.com/in/example-founder",
-  callbackUrl: "https://hooks.acme.example/work-email",
-});
-// POST /work-email  -> return handleWorkEmailWebhook(request)
-// hourly            -> expireStaleJobs(24 * 3600 * 1000)
-```
+**On v3:** synchronous work-email lookup, fallback by name + domain, dedup and cost reporting all work. Async lookup with a `callback_url` (the webhook part) is not available, and person search is not either — you supply the profile URLs, ideally with company domains from your CRM.

@@ -1,17 +1,20 @@
 # Backchannel References
 
-Give a candidate's profile URL (or `Name @ Company`) and get former colleagues whose tenure overlapped theirs, bucketed as senior / same-level / junior / cross-functional from their titles (title-inferred, not confirmed reporting lines). Each employer's headcount during the overlap is checked first: above ~300 people you'll be asked for a team keyword, so credits aren't spent on 10 random strangers from a huge company.
+Give a candidate's profile URL (or work email, or `Name @ domain`) and get people who verifiably overlapped with them as employees at two or three prior employers (yours, or their longest), with instructors, advisors and other non-employees listed separately, bucketed as senior / same-level / junior / cross-functional from their titles (title-inferred, not confirmed reporting lines). The pool comes from the candidate's recommenders, their related profiles, and any colleague profile URLs you supply; each one is checked against the same employer URL and dates. Each employer's headcount near the overlap is shown so you can tell a 40-person overlap from a 10,000-person one.
 
 ## Example prompts
-- "Find backchannel references for this candidate: https://www.linkedin.com/in/example"
-- "Who worked with Jane Roe @ examplecorp.com at her last two jobs?"
-- "Find peers and managers who overlapped at least a year with this engineering lead."
+- "Find backchannel references for this candidate: https://www.linkedin.com/in/example-candidate"
+- "Who overlapped with Jane Roe @ acme.example at her last two jobs? Here are five profile URLs from our ATS."
+- "Check which of these former Acme people overlapped at least a year with this engineering lead."
 
 ## Credit estimate
-~171 credits for 2 employers on Growth+ (~179 on other plans): a headcount gate (3 / 7) plus 10 colleagues via `boolean_role_search` with enriched profiles (80) per employer; ~254 / ~266 for 3. An employer stopped by the size gate costs only the gate. Confirmed before running. Colleague lists use `coy_name_match="exclude"` plus a strict company-URL filter; future year-only end dates are clamped to today and marked "approx (year-only)". The optional person-search fallback adds ~20 credits per employer (URL-only results need a +1 `enrich_person_profile` follow-up each).
+Budget 2 credits per person (worst case 3), because long profiles often need a second page for their work history: candidate 2 + employers 1 each + colleagues 2 each. ~14 credits for 2 employers and 5 colleagues (~20 at 3 per person). `Name @ domain` adds 1 for the work-email lookup; each lookup fetched live adds 9. Related profiles are verified only when their headline names a target employer, and not-found profiles are free. The estimate is quoted and confirmed before the colleague batch; the actual total is reported at the end.
+
+## On v3
+Works: candidate history, recommenders and related profiles, overlap math, headcount near the overlap, title buckets. Needs your input: there is no employee list or person search on v3 yet, so the skill cannot pull everyone at an employer — supply colleague profile URLs (ATS/CRM export or CSV) to widen the pool.
 
 ## Output preview
 
-| Bucket | Name | Title During Overlap | Company | Overlap | Months |
-|---|---|---|---|---|---|
-| senior (title-inferred) | R. Lee | Director of Engineering | ExampleCo | 2020-02 → 2022-08 | 31 |
+| Bucket | Name | Title During Overlap | Company | Overlap | Months | Source |
+|---|---|---|---|---|---|---|
+| senior (title-inferred) | R. Lee | Director of Engineering | Acme | 2020-02 → 2022-08 | 31 | recommendation |

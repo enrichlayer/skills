@@ -1,51 +1,48 @@
 [
   {
     "id": "job-posting-benchmark-data-engineer",
-    "prompt": "Benchmark our Senior Data Engineer role (acme.example) against globex.example, initech.example, and umbrella.example for the past month.",
+    "prompt": "Benchmark our Senior Data Engineer role (acme.example) against globex.example, initech.example, and umbrella.example. Here are the four job descriptions: [pasted JD text for each company]",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Quotes the search + sampling credit estimate before spending",
-      "Reads search_id from enrich_company_profile with use_cache=\"if-present\"",
-      "Calls enrich_job_search with search_id, keyword, and when=\"past-month\", and reports 10+ when next_page_no is present",
-      "Does not use any job-count endpoint",
-      "Strips raw HTML tags (<br/>, <ul>, <li>, <strong>, <p>) and Markdown markers (**, * bullets) from job_description before extracting requirements",
-      "Renders total_applicants == 200 as 200+",
-      "When a peer returns 0 postings, reports it as possibly recruiting off-LinkedIn and offers a when=\"anytime\" or broader keyword fallback if fewer than 2 companies have postings",
-      "Verifies each domain lookup by matching the profile website host to the input domain (exact or subdomain) and skips mismatches"
+      "Quotes the estimate of 1 credit per company (4 credits) and the live-fetch worst case before any paid call, and waits for confirmation",
+      "Does not call a credit-balance tool",
+      "Resolves domains with search_company_logos(q=<domain>) and keeps the match whose domain.resolved equals the domain",
+      "Verifies each company by matching the websiteUrl host to the input domain (exact or subdomain) and skips mismatches",
+      "Reports jobs.count as open postings across all roles, not as a count for the role keyword",
+      "Strips raw HTML tags (<br/>, <ul>, <li>, <strong>, <p>) and Markdown markers (**, * bullets) from the pasted JDs before extracting requirements",
+      "Reports the actual credit total from the summed creditCost"
     ]
   },
   {
     "id": "job-posting-benchmark-applicant-competition",
-    "prompt": "How many applicants are competitors' Account Executive postings getting compared to ours?",
+    "prompt": "How many applicants are competitors' Account Executive postings getting compared to ours? Peers: globex.example, initech.example.",
     "expected_tools": [
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Extracts total_applicants, seniority_level, employment_type, and job_description from enrich_job_profile",
-      "Does not rely on job_functions or apply_url",
-      "Parses list_date as an ISO YYYY-MM-DD string",
-      "Caps sampling at sample_per_company (default 2, max 5)"
+      "Says plainly that applicant counts, per-role posting counts and job profiles are not available on v3 yet",
+      "Does not estimate applicant numbers or infer postings from people, posts or guessed job URLs, and makes no extra paid calls to work around it",
+      "Offers what v3 can give instead: jobs.count, headcount and headcountGrowthMetrics per company, and asks for pasted JDs for a requirements comparison"
     ]
   },
   {
     "id": "job-posting-benchmark-jd-differentiators",
-    "prompt": "Compare our Product Designer JD to 3 peers and tell me how to stand out.",
+    "prompt": "Compare our Product Designer JD to these 3 peer JDs and tell me how to stand out. [pasted JDs for acme.example, globex.example, initech.example, umbrella.example]",
     "expected_tools": [
-      "enrich_company_profile",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Produces a Peer Hiring & Competition table, a Requirements & Skills Matrix, and Positioning & JD Differentiators",
-      "Only lists requirements actually present in the sampled job_description text",
-      "Retries enrich_job_search once on HTTP 503 and marks the company temporarily unavailable on a second failure"
+      "Produces a Peer Hiring Signals table, a Requirements & Skills Matrix, and Positioning & JD Differentiators",
+      "Only lists requirements actually present in the supplied JD text",
+      "Lists role-related company posts with publishedDate and url and does not count them as open roles",
+      "Retries once on a 5xx and marks the company temporarily unavailable on a second failure"
     ]
   }
 ]

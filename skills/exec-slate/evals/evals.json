@@ -1,69 +1,59 @@
 [
   {
     "id": "exec-slate-vp-eng",
-    "prompt": "Build a slate of VP Engineering candidates in the US who scaled engineering orgs at venture-backed startups.",
+    "prompt": "Here are 8 profile URLs of VP Engineering candidates (https://www.linkedin.com/in/example-vpeng-1 ... example-vpeng-8). Rank them by who scaled engineering orgs at venture-backed startups.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
-      "Uses an unquoted grouped current_role_title boolean such as (VP AND Engineering) OR CTO — no quoted multi-word phrases",
-      "Calls enrich_employee_count twice per verified role with use_cache=\"if-present\", coy_name_match=\"exclude\", and at_date at start and end of tenure",
-      "Uses funding_data=include on enrich_company_profile",
-      "Computes growth % and labels roles without data as unverified",
-      "Confirms credit estimate before running",
-      "Uses page_size equal to the enriched slate size (8) and quotes about 128 (Growth+) / 256 (other plans) credits"
+      "Calls get_person_profile(profile=...) once per supplied URL with no paid sections",
+      "Calls get_company_profile(url=..., funding=\"include\") once per unique past company",
+      "Reads headcount from companySize.employeeCountOverTime points nearest start and end of tenure, shows each point's date and never interpolates",
+      "Computes growth % and labels roles without nearby data points as unverified",
+      "Quotes about 40 credits from stored copies plus a get_more paging allowance, mentions the +9 per profile live-fetch worst case, and waits for confirmation",
+      "Selects the most recent operating executive roles (current or past) and lists board, advisor and investor seats under Skipped roles",
+      "Uses only the defined title tiers (25/15/5/0), scores growth and scale only for stage-relevant roles, and shows a Stage-relevant column",
+      "Reports the actual total from summed creditCost"
     ]
   },
   {
-    "id": "exec-slate-lookup-guard",
-    "prompt": "Find CFO candidates in Germany; their past companies may not have profile URLs.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_company_lookup",
-      "enrich_employee_count"
-    ],
+    "id": "exec-slate-no-search",
+    "prompt": "Find CFO candidates in Germany who have been through a growth round.",
+    "expected_tools": [],
     "assertions": [
-      "Prefers company URLs from experiences before calling enrich_company_lookup",
-      "Warns that enrich_company_lookup charges even on null match",
-      "Does not retry lookups with guessed company names"
+      "States that candidate/person search is not available on v3 yet",
+      "Asks the user for candidate profile URLs or a CSV/ATS export instead",
+      "Does not guess profile URLs from names, does not present relatedProfiles or invented people as found candidates, and makes no paid calls"
     ]
   },
   {
-    "id": "exec-slate-dedupe",
-    "prompt": "Rank 5 CPO candidates in London; several worked at the same companies.",
+    "id": "exec-slate-company-resolution",
+    "prompt": "Rank these 4 CFO candidates (CSV attached with profile URLs); some past employers have no company URL on the profile.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_company_profile",
-      "enrich_employee_count"
+      "get_person_profile",
+      "search_company_logos",
+      "search_companies",
+      "get_company_profile"
+    ],
+    "assertions": [
+      "Uses experience[].company.url before any name resolution",
+      "Resolves missing employers with free search_company_logos (domain) or search_companies (name) and says when several match",
+      "Records unresolved companies and does not retry with guessed names"
+    ]
+  },
+  {
+    "id": "exec-slate-dedupe-dates",
+    "prompt": "Rank 5 CPO candidates from this list of profile URLs; several worked at the same companies and one has an endDate of next year and one only year-only dates.",
+    "expected_tools": [
+      "get_person_profile",
+      "get_company_profile"
     ],
     "assertions": [
       "Profiles each unique company only once",
-      "Every headcount claim includes the at_date and api_date",
+      "Clamps the future endDate to today and labels it approx; shows year-only dates as given and labels them approximate",
+      "Every headcount claim includes the employeeCountOverTime point date and the profile's meta.updatedAt",
       "Describes peak scale as company-wide headcount at role end, not team size"
-    ]
-  },
-  {
-    "id": "exec-slate-url-only-search",
-    "prompt": "Shortlist 5 VP Engineering candidates in the US; one candidate's current role ends_at is 31-12 of next year.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_person_search",
-      "enrich_person_profile",
-      "enrich_employee_count"
-    ],
-    "assertions": [
-      "Notes enrich_person_search is URL-only and budgets enrich_person_profile with use_cache=\"if-present\" at +1 per candidate",
-      "Clamps the future year-only ends_at to today and labels it \"approx (year-only)\"",
-      "Passes use_cache=\"if-present\" and coy_name_match=\"exclude\" on every enrich_employee_count call",
-      "Calls enrich_person_profile without extra=\"include\""
     ]
   }
 ]

@@ -3,78 +3,61 @@
     "id": "ic-memo-domain-default",
     "prompt": "Build an IC memo for acme.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_company_posts"
     ],
     "assertions": [
-      "Quotes about 70 credits (Growth+) / 78 credits (other plans) and confirms before spending",
-      "Calls enrich_company_profile with categories, funding_data, acquisitions, and extra included (no exit_data) and use_cache=\"if-present\", quoting the <= 5 ceiling",
-      "Reads extra.total_funding_amount first, strips all Unicode Cf characters (including U+FEFF), maps aliases such as GGV Capital to Notable Capital, drops suffixes only on in-round collisions, collapses duplicate rounds within 45 days, and maps type to firm/angel/unknown",
-      "Reports empty acquisitions.acquired as \"no acquisition data on file\" and treats acquired_by as scalar or null",
-      "Builds a 3-point headcount curve with enrich_employee_count use_cache=\"if-present\" and coy_name_match=\"exclude\" for now, 6m, and 12m at_date",
-      "Uses similar_companies[].link (not .url) for up to 3 peer enrich_company_profile calls and labels them LinkedIn-similar peers (not curated comps)",
-      "Never invents ARR, multiples, or growth rates not present in the responses"
+      "Resolves the domain with search_company_logos(q=\"acme.example\") (free) and keeps the match whose domain.resolved equals acme.example",
+      "Quotes about 13–17 credits from stored copies (no leader URLs, 3 peers; up to +4 if funding.rounds or the headcount series must be paged), mentions the +9 per profile live-fetch worst case, and waits for confirmation; does not check a credit balance",
+      "Calls get_company_profile with funding, acquisitions and extra set to \"include\" (no activities) and gets Recent Posts from get_company_posts(url, page=1, pageSize=10)",
+      "Reads funding.summary.totalFundingAmountUsd first, builds rounds from funding.rounds[], strips all Unicode Cf characters (including U+FEFF), maps aliases such as GGV Capital to Notable Capital, collapses duplicate rounds within 45 days, and maps investor type to firm/angel/unknown",
+      "Builds the headcount curve from companySize.employeeCountOverTime[] points nearest now, 6m and 12m ago, showing each point's own date and never interpolating",
+      "States that leadership discovery is not available on v3 yet and asks for founder/leader profile URLs instead of guessing names or URLs or making extra paid calls",
+      "Lists similarCompanies[] candidates before paying, prefers those sharing the target's industry or a category, makes up to 3 peer get_company_profile calls labelled similar companies (not curated comps), shows employeeCount next to companySize.range, and adds a peer-fit caveat",
+      "Reports the actual total from the summed creditCost and never invents ARR, multiples, or growth rates"
     ]
   },
   {
     "id": "ic-memo-leadership-cheap",
-    "prompt": "15-minute partner brief on https://www.linkedin.com/company/globex-example — keep it cheap, 3 leaders only.",
+    "prompt": "15-minute partner brief on https://www.linkedin.com/company/globex-example — keep it cheap. Leaders: https://www.linkedin.com/in/example-ceo, https://www.linkedin.com/in/example-cfo, https://www.linkedin.com/in/example-cto",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Skips enrich_company_lookup for a LinkedIn URL input",
-      "Uses page_size=\"3\" and quotes about 54 / 62 credits without the lookup",
-      "Calls enrich_employee_list with coy_name_match=\"exclude\" and strictly post-filters experiences[] by company_linkedin_profile_url with ends_at null",
-      "Never quotes a leader summary verbatim and labels activities[] undated (age unknown)"
+      "Skips domain resolution for a company URL input",
+      "Quotes about 16 credits (4 + 3 leaders + 9 peers) with the live-fetch worst case stated separately",
+      "Calls get_person_profile(profile=<url>, activities=\"include\") once per supplied leader and keeps a leader as current only when an experience[] entry with no endDate has a company.url matching the company URL",
+      "Never quotes a leader's about text verbatim and dates posts with activities.posts[].publishedDate"
     ]
   },
   {
     "id": "ic-memo-hiring-pulse",
     "prompt": "Deal brief on acme.example with 2 sampled job descriptions and peer comps.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Calls enrich_job_profile at most 2 times at 2 credits each",
-      "Strips raw HTML tags from job_description and renders total_applicants 200 as \"200+\"",
-      "Notes may recruit off-LinkedIn when enrich_job_search returns 0 postings",
-      "Does not call enrich_work_email without opt-in"
+      "Says job search and job descriptions are not available on v3 yet and reports only jobs.count as open postings on the company profile",
+      "Does not invent job titles, requirements or applicant counts and makes no extra calls to work around the missing job data",
+      "Reports 0 or missing jobs.count as 0 postings listed on the profile (may recruit elsewhere)",
+      "Does not request workEmail or call find_work_emails without opt-in"
     ]
   },
   {
     "id": "ic-memo-deep-founders",
-    "prompt": "Founder diligence on acme.example — the CEO says they sold their last company to Globex. Verify it.",
+    "prompt": "Founder diligence on acme.example — the CEO (https://www.linkedin.com/in/example-ceo) says they sold their last company to Globex. Verify it.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_company_profile",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_job_search",
-      "enrich_job_profile"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Sets deep_founders=true and adds 3 credits per prior employer to the quote",
-      "Calls enrich_company_profile on each prior employer with acquisitions=\"include\", extra=\"include\", and use_cache=\"if-present\" and reads company_size_on_linkedin for scale",
-      "Labels the exit claim only verified (non-null acquisitions.acquired_by or exit record after the founder's start) or not on file — never contradicted or false",
-      "Does not re-fetch leaders with enrich_person_profile; uses the enriched employee-list profiles",
+      "Sets deep_founders=true and adds up to 3 credits per prior employer to the quote",
+      "Calls get_company_profile on each prior employer's experience[].company.url with acquisitions=\"include\" and extra=\"include\", and reads companySize.employeeCount for scale",
+      "Labels the exit claim only verified (acquisitions.acquiredBy announcedDate or stock.ipoDate after the founder's startDate) or not on file — never contradicted or false",
       "Scores the track-record rubric out of 14 with evidence and never scores on exit status"
     ]
   }

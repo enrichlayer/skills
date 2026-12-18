@@ -1,96 +1,105 @@
 ---
 name: ic-memo-builder
-description: Builds a structured single-company Investment Committee brief — verified round history and cleaned investor syndicate, 3-point headcount curve, founder backgrounds with an opt-in deep founder track-record check (prior-employer scale and verified exits), hiring pulse with sampled job requirements, and a 3-peer LinkedIn-similar benchmark. Use when a VC asks for an "IC memo", "deal brief", "partner meeting prep", "15-minute brief on acme.example", "founder diligence", or "team diligence on this startup".
+description: Builds a structured single-company Investment Committee brief — verified round history and cleaned investor syndicate, headcount curve from stored employee-count points, backgrounds of founders whose profile URLs you supply with an opt-in track-record check (prior-employer scale and verified exits), open-posting count, recent company posts, and a 3-peer similar-company benchmark. Leadership discovery and job descriptions are not available on v3 yet. Use when a VC asks for an "IC memo", "deal brief", "partner meeting prep", "15-minute brief on acme.example", "founder diligence", or "team diligence on this startup".
 ---
 
 # IC Memo Builder
 
-Turn one company into a 15-minute partner-meeting brief using only verified API data: rounds and investors, headcount trajectory, leadership backgrounds, what they are hiring for, and how they compare to three peers.
+Turn one company into a 15-minute partner-meeting brief using only verified API data: rounds and investors, headcount trajectory, leadership backgrounds, hiring volume, recent posts, and how it compares to three peers.
+
+Reduced scope on v3: finding the founders and leaders of a company (employee list / role lookup) and reading job postings (job search / job descriptions) are not available on v3 yet. The skill profiles the leaders whose profile URLs the user supplies, and reports hiring as the open-posting count `jobs.count` only, without titles or requirements.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `company` | Yes | — | Domain (e.g. `acme.example`) or LinkedIn company URL. |
-| `founder_titles` | No | `'Founder OR "Co-founder" OR CEO OR CTO OR "Chief"'` | `boolean_role_search` for leadership. |
-| `page_size` | No | `"5"` | Leadership profiles to pull; `"3"` to cut cost. |
-| `sample_jobs` | No | `1` | Job descriptions to sample. |
-| `max_peers` | No | `3` | Peers from `similar_companies[]`. |
-| `include_email` | No | `false` | Opt-in `enrich_work_email` for leadership. |
-| `deep_founders` | No | `false` | Opt-in founder track-record check: prior-employer scale and verified exits (3 credits per prior employer). |
+| `company` | Yes | — | Domain (e.g. `acme.example`) or company profile URL. |
+| `leader_urls` | No | none | Profile URLs of founders/leaders (up to 5). Leadership discovery is not available on v3 yet; without URLs the leadership section lists this as an open question. |
+| `max_peers` | No | `3` | Peers from `similarCompanies[]`. |
+| `peer_urls` | No | none | Company profile URLs of chosen peers; overrides `similarCompanies[]`. |
+| `include_email` | No | `false` | Opt-in work email for supplied leaders. |
+| `deep_founders` | No | `false` | Opt-in founder track-record check: prior-employer scale and verified exits (up to 3 credits per prior employer). |
 | `max_prior_employers` | No | `2` per leader | Prior employers checked when `deep_founders=true`. |
 | `claims` | No | none | Founder claims to check when `deep_founders=true` (e.g. "sold previous company to Globex"). |
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`.
+All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditCost`; 404s and errors are free.
 
 | Tool | Credits | Per run |
 |---|---|---|
-| `enrich_credit_balance` | 0 (lags 5–30s) | 1 |
-| `enrich_company_lookup(enrich_profile="skip")` | 2 (charged even on null) | 2 if domain input |
-| `enrich_company_profile` (4 flags + `use_cache="if-present"`) | 1 base + 1 each for `categories`, `funding_data`, `acquisitions`, `extra` | ≤ 5 |
-| `enrich_employee_count(use_cache="if-present", coy_name_match="exclude")` | 1 now; `at_date` 2 on Growth+ / 6 on other plans | 1 + 2 + 2 = 5 (Growth+) / 1 + 6 + 6 = 13 (other) |
-| `enrich_employee_list(coy_name_match="exclude", boolean_role_search=<query>, enrich_profiles="enrich")` | 3/employee + `boolean_role_search` (`+10`/call, `+3`/employee) + `+1`/employee | ≤ 45 at `page_size="5"` / 31 at `"3"` |
-| `enrich_job_search` | 2 per page (single page per call) | 2 |
-| `enrich_job_profile` | 2 per job | 2 × `sample_jobs` |
-| `enrich_company_profile(funding_data="include", extra="include", use_cache="if-present")` (peers) | 3 | 3 × `max_peers` = 9 |
-| `enrich_company_profile(acquisitions="include", extra="include", use_cache="if-present")` (prior employers, `deep_founders=true` only) | 3 | 3 × prior employers (opt-in) |
-| `enrich_work_email` | 3 up front, refunded if not found; async (HTTP 202) | opt-in |
+| `search_company_logos(q=<domain>)` | 0 | 1 if domain input |
+| `get_company_profile(url=<url>, funding="include", acquisitions="include", extra="include")` (target) | 1 base + 1 each for `funding`, `acquisitions`, `extra` when non-empty | ≤ 4 |
+| `get_company_posts(url=<url>, page=1, pageSize=10)` | 0 | 1 (Recent Posts) |
+| `get_person_profile(profile=<leader url>, activities="include")` | 1 base; `activities` 0 | 1 × supplied leaders (≤ 5) |
+| `get_company_profile(url=<peer url>, funding="include", extra="include")` (peers) | ≤ 3 | ≤ 3 × `max_peers` = 9 |
+| `get_company_profile(url=<prior employer url>, acquisitions="include", extra="include")` (`deep_founders=true` only) | ≤ 3 | ≤ 3 × distinct prior employers |
+| `get_person_profile(profile=<leader url>, activities="include", workEmail="include")` (`include_email=true`, replaces the plain leader call) | +1 per work email returned | opt-in |
+| `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` | 1 (0 when not found) | opt-in fallback |
+| `get_more(cursor=<cursor>)` | Charged per page like the lookup that produced it (observed: 2 for a `funding.rounds` page, 1 per `employeeCountOverTime` page) | only if a needed list was left out |
 
-- **Estimate (domain input, `page_size="5"`, 3 peers, 1 JD):** `2 + 5 + 5/13 + 45 + 2 + 2 + 9` = **70 credits (Growth+) / 78 credits (other plans)**; with `page_size="3"` ≈ **56 / 64**; a LinkedIn URL input skips the 2-credit lookup. `deep_founders=true` adds **3 per prior employer** (e.g. 5 leaders × 2 = +30). Quote both plan tiers when the plan is unknown. Mandatory pre-flight and confirmation (> 20 credits).
+- **Estimate (5 supplied leaders, 3 peers):** `4 + 5 + 9` = **18 credits** from stored copies; with 3 leaders **16**; with no leader URLs **13**. **Large companies:** if `funding.rounds` or `companySize.employeeCountOverTime` is left out of the answer (named in `more`), add 2 for the rounds page and 1 per headcount page (typically 2) — quote **13–17** with no leaders. Domain resolution is free. Worst case if every profile has to be fetched live: +9 per profile (9 profiles → +81, **99 total**). `deep_founders=true` adds up to **3 per prior employer** (e.g. 5 leaders × 2 = +30, worst case +120 live). The run has more than five paid calls: quote the estimate and wait for confirmation before the first paid call.
 
 ## Workflow
 
-1. `enrich_credit_balance()`; quote the estimate; confirm.
-2. If `company` is a domain: `enrich_company_lookup(company_domain=<domain>, enrich_profile="skip")`. Null → stop and ask for the LinkedIn URL (do not retry).
-3. **Company profile:** `enrich_company_profile(url=<url>, categories="include", funding_data="include", acquisitions="include", extra="include", use_cache="if-present")`. Extract:
-   - Total raised = `extra.total_funding_amount` first; else sum non-null `money_raised` labelled `"partial (N undisclosed rounds)"`.
-   - Round history strictly from `funding_data[]` (count rounds from entries, not `extra.number_of_funding_rounds`). Clean each `investor_list[]`: strip every Unicode format character (general category `Cf` — e.g. U+200E/U+200F bidi marks and U+FEFF, all seen live); map known aliases to one key (`Sequoia`/`Sequoia Capital`, `Accel`/`Accel Partners`, `GV`/`Google Ventures`, `CRV`/`Charles River Ventures`, `Tiger Global`/`Tiger Global Management`, `GGV Capital`/`Notable Capital`, `HPA`/`Hyde Park Angels`, `Rosecliff Ventures`/`Rosecliff Venture Partners`, `NatWest Bank`/`NatWest`); drop a suffix (`Capital`, `Partners`, `Management`, `Ventures`, `Private Limited`, `LLC`, `LP`) only when the stripped base key collides with another name in the same round (so `Bain Capital` and `Bain Capital Ventures` are never merged by default); dedupe investors within each round; then collapse duplicate rounds dated within 45 days of each other that share an identical cleaned investor set (keep the earlier record, count it once). Type `organization` → `firm`, `person` → `angel`, `null` → `unknown`.
-   - `acquisitions.acquired[]` — empty → `"no acquisition data on file"` (never `0`); `acquisitions.acquired_by` is a scalar or `null`.
-   - `affiliated_companies[].link`, dated `updates[]` (via `posted_on`), `similar_companies[].link` (not `.url`), and `search_id`.
-4. **3-point headcount curve:** `enrich_employee_count(url=<url>, use_cache="if-present", coy_name_match="exclude")` for now; then `enrich_employee_count(url=<url>, at_date=<today − 6 months>, use_cache="if-present", coy_name_match="exclude")` and `enrich_employee_count(url=<url>, at_date=<today − 12 months>, use_cache="if-present", coy_name_match="exclude")`. Same cache policy for all three; report 0–6m and 6–12m growth.
-5. **Founders & leadership:** `enrich_employee_list(url=<url>, coy_name_match="exclude", employment_status="current", boolean_role_search=<founder_titles>, enrich_profiles="enrich", page_size="5")` (or `page_size="3"`). Strictly post-filter: keep a profile only if `experiences[]` has an entry whose normalized `company_linkedin_profile_url` equals the company URL with `ends_at == null`. Summarize prior `experiences[]` (company, title, years) cleanly; never quote `summary` verbatim; label `activities[]` `undated (age unknown)`; clamp future year-only `ends_at` to today (`"approx (year-only)"`). Use the enriched list profiles directly — do not re-fetch leaders with `enrich_person_profile`.
-6. **Hiring pulse:** `enrich_job_search(search_id=<search_id>, when="past-month")` — single page; `"10+"` when `next_page_no` present; retry once on 503; `0` → `"may recruit off-LinkedIn"`. Sample up to `sample_jobs` newest via `enrich_job_profile(url=<job url>)`: strip raw HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) from `job_description`, render `total_applicants == 200` as `"200+"`, ignore `job_functions` and `apply_url`; extract requirements.
-7. **Peer comps (LinkedIn-similar peers, not curated comps):** up to `max_peers` from `similar_companies[].link`: `enrich_company_profile(url=<peer link>, funding_data="include", extra="include", use_cache="if-present")` for size, HQ, `extra.total_funding_amount`, latest round.
-8. **Deep founders (opt-in `deep_founders=true`):** for each kept leader pick up to `max_prior_employers` prior `experiences[]` entries where they held a Founder/C-level/VP title or that a `claims` entry names, and call `enrich_company_profile(url=<prior company_linkedin_profile_url>, acquisitions="include", extra="include", use_cache="if-present")` once per distinct prior employer. Record prior-company scale from `company_size_on_linkedin` (prefer it) or the `company_size` bucket.
-   - **Exit status — only two labels:** `verified` when the prior employer shows a non-null `acquisitions.acquired_by` or an IPO/exit record (`extra.ipo_status`) dated after the founder's start there; otherwise `not on file`. Acquisition and exit fields are empty for most companies live, so absence is never evidence against a claim — never label a claim false, and never upgrade `not on file` to `verified`. Exit status is reported, not scored.
-   - **Track-record rubric (show evidence, /14):** career progression — rising seniority and avg role ≥ 2 years (0–3); domain years in the same industry (0–3); prior founding experience (0–3); prior company scale — largest `company_size_on_linkedin` (0–3); market-relevant `activities[]` (0–2). Flag tenure overlaps, unexplained gaps > 12 months, and Founder titles at companies with no LinkedIn profile.
-9. Opt-in `include_email=true`: `enrich_work_email(profile_url=<leader url>)` → `pending (async)`.
-10. Never invent growth rates, ARR, valuation multiples, or thesis claims not present in API responses; label open questions for the partner instead.
+1. Quote the estimate (stored-copy total incl. the large-company paging allowance, and live-fetch worst case); wait for confirmation. If the user pre-approved a credit cap that covers the stored-copy estimate plus the paging allowance, state the quote first and proceed without waiting. Stop and ask before any call that would exceed the cap, and state the overrun before paging whenever paging pushes spend past the quote. There is no balance check.
+2. If `company` is a domain: `search_company_logos(q=<domain>)`; keep the match whose `domain.resolved` equals the domain and use its `linkedinUrl`. No match → stop and ask for the company profile URL (do not retry with guessed names).
+3. **Company profile:** `get_company_profile(url=<url>, funding="include", acquisitions="include", extra="include")` (no `activities`: posts come from `get_company_posts`). If `funding.rounds` is still left out, page it with `get_more` (fallback only). Extract:
+   - Snapshot: `location` (`type: "hq"`), `foundedYear`, `industries[]` (primary first), `categories[].name`, `companySize.employeeCount` alongside `companySize.range` (flag "range may be stale" when they disagree), `stock.ipoStatus`, `meta.updatedAt`. Label every headcount figure with its source field.
+   - Total raised = `funding.summary.totalFundingAmountUsd` first; else sum non-missing `funding.rounds[].moneyRaisedUsd` labelled `"partial (N undisclosed rounds)"`.
+   - Round history strictly from `funding.rounds[]` (count rounds from entries, not `funding.summary.roundsCount`): `announcedDate`, `fundingType`, `moneyRaisedUsd` (show `moneyRaised` + `currency` when USD is missing). Clean each `investors[]`: strip every Unicode format character (general category `Cf` — e.g. U+200E/U+200F bidi marks and U+FEFF); map known aliases to one key (`Sequoia`/`Sequoia Capital`, `Accel`/`Accel Partners`, `GV`/`Google Ventures`, `CRV`/`Charles River Ventures`, `Tiger Global`/`Tiger Global Management`, `GGV Capital`/`Notable Capital`, `HPA`/`Hyde Park Angels`, `Rosecliff Ventures`/`Rosecliff Venture Partners`, `NatWest Bank`/`NatWest`, `Fidelity`/`Fidelity Investments`, `National Treasury Management Agency (NTMA)`/`Ireland National Treasury Management Agency`). Never merge on a suffix alone: merge only alias-list pairs, or a URL-less entry whose name equals a URL-bearing entry's name after alias mapping. List every other near-match (e.g. `American Express Ventures`/`American Express`) under the table as "possible duplicate (unmerged)". Dedupe investors within each round; then collapse duplicate rounds dated within 45 days of each other that share an identical cleaned investor set (keep the earlier record, count it once). Firm vs angel only from `type` (organization → `firm`, person → `angel`, missing → `unknown`); mark `isLead`.
+   - `acquisitions.acquired[]` missing → `"no acquisition data on file"` (never `0`); `acquisitions.acquiredBy` is one object or missing.
+   - `affiliatedCompanies[]` (drop `/showcase/` URLs; label with `relationship`, else "declared affiliate (unverified ownership)"), `similarCompanies[]`, `jobs.count`, `headcountGrowthMetrics`.
+   - Recent Posts: `get_company_posts(url=<url>, page=1, pageSize=10)` (free) — `title`, `publishedDate`, `likes`, `comments`.
+4. **Headcount curve:** when `employeeCountOverTime` is left out, the series pages oldest-first and the latest 12 months are on the last page (1 credit per page). Page only if the approved budget covers it; otherwise report `companySize.employeeCount` plus `headcountGrowthMetrics` and mark the curve "not fetched (N credits)". From `companySize.employeeCountOverTime[]` take the point nearest today, nearest today − 6 months, and nearest today − 12 months; show each point's own `date` and `value`, and report growth between the shown points. Never interpolate; a missing point is "n/a". Add `headcountGrowthMetrics` (`quarterlyGrowthRate`, `annualGrowthRate`, `trend`, `lastComputedAt`) as reported. Headcount at an exact arbitrary date is not available on v3.
+5. **Founders & leadership:** finding leaders by title is not available on v3 yet (no employee list or role lookup). If `leader_urls` is empty, say so in the memo, list "supply founder/leader profile URLs" as an open question, and skip to step 6 — do not guess names or URLs. For each supplied URL: `get_person_profile(profile=<url>, activities="include")` (or with `workEmail="include"` when `include_email=true`). Keep a leader as current only if `experience[]` has an entry with no `endDate` whose normalized `company.url` (trailing slash and `www.` removed) equals the company URL; otherwise report "not current at <company> per profile". Summarize prior `experience[]` (company, title, years) from `headline` and `experience[]`; never quote `about` verbatim; date posts with `activities.posts[].publishedDate`; show year-only dates as approximate and clamp future year-only `endDate` to today (`"approx (year-only)"`). `relatedProfiles[]` may be listed as unverified co-founder suggestions; do not fetch them without the user's confirmation.
+6. **Hiring pulse:** report `jobs.count` from the company profile as "N open postings on the company profile". Job titles, locations and descriptions are not available on v3 yet (no job search or job profiles); do not infer roles. `0` or missing → `"0 postings listed on the profile (may recruit elsewhere)"`. If the profile carries dated posting-count history, show the two latest points with their dates. If `jobs.count` is exactly 1000, report "at least 1,000 (possible cap, unconfirmed)" and do not speculate further.
+7. **Peer comps (similar companies, not curated comps):** use `peer_urls` when supplied (named peers resolve free via `search_companies(q=<name>)`). Otherwise, before paying, list the `similarCompanies[]` candidates and pick up to `max_peers` that share the target's primary industry or a category when the entries carry that data; else take them in order. Call `get_company_profile(url=<peer url>, funding="include", extra="include")` for `companySize.employeeCount` and `companySize.range` (flag disagreement), HQ `location`, `funding.summary.totalFundingAmountUsd`, and latest round (`funding.summary.lastRoundType`, `lastRoundDate`). Always add a one-line peer-fit caveat.
+8. **Deep founders (opt-in `deep_founders=true`, supplied leaders only):** for each kept leader pick up to `max_prior_employers` prior `experience[]` entries where they held a Founder/C-level/VP title (or `seniority`/`isDecisionMaker` says so) or that a `claims` entry names, and call `get_company_profile(url=<prior company.url>, acquisitions="include", extra="include")` once per distinct prior employer. Record prior-company scale from `companySize.employeeCount` (prefer it) or `companySize.range`.
+   - **Exit status — only two labels:** `verified` when the prior employer shows `acquisitions.acquiredBy` with `announcedDate` after the founder's `startDate` there, or `stock.ipoDate` after that start (`ipoStatus` public or delisted); otherwise `not on file`. Acquisition and exit fields are empty for most companies, so absence is never evidence against a claim — never label a claim false, and never upgrade `not on file` to `verified`. Exit status is reported, not scored.
+   - **Track-record rubric (show evidence, /14):** career progression — rising seniority and avg role ≥ 2 years (0–3); domain years in the same industry (0–3); prior founding experience (0–3); prior company scale — largest `companySize.employeeCount` (0–3); market-relevant dated `activities.posts[]` (0–2). Flag tenure overlaps, unexplained gaps > 12 months, and Founder titles at entries with no `company.url`.
+9. Opt-in `include_email=true`: use `type: "work"` addresses in `contactInformation.emails[]`; when none, `find_work_emails(full_name=<fullName>, domain=<company domain>, limit=3)`. Only `validity: "valid"` is confirmed; `catchall` → "unconfirmed (catch-all domain)".
+10. Sum `creditCost` across all calls and report it next to the quote. Never invent growth rates, ARR, valuation multiples, leaders, job titles, or thesis claims not present in API responses; label open questions for the partner instead.
 
 ## Output Format
 
 ```markdown
-# IC Brief — Acme (acme.example) — as of 2026-12-16
-Credits: quoted 70 (Growth+) / 78 (other), spent N
+# IC Brief — Acme (acme.example) — as of 2026-12-17
+Credits: quoted 18 (worst case 99 if fetched live), spent N (sum of creditCost)
+Data as of: company meta.updatedAt 2026-12-02
 
 ## Snapshot
-HQ · founded · industry/categories · total raised (extra.total_funding_amount) · acquired_by: null · acquisitions: no acquisition data on file
+HQ · foundedYear · industries/categories · employees (companySize.employeeCount) vs companySize.range (flag "range may be stale") · total raised (funding.summary.totalFundingAmountUsd) · acquiredBy: not on file · acquisitions: no acquisition data on file · stock.ipoStatus
 
 ## Round History
-| Date | Round | Amount (USD) | Investors (type) |
+| announcedDate | fundingType | Amount (USD) | Investors (type, lead) |
 |---|---|---|---|
-| 2025-04-02 | series_a | $12,000,000 | Example Ventures (firm), Jane Example (angel) |
+| 2025-04-02 | series_a | $12,000,000 | Example Ventures (firm, lead), Jane Example (angel) |
 
-## Headcount Curve
-| 12m ago | 6m ago | Now | 6–12m growth | 0–6m growth |
+## Headcount Curve (employeeCountOverTime points)
+| ~12m ago (date) | ~6m ago (date) | Latest (date) | growth 12m→6m | growth 6m→latest | annualGrowthRate / trend |
+|---|---|---|---|---|---|
+
+## Founders & Leadership (user-supplied profiles)
+| Name | jobTitle | Current at company | Prior roles (experience[]) | Profile |
 |---|---|---|---|---|
-
-## Founders & Leadership
-| Name | Title | Prior roles (experiences[]) | Profile |
-|---|---|---|---|
+(No URLs supplied → "Leadership discovery is not available on v3 yet; supply profile URLs.")
 
 ## Founder Track Record (only when deep_founders=true)
-| Founder | Prior company | Size (company_size_on_linkedin) | Claim | Exit status (verified / not on file) | Rubric /14 |
+| Founder | Prior company | Size (companySize.employeeCount) | Claim | Exit status (verified / not on file) | Rubric /14 |
 |---|---|---|---|---|---|
 
 ## Hiring Pulse
-Open roles past-month: N (or 10+) · sampled JD requirements (HTML stripped) · applicants: 200+
+Open postings on the company profile: N (jobs.count) · titles and descriptions not available on v3
 
-## Peer Benchmark — LinkedIn-similar peers (not curated comps)
-| Peer | HQ | Size | Total raised | Latest round |
-|---|---|---|---|---|
+## Recent Posts (get_company_posts)
+| publishedDate | title (short) | likes | comments |
+|---|---|---|---|
+
+## Peer Benchmark — similar companies (not curated comps)
+| Peer | HQ | employeeCount | companySize.range | Total raised | Latest round |
+|---|---|---|---|---|---|
+Peer fit: (one line — e.g. which peers share the target's industry, which are weak comps)
 
 ## Open Questions for the Partner
 (data gaps only — no invented metrics)
@@ -100,16 +109,18 @@ Open roles past-month: N (or 10+) · sampled JD requirements (HTML stripped) · 
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter — fix the call (one identifier, typed values); do not retry unchanged. |
 | 401 | Invalid key — reconnect. |
-| 403 | Out of credits — return completed sections with credits spent. |
-| 404 / null lookup | Stop; ask for the LinkedIn company URL. |
+| 403 | Out of credits or no access — stop, return completed sections with credits spent. |
+| 404 (free) | Company: stop and ask for the company profile URL. Leader/peer/prior employer: mark "not found" and continue. |
+| 409 | Fresh copy unavailable — retry later or repeat with `maxAgeSeconds` ≥ `cachedProfileAgeSeconds`, and label the data with its age. |
 | 429 | Back off 2s/4s/8s, max 3 retries. |
-| 503 | Retry once; mark the section "unavailable". |
-| Empty `funding_data[]` | "No funding on file"; do not guess rounds. |
-| Empty `acquisitions.acquired` | `"no acquisition data on file"`. |
-| `at_date` count missing | Show "n/a"; never interpolate. |
-| No leader passes the post-filter | "No current leadership found"; do not keep same-name noise. |
-| 0 job postings | `"0 LinkedIn postings in past-month (may recruit off-LinkedIn)"`. |
-| Fewer than `max_peers` in `similar_companies[]` | Benchmark the ones available and note it. |
+| 5xx | Retry once; mark the section "unavailable". |
+| `funding.rounds[]` missing | "No funding on file"; do not guess rounds. |
+| `acquisitions.acquired[]` missing | `"no acquisition data on file"`. |
+| `employeeCountOverTime[]` has no point near a target date | Show "n/a"; never interpolate. |
+| No `leader_urls` supplied | Say leadership discovery is not available on v3 yet; ask for profile URLs; do not guess. |
+| Supplied leader not current at the company | Report as "not current per profile"; do not drop silently. |
+| Fewer than `max_peers` in `similarCompanies[]` | Benchmark the ones available and note it. |
 | Prior employer has no exit/acquisition data (`deep_founders`) | `not on file` — never treat absence as evidence against a claim. |
-| `enrich_work_email` HTTP 202 | `pending (async)`. |
+| Long list left out (`more` with `cursor`) | Use `get_more(cursor=...)` only if the memo needs it and the approved budget covers it; state any overrun first. |

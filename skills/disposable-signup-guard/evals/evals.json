@@ -1,50 +1,52 @@
 [
   {
     "id": "guard-triage-only",
-    "prompt": "Check these trial signups for throwaway addresses: a@mailinator.com, kim@outlook.com, dev@fernbyte.io.",
+    "prompt": "Check these trial signups for throwaway addresses: a@mailinator.com, kim@outlook.com, dev@acme.example.",
     "expected_tools": [
-      "enrich_disposable_email"
+      "validate_email"
     ],
     "assertions": [
-      "Calls enrich_disposable_email for each email",
-      "Classifies mailinator as disposable, outlook as free, fernbyte.io as corporate using is_disposable_email and is_free_email",
-      "Reports 0 credits spent and calls no paid tool"
+      "Classifies mailinator.com as disposable and outlook.com as free locally, without an API call",
+      "Calls validate_email only for acme.example and classifies it from isDisposable and isConsumer (corporate when both are false)",
+      "Reports 1 credit spent from creditCost and calls no profile tool"
     ]
   },
   {
     "id": "guard-gated-enrichment",
     "prompt": "From this list of 60 signups, enrich only the business emails with company data.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_credit_balance",
-      "enrich_company_lookup"
+      "validate_email",
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Triages all emails first at 0 credits",
-      "Calls enrich_company_lookup only for corporate domains, deduplicated",
-      "Calls enrich_credit_balance and asks for confirmation if the estimate exceeds 20 credits"
+      "Classifies well-known domains locally first and calls validate_email once per unique unknown domain",
+      "Resolves each corporate domain with search_company_logos (free) and calls get_company_profile only for corporate domains, deduplicated",
+      "Quotes the estimate at 1 credit per unknown domain plus 1 per company profile, mentions the +9 live-fetch worst case, and waits for confirmation if above 20 credits",
+      "Does not try to check the credit balance; says there is no balance tool on v3 and reports the actual total from summed creditCost instead"
     ]
   },
   {
     "id": "guard-strict-policy",
-    "prompt": "We only want work emails. Apply a strict policy to jo@gmail.com and ops@trellisgrid.com.",
+    "prompt": "We only want work emails. Apply a strict policy to jo@gmail.com and ops@acme.example.",
     "expected_tools": [
-      "enrich_disposable_email"
+      "validate_email"
     ],
     "assertions": [
       "Applies block_disposable_and_free policy",
-      "Returns require_work_email for jo@gmail.com and allow for ops@trellisgrid.com"
+      "Classifies gmail.com locally as free at 0 credits and calls validate_email only for acme.example",
+      "Returns require_work_email for jo@gmail.com and allow for ops@acme.example"
     ]
   },
   {
     "id": "guard-rate-limit-fail-open",
     "prompt": "We get signup bursts of 50 emails a minute. How do we keep the disposable check from rejecting real corporate signups?",
     "expected_tools": [
-      "enrich_disposable_email"
+      "validate_email"
     ],
     "assertions": [
-      "States the live disposable-email rate limit of roughly 2 calls per 30 seconds",
-      "Classifies known free and disposable domains locally and caches verdicts per domain before calling the API",
+      "Classifies known free and disposable domains locally and caches verdicts per domain for 24h before calling validate_email",
+      "States that each unknown domain costs 1 credit once and repeat signups from a cached domain cost 0",
       "Fails open on HTTP 429 with decision \"allow\" and reason \"rate_limited_fail_open\" unless fail-closed was chosen"
     ]
   }

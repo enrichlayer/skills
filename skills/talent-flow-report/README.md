@@ -1,14 +1,17 @@
 # Talent Flow Report
 
-See which companies feed talent into a target company and where its departing people go — overall or for one department. It finds people who joined or left within a window using person search, checks each profile to separate external hires from internal promotions, and drops anyone who still works there from the leaver side. Accepts a domain or a LinkedIn company URL.
+See which companies feed talent into a target company and where its departing people go — overall or for one department. You supply the people (profile URLs from an ATS, HRIS or CRM export); the skill checks each profile's work history to separate external hires from internal promotions, drops anyone who still works there from the leaver side, and aggregates feeders and destinations. Headcount trend and open-posting count add context. Accepts a domain or a company profile URL.
 
 ## Example prompts
-- "Where are example.com's recent hires coming from?"
-- "Talent flow report for examplecorp.io engineering — feeders and destinations."
-- "Where do people go after leaving example.ai?"
+- "Here are 30 profile URLs of people who joined acme.example this year — where did they come from?"
+- "Talent flow report for acme.example engineering from this CSV of joiners and leavers."
+- "Where did these 20 former acme.example employees go after leaving?"
 
 ## Credit estimate
-**~203 credits** by default (25 joiners + 25 leavers: 3 per search result + 1 per profile check, plus lookup 2 and headcount 1); 50 per direction is ~403. Every search result is opened, so nothing is paid for and discarded. Confirmed before running.
+**~51 credits** by default (25 joiners + 25 leavers at 1 per profile, plus 1 for the company profile; domain resolution is free). If every record has to be fetched live, the worst case is ~510. 10 + 10 people is ~21. Supplied profiles that turn out to be outside the window are still charged. Confirmed before running; the actual total is reported from each answer's `creditCost`.
+
+## On v3
+Profile checks, hire-type split, feeders, destinations and headcount context work. Finding the joiners and leavers needs person search, which v3 does not have yet, so the list of people must come from you.
 
 ## Output preview
 

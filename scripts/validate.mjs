@@ -10,35 +10,23 @@ const SELF = "scripts/validate.mjs";
 const MCP_URL = "https://mcp.enrichlayer.com/mcp";
 const EXPECTED_SKILL_COUNT = 59;
 
-// Exact MCP parameter schema for the 23 skill-eligible tools on https://mcp.enrichlayer.com/mcp.
-// The job-count tool is intentionally absent: it is excluded from skills (see rules/enrichlayer.mdc).
+// Exact MCP parameter schema of the 8 v3 tools on https://mcp.enrichlayer.com/mcp (enrichlayer/mcp, v3 API 0.5.0).
+const SECTION = ["include", "exclude"];
 const TOOL_PARAMS = {
-  enrich_company_profile: ["url", "categories", "funding_data", "exit_data", "acquisitions", "extra", "use_cache"],
-  enrich_company_lookup: ["company_name", "company_domain", "company_location", "enrich_profile"],
-  enrich_company_id_lookup: ["id"],
-  enrich_company_picture: ["company_profile_url"],
-  enrich_employee_list: ["url", "boolean_role_search", "coy_name_match", "country", "employment_status", "enrich_profiles", "page_size", "resolve_numeric_id", "sort_by", "use_cache"],
-  enrich_employee_count: ["url", "at_date", "coy_name_match", "employment_status", "estimated_employee_count", "use_cache"],
-  enrich_employee_search: ["company_profile_url", "keyword_boolean", "country", "enrich_profiles", "page_size", "resolve_numeric_id"],
-  enrich_person_profile: ["profile_url", "twitter_profile_url", "facebook_profile_url", "extra", "personal_contact_number", "personal_email", "skills", "use_cache"],
-  enrich_person_lookup: ["first_name", "company_domain", "last_name", "title", "location", "similarity_checks", "enrich_profile"],
-  enrich_person_picture: ["person_profile_url"],
-  enrich_role_lookup: ["company_name", "role", "enrich_profile"],
-  enrich_reverse_email: ["email", "lookup_depth", "enrich_profile"],
-  enrich_reverse_phone: ["phone_number"],
-  enrich_work_email: ["profile_url", "callback_url"],
-  enrich_personal_contact: ["profile_url", "twitter_profile_url", "facebook_profile_url", "page_size"],
-  enrich_personal_email: ["profile_url", "twitter_profile_url", "facebook_profile_url", "email_validation", "page_size"],
-  enrich_disposable_email: ["email"],
-  enrich_company_search: ["country", "region", "city", "type", "follower_count_min", "follower_count_max", "name", "industry", "primary_industry", "specialities", "employee_count_category", "employee_count_min", "employee_count_max", "description", "founded_after_year", "founded_before_year", "funding_amount_min", "funding_amount_max", "funding_raised_after", "funding_raised_before", "page_size", "next_token", "enrich_profiles", "use_cache"],
-  enrich_person_search: ["country", "first_name", "last_name", "education_field_of_study", "education_degree_name", "education_school_name", "education_school_profile_url", "current_role_title", "past_role_title", "current_role_before", "current_role_after", "current_company_profile_url", "past_company_profile_url", "current_job_description", "past_job_description", "current_company_name", "past_company_name", "groups", "languages", "region", "city", "headline", "summary", "industries", "interests", "skills", "page_size", "next_token"],
-  enrich_job_profile: ["url"],
-  enrich_job_search: ["search_id", "job_type", "experience_level", "when", "flexibility", "geo_id", "keyword"],
-  enrich_school_profile: ["url", "use_cache", "live_fetch"],
-  enrich_credit_balance: [],
+  get_person_profile: ["profile", "email", "twitter", "facebook", "github", "socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "maxAgeSeconds"],
+  get_company_profile: ["url", "funding", "exits", "acquisitions", "extra", "activities", "maxAgeSeconds"],
+  get_company_posts: ["url", "page", "pageSize"],
+  search_companies: ["q"],
+  search_company_logos: ["q"],
+  find_work_emails: ["full_name", "first_name", "last_name", "domain", "limit"],
+  validate_email: ["email"],
+  get_more: ["cursor"],
 };
-const ALLOWED_TOKENS = new Set([...Object.keys(TOOL_PARAMS), "enrich_profile", "enrich_profiles"]);
-const BANNED = ["crustdata", "proxycurl", "/home/elsg", "/v3/mcp", "webtraffic", "developerprofile", "careerinsight", "headcountgrowthmetrics", "isdecisionmaker", "gro-1482", "el-vps", "buzz", "slack", "loops"];
+// Parameters that take "include" or "exclude".
+const SECTION_PARAMS = new Set(["socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "funding", "exits", "acquisitions", "extra"]);
+const TOOL_NAMES = Object.keys(TOOL_PARAMS);
+const TOOL_CALL = new RegExp(`\\b(${TOOL_NAMES.join("|")})\\(`, "g");
+const BANNED = ["crustdata", "proxycurl", "/home/elsg", "/v3/mcp", "gro-1482", "el-vps", "buzz", "slack", "loops"];
 const REQUIRED_HEADINGS = ["## Inputs", "## Tools & Credit Budget", "## Workflow", "## Output Format", "## Error Handling"];
 const BINARY_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"]);
 
@@ -128,6 +116,7 @@ for (const slug of slugs) {
   if (!Array.isArray(items) || items.length < 3) fail(`${slug}: evals.json needs >= 3 items`);
   else items.forEach((it, i) => {
     for (const k of ["id", "prompt", "expected_tools", "assertions"]) if (!(k in it)) fail(`${slug}: eval #${i} missing "${k}"`);
+    for (const t of it.expected_tools ?? []) if (!Object.hasOwn(TOOL_PARAMS, t)) fail(`${slug}: eval #${i} expects unknown tool "${t}"`);
   });
 }
 
@@ -136,32 +125,23 @@ const scanFiles = [...walk(skillsDir), ...(existsSync(join(ROOT, "rules")) ? wal
   .filter((p) => !BINARY_EXT.has(extname(p)));
 for (const file of scanFiles) {
   const text = readFileSync(file, "utf8");
-  for (const m of text.matchAll(/enrich_[a-z0-9_]+/g)) {
-    if (!ALLOWED_TOKENS.has(m[0])) fail(`${rel(file)}: unknown, deprecated, or excluded tool token "${m[0]}"`);
-  }
-  if (!file.endsWith("SKILL.md")) continue;
-  // Valid job_type values are hyphenated (`full-time`, `part-time`).
-  for (const bad of ["full_time", "part_time"]) if (text.includes(bad)) fail(`${rel(file)}: invalid job_type value "${bad}" (use "${bad.replace("_", "-")}")`);
-  for (const m of text.matchAll(/(enrich_[a-z0-9_]+)\(/g)) {
+  // v2 tools are refused by the v3 server: no enrich_* tool name may remain.
+  for (const m of text.matchAll(/\benrich_[a-z0-9_]+/g)) fail(`${rel(file)}: v2 tool token "${m[0]}" (use the v3 tools)`);
+  if (!file.endsWith("SKILL.md") && !file.endsWith(".mdc")) continue;
+  for (const m of text.matchAll(TOOL_CALL)) {
     const schema = TOOL_PARAMS[m[1]];
-    if (!schema) continue;
     const params = callParams(text, m.index + m[0].length);
+    const raw = text.slice(m.index, params.end);
     for (const p of params) {
       if (!schema.includes(p)) fail(`${rel(file)}: ${m[1]}() uses unknown parameter "${p}"`);
+      if (SECTION_PARAMS.has(p)) {
+        const v = raw.match(new RegExp(`\\b${p}\\s*=\\s*["'\`]?([A-Za-z<]+)`));
+        if (v && !v[1].startsWith("<") && !SECTION.includes(v[1])) fail(`${rel(file)}: ${m[1]}(${p}=...) must be "include" or "exclude"`);
+      }
     }
-    // Without use_cache or estimated_employee_count the endpoint returns HTTP 400 on if-recent accounts.
-    // Only use_cache="if-present" or estimated_employee_count="include" avoids it; use_cache="if-recent" alone does not.
-    const raw = text.slice(m.index, params.end);
-    if (m[1] === "enrich_employee_count" && !(
-      (params.includes("use_cache") && /use_cache\s*=\s*["'`]?if-present/.test(raw)) ||
-      (params.includes("estimated_employee_count") && /estimated_employee_count\s*=\s*["'`]?include/.test(raw))
-    )) {
-      fail(`${rel(file)}: enrich_employee_count() must set use_cache="if-present" or estimated_employee_count="include" to avoid HTTP 400`);
-    }
-    // Name-matched employee lists pull in unrelated same-name companies.
-    if (m[1] === "enrich_employee_list" && params.includes("url") && !params.includes("coy_name_match")) {
-      fail(`${rel(file)}: enrich_employee_list(url=...) must set coy_name_match`);
-    }
+    const identifiers = ["profile", "email", "twitter", "facebook", "github"].filter((p) => params.includes(p));
+    if (m[1] === "get_person_profile" && identifiers.length > 1) fail(`${rel(file)}: get_person_profile() takes exactly one identifier, got ${identifiers.join(", ")}`);
+    if (m[1] === "get_company_posts" && /pageSize\s*=\s*(\d+)/.test(raw) && Number(raw.match(/pageSize\s*=\s*(\d+)/)[1]) > 100) fail(`${rel(file)}: get_company_posts() pageSize must be 1-100`);
   }
 }
 

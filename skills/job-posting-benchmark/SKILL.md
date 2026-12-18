@@ -1,23 +1,23 @@
 ---
 name: job-posting-benchmark
-description: Benchmarks open roles and job descriptions for one role keyword across 3–6 peer companies (yours plus 2–5 talent competitors), pairing live posting volume with applicant counts, seniority, and normalized JD requirements. Use when asked to "benchmark our job posting", "compare our JD to competitors", "how competitive is this role", or "what are peers asking for in this role".
+description: Benchmarks one role across 3–6 peer companies (yours plus 2–5 talent competitors) by comparing job descriptions you paste in, side by side with each company's open-posting count, headcount trend and role-related company posts. Job search, job profiles and applicant counts are not available on v3 yet, so peer JDs must be supplied by the user. Use when asked to "benchmark our job posting", "compare our JD to competitors", "how competitive is this role", or "what are peers asking for in this role".
 ---
 
 # Job Posting Benchmark
 
-See how your open role stacks up against the companies you compete with for talent: how many similar roles they have open, how many applicants those postings attract, what level they pitch, and which requirements are standard versus differentiating.
+See how your open role stacks up against the companies you compete with for talent: which requirements are standard versus differentiating, how much each peer is hiring overall, and whether their headcount is growing.
+
+**Reduced scope on v3.** Job search and job profiles are not available on v3 yet, so this skill cannot find peers' postings for a role keyword, count postings per role, or read applicant counts, seniority or employment type from postings. Instead, you paste the job descriptions (yours and the peers'), and the skill adds each company's total open-posting count (`jobs.count`, all roles), headcount trend, and company posts that mention the role.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `companies` | Yes | — | 3–6 company profile URLs or domains: yours first, then 2–5 talent competitors. |
-| `role_keyword` | Yes | — | e.g. `"Account Executive"`, `"Data Engineer"`. |
-| `geo_id` | No | — | Region geo ID for `enrich_job_search`. |
-| `experience_level` | No | — | Optional seniority filter passed through to `enrich_job_search`. |
-| `when` | No | `past-month` | `yesterday`, `past-week`, `past-month`, or `anytime`. |
-| `sample_per_company` | No | `2` | JDs read per company (max `5`). |
-| `my_jd` | No | — | Your own JD text or job URL to compare against peers. |
+| `role_keyword` | Yes | — | e.g. `"Account Executive"`, `"Data Engineer"`. Used to label the run and to match company posts. |
+| `jds` | Yes for the matrix | — | Job description text per company, pasted by the user (1–5 per company). A job URL alone cannot be read: v3 has no job profile tool. |
+| `my_jd` | No | — | Your own JD text, if not already in `jds`. |
+| `post_window_days` | No | `30` | How far back to scan company posts for the role keyword. |
 
 ## Tools & Credit Budget
 
@@ -25,37 +25,38 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Pre-flight (lags 5–30s behind charges). |
-| `enrich_company_lookup` | 2 (charged on null) | Only when a company is given as a domain. |
-| `enrich_company_profile` | 1 with `use_cache="if-present"` | Read `search_id` from the company profile. |
-| `enrich_job_search` | 2 per request (single page, up to 10 jobs) | Open postings per company; retry once on HTTP 503. |
-| `enrich_job_profile` | 2 per job | `total_applicants`, `seniority_level`, `employment_type`, `location`, `job_description`. |
+| `search_company_logos` | 0 | Resolve a domain to a company profile URL. |
+| `search_companies` | 0 | Resolve a company given only by name. |
+| `get_company_profile` | 1 base from the stored copy (no paid sections needed); +9 if fetched live | `jobs.count`, `companySize.employeeCount`, `companySize.employeeCountOverTime`, `headcountGrowthMetrics`, `websiteUrl`, `meta.updatedAt`. |
+| `get_company_posts` | 0 | Company posts mentioning the role or hiring. |
 
-**Estimate = search + sampling:** companies × (1 + 2) + companies × `sample_per_company` × 2 (+2 per domain to resolve). Example: 5 companies given as URLs, 2 samples each = `5×3 + 5×2×2 = 35` credits (`45` if all 5 are domains). Never use any job-count endpoint — count the jobs `enrich_job_search` returns.
+**Estimate = 1 credit per company.** Example: 5 companies = `5 × 1 = 5` credits from stored copies; worst case `5 × 10 = 50` if every profile has to be fetched live. Domain resolution, company posts, 404s and errors are free. JD analysis is done locally and costs nothing. Report the actual total from the summed `creditCost`.
 
 ## Workflow
 
-1. **Pre-flight.** `enrich_credit_balance()`; quote search + sampling cost and confirm before spending.
-2. **Resolve companies.** For domains: `enrich_company_lookup(company_domain=<domain>, enrich_profile="skip")`. Then `enrich_company_profile(url=<company url>, use_cache="if-present")` and read `search_id`. **Verify the resolved domain:** take the host of the profile `website` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm LinkedIn URL" and skip that company (lookups resolved to the wrong company 7 of 26 times live). Companies without `search_id` are listed as "not scannable".
-3. **Search postings.** Per company: `enrich_job_search(search_id=<id>, keyword=<role_keyword>, when=<when>, geo_id=<geo_id>, experience_level=<experience_level>)` (omit unset filters). Retry once on HTTP 503. Open count = number of jobs returned, or `"10+"` when `next_page_no` is present. Parse `list_date` as ISO `"YYYY-MM-DD"` and keep the latest. When a company returns `0` postings, report `"0 LinkedIn postings in <when> (may recruit off-LinkedIn)"`. If fewer than 2 companies have postings (a one-column matrix), offer a 2-credit-per-company fallback to `when="anytime"` or a broader `role_keyword`, confirming first if it raises the quoted budget. If fewer than 3 companies were supplied, say so upfront in the summary.
-4. **Sample JDs.** Pick up to `sample_per_company` (cap 5) of the newest matching `job_url`s and call `enrich_job_profile(url=<job url>)`. Extract `total_applicants`, `seniority_level`, `employment_type`, `location`, and `job_description`. Ignore `job_functions` (usually `[]`) and `apply_url` (often `null`). `total_applicants` caps at `200` (LinkedIn's 200+ cap): render `200` as `"200+"`.
-5. **Normalize requirements.** `job_description` arrives as raw HTML or Markdown: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings) first. From each cleaned `job_description`, extract: years of experience, must-have skills/tools, nice-to-haves, education, travel/on-site expectations, and comp/equity if stated. Normalize synonyms (e.g. "SFDC" → Salesforce). Only list items present in the text.
-6. **Synthesize three sections:**
-   1. **Peer Hiring & Competition Benchmark** — per company: open count, sampled `total_applicants` range, `seniority_level`, `employment_type`, latest `list_date`.
-   2. **Requirements & Skills Matrix** — requirement × company, marked ✓ when stated; flag requirements shared by most peers as "table stakes".
-   3. **Positioning & JD Differentiators** — where applicant volume is saturated (high `total_applicants`), recommend sharper title/level/requirements to stand out; where it is scarce, recommend widening requirements or level. Ground every recommendation in a cited posting.
+1. **Quote.** State the estimate (1 credit per company, +9 per live fetch worst case) and wait for confirmation before any paid call. There is no balance check; a 403 means out of credits.
+2. **Resolve companies.** For domains: `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names: `search_companies(q=<name>)` and say when several match. Then `get_company_profile(url=<company url>)`. **Verify the domain:** take the host of `websiteUrl` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm company URL" and skip that company.
+3. **Hiring signals.** From each profile read `jobs.count` (open postings across all roles on the company profile — not filtered to `role_keyword`), `companySize.employeeCount`, `headcountGrowthMetrics.annualGrowthRate` / `trend`, and the latest point of `companySize.employeeCountOverTime` with its own `date`. When `jobs.count` is 0, report "0 postings on the company profile (may recruit elsewhere)". A missing field is "not on file".
+4. **Role-related posts.** `get_company_posts(url=<company url>, page=1, pageSize=50)`; keep posts within `post_window_days` whose `title` mentions `role_keyword` or hiring for it. List `publishedDate` and `url`. These are announcements, not postings: never count them as open roles.
+5. **Say what is not available.** Per-role posting counts, applicant counts, seniority level and employment type of postings need job search and job profiles, which v3 does not have yet. Say so once in the summary; do not estimate them, and do not look up people or extra profiles to infer them.
+6. **Normalize requirements.** From each pasted JD: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings), then extract years of experience, must-have skills/tools, nice-to-haves, education, travel/on-site expectations, stated level, and comp/equity if stated. Normalize synonyms (e.g. "SFDC" → Salesforce). Only list items present in the text. Companies without a pasted JD get "no JD supplied" in the matrix.
+7. **Synthesize three sections:**
+   1. **Peer Hiring Signals** — per company: `jobs.count` (all roles), employees, annual growth / trend, role-related posts, profile `meta.updatedAt`.
+   2. **Requirements & Skills Matrix** — requirement × company, marked ✓ when stated in a supplied JD; flag requirements shared by most peers as "table stakes".
+   3. **Positioning & JD Differentiators** — where peers hire heavily (high `jobs.count`, growing headcount), recommend sharper title, level or requirements to stand out; where the requirement set is narrow or unusual, recommend widening. Ground every recommendation in a supplied JD or a cited company figure.
 
 ## Output Format
 
 ```markdown
-## Job Posting Benchmark — "Account Executive" — past-month — run 2026-12-16
-Credits: quoted 35, spent 35
+## Job Posting Benchmark — "Account Executive" — run 2026-12-16
+Credits: quoted 5 (worst case 50), spent 5
+Not available on v3 yet: per-role posting counts, applicant counts, posting seniority/type (job search and job profiles). Peer JDs supplied by user.
 
-### 1. Peer Hiring & Competition
-| Company | Open roles | Applicants (sampled) | Seniority | Type | Latest posting |
+### 1. Peer Hiring Signals
+| Company | Open postings (all roles) | Employees | Annual growth / trend | Role-related posts (30d) | Profile updated |
 |---|---|---|---|---|---|
-| Acme (you) | 2 | 45–80 | Mid-Senior level | Full-time | 2026-12-10 |
-| Globex | 10+ | 120–200+ | Mid-Senior level | Full-time | 2026-12-14 |
+| Acme (you) | 12 | 240 (2026-11) | +18% / growing | 1 (2026-12-10) | 2026-12-01 |
+| Globex | 45 | 1,150 (2026-11) | +32% / growing | 3 (latest 2026-12-14) | 2026-11-28 |
 
 ### 2. Requirements & Skills Matrix
 | Requirement | Acme | Globex | Initech | Status |
@@ -63,18 +64,21 @@ Credits: quoted 35, spent 35
 | 3+ yrs closing SaaS | ✓ | ✓ | ✓ | table stakes |
 
 ### 3. Positioning & JD Differentiators
-- Globex postings draw 120–200+ applicants (job URL, 2026-12-14): …
+- Globex has 45 open postings and +32% annual headcount growth (profile 2026-11-28); its supplied JD asks for …
 ```
 
 ## Error Handling
 
 | Case | Action |
 |---|---|
+| 400 | Bad parameter (e.g. malformed URL) — fix the input and retry once; otherwise mark the company "invalid input". |
 | 401 | API key missing or invalid — stop and ask the user to reconnect the MCP server. |
-| 403 | Out of credits or plan restriction — stop and show partial results with credits spent. |
-| 404 | Company or job not found — mark "not found", do not retry. |
+| 403 | Out of credits or no access — stop and show partial results with credits spent. |
+| 404 | Company not found (free) — mark "not found", do not retry. |
+| 409 | Fresh copy unavailable — retry later, or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the data with its age. Not charged. |
 | 429 | Back off and retry the same call (max 3 tries). |
-| 503 on `enrich_job_search` | Retry once; if it fails again mark the company "temporarily unavailable". |
-| No `search_id` | List the company as "not scannable"; skip its job steps. |
-| 0 matching postings | Report `"0 LinkedIn postings in <when> (may recruit off-LinkedIn)"`; do not sample. If fewer than 2 companies have postings, offer the `when="anytime"` / broader `role_keyword` fallback (2 credits per company; confirm if over the quote). |
-| Missing `total_applicants` / `job_description` | Write "not returned"; never estimate. |
+| 5xx | Retry once; if it fails again mark the company "temporarily unavailable". |
+| Domain mismatch | Skip the company and ask for its company profile URL. |
+| `jobs.count` 0 or missing | Report "0 postings on the company profile (may recruit elsewhere)" or "not on file"; never zero for a missing field. |
+| Job URL given instead of JD text | Say job profiles are not available on v3 yet and ask for the pasted text; do not fetch or guess its contents. |
+| No JDs supplied | Produce section 1 only and say the matrix needs pasted JDs. |

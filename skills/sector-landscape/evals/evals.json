@@ -1,62 +1,47 @@
 [
   {
     "id": "sl-basic",
-    "prompt": "Map the AI code review tools landscape.",
+    "prompt": "Map the AI code review tools landscape. Seeds: Reviewly for automated PR review, Diffwise for static analysis.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile",
-      "enrich_company_picture"
+      "search_companies",
+      "get_company_profile",
+      "search_company_logos"
     ],
     "assertions": [
       "Proposes 4-6 sub-categories and lets the user edit before spending credits",
-      "Uses enrich_company_search with description keywords, an employee_count_min floor and enrich_profiles=enrich, reporting total_result_count for market size",
-      "Verifies funding via enrich_company_profile with funding_data and extra included and use_cache=\"if-present\", reading extra.total_funding_amount first",
-      "Uses free enrich_company_picture for logos",
-      "Produces a self-contained HTML grid with no external assets",
-      "Writes description/specialities keywords as unquoted Boolean, e.g. (code AND review) OR (pull AND request), never regex"
+      "Resolves seed names with free search_companies and asks when several match",
+      "Calls get_company_profile(url=..., funding=\"include\") without use_cache or other unlisted parameters",
+      "Totals funding as the sum of funding.rounds[].moneyRaisedUsd labelled 'sum of rounds' (partial when amounts are missing), without requesting extra",
+      "Takes last round from funding.summary or the latest-dated rounds[] entry, and reports same-type same-amount rounds as a range using the lower figure in segment totals",
+      "Uses profileImageUrl.linkedin or free search_company_logos for logos, initials tile otherwise",
+      "Quotes a stored-copy estimate (about 2 credits per company plus one get_more per seed) plus the +9 live-fetch worst case, waits for confirmation, and reports the actual total from summed creditCost",
+      "Keeps expansion candidates only when tagline, description or specialties state the segment's function, quoting the phrase, without widening definitions",
+      "Produces a single HTML file with inline CSS whose tiles show total raised with its label, last round, and seed/similar badge, with alt text, initials fallback, and a remote-logos footer"
+    ]
+  },
+  {
+    "id": "sl-no-seeds",
+    "prompt": "Landscape of underwater drone insurance startups.",
+    "expected_tools": [],
+    "assertions": [
+      "States that v3 has no filtered company search, so it cannot discover companies from the sector phrase",
+      "Asks the user for seed companies per sub-category instead of inventing or guessing company names",
+      "Makes no paid calls and does not run search_companies on guessed names as a workaround",
+      "Does not present any count as the size of the market"
     ]
   },
   {
     "id": "sl-geo",
-    "prompt": "Market map of European B2B payments infrastructure, max 5 companies per segment.",
+    "prompt": "Market map of German HR-tech, max 5 companies per segment. Seeds: acme-hr.example, example-payroll.example.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile",
-      "enrich_company_picture"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Uses page_size=5 and region or country filters",
-      "Expands via similar_companies and confirms fit with enrich_company_profile funding_data=include and extra=include",
-      "Every company row has an as_of date"
-    ]
-  },
-  {
-    "id": "sl-empty-segment",
-    "prompt": "Landscape of underwater drone insurance startups.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search"
-    ],
-    "assertions": [
-      "Shows empty sub-categories with the keywords tried",
-      "Does not invent companies to fill the grid"
-    ]
-  },
-  {
-    "id": "sector-landscape-country",
-    "prompt": "Map the German HR-tech landscape.",
-    "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_search",
-      "enrich_company_profile",
-      "enrich_company_picture"
-    ],
-    "assertions": [
-      "Passes country=DE to enrich_company_search",
-      "Drops results whose enriched hq.country is not DE and lists them as HQ outside DE",
-      "Labels total_result_count as companies with a presence in DE, not as a count of German companies"
+      "Resolves domains with search_company_logos keeping the match whose domain.resolved equals the domain",
+      "Expands via similarCompanies[] and confirms each candidate with get_company_profile before adding it",
+      "Drops companies whose HQ location.country is not DE and lists them as HQ outside DE",
+      "Caps each segment at 5 companies and every row has an as-of date from meta.updatedAt"
     ]
   }
 ]

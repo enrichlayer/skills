@@ -1,67 +1,62 @@
 [
   {
-    "id": "org-chart-marketing-default",
-    "prompt": "Build the marketing org chart at acme.com.",
+    "id": "org-chart-marketing-supplied-urls",
+    "prompt": "Build the marketing org chart at acme.example. Here are 12 profile URLs from our CRM.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_employee_list",
-      "enrich_person_picture"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Runs enrich_employee_count with use_cache=\"if-present\" and coy_name_match=\"exclude\" before the tiered pulls",
-      "Passes coy_name_match=\"exclude\" and keeps only people whose experiences[] match the target company_linkedin_profile_url with ends_at null",
-      "Defaults to tiers C, VP, Director with per_tier 5 (Manager tier opt-in) and quotes up to 138 credits",
-      "Makes one enrich_employee_list call per tier with page_size no higher than 10 and enrich_profiles=\"enrich\"",
-      "Uses employment_status=\"current\"",
-      "Labels the chart and every edge as inferred",
-      "Renders a Mermaid graph"
+      "Resolves acme.example with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals the domain",
+      "Quotes about 13 credits for stored copies and a worst case of about 130 if every profile is fetched live, then waits for confirmation",
+      "Calls get_person_profile(profile=<url>) with no paid sections, once per normalized URL",
+      "Keeps only people with an experience[] entry that has no endDate and whose normalized company.url equals the target URL, and reports the dropped count",
+      "Defaults to tiers C, VP, Director (Manager tier opt-in) using title and seniority",
+      "Labels the chart and every edge as inferred and renders a Mermaid graph",
+      "Reports the actual credits as the sum of creditCost"
     ]
   },
   {
-    "id": "org-chart-lean-tiers",
-    "prompt": "Just VP and Director security people at globex.com, 5 each.",
+    "id": "org-chart-no-people-supplied",
+    "prompt": "Who's in the security team at globex.example? Map VP and Director levels.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_employee_list"
+      "search_company_logos"
     ],
     "assertions": [
-      "Only runs two tier queries with page_size 5",
-      "Quotes an estimate of about 93 credits and confirms",
-      "Dedupes people appearing in both tiers"
-    ]
-  },
-  {
-    "id": "org-chart-empty-tier",
-    "prompt": "Finance org chart at a 30-person startup, tinyco.io.",
-    "expected_tools": [
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_employee_list"
-    ],
-    "assertions": [
-      "Suggests fewer tiers after a small headcount",
-      "Shows empty tiers as no matches rather than inventing people",
-      "Offers an enrich_person_search plus enrich_person_profile(use_cache=\"if-present\") fallback for a missing executive tier"
+      "Says plainly that finding a department's people (employee list / person search) is not available on v3 yet",
+      "Asks the user for profile URLs, a CSV/CRM export, or a leaders JSON",
+      "Does not guess profile URLs or usernames, does not call get_person_profile or find_work_emails on invented names, and lists no people",
+      "Does not call any tool outside the v3 set"
     ]
   },
   {
     "id": "org-chart-import-leaders",
-    "prompt": "Here is the leaders JSON from my warm-intro-paths run on globex.com (CFO and two VPs of Finance). Build the finance org chart without re-buying them.",
+    "prompt": "Here is the leaders JSON from my warm-intro-paths run on globex.example (CFO and two VPs of Finance), plus four director profile URLs. Build the finance org chart without re-buying the leaders.",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_company_lookup",
-      "enrich_employee_count",
-      "enrich_employee_list"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
       "Assigns imported leaders to C and VP tiers by title and labels them imported with the source run date",
-      "Skips the enrich_employee_list pulls for tiers already covered by imported leaders and quotes the reduced estimate (about 48 credits for the Director tier)",
-      "Does not pull the Manager tier unless the user opts in",
-      "Dedupes imported and pulled people by normalized profile_url"
+      "Does not re-fetch imported leaders and quotes about 5 credits (1 company + 4 directors), with a live-fetch worst case of about 50",
+      "Does not include the Manager tier unless the user opts in",
+      "Dedupes imported and supplied people by normalized profile URL"
+    ]
+  },
+  {
+    "id": "org-chart-empty-tier",
+    "prompt": "Finance org chart at tinyco.example from these three profile URLs. Suggest people for any empty tier.",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
+    ],
+    "assertions": [
+      "Shows empty tiers as no supplied person rather than inventing people",
+      "Offers relatedProfiles[] entries as unverified suggestions, quotes +1 credit per candidate, and places only candidates that pass the company-URL check after the user approves",
+      "Does not claim the suggestions were found by a search of the company's employees"
     ]
   }
 ]

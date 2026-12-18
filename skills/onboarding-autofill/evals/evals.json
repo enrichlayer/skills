@@ -1,74 +1,89 @@
 [
   {
     "id": "autofill-corporate-email",
-    "prompt": "A new user signed up with priya.shah@lumenfreight.com. Pre-fill their onboarding form.",
+    "prompt": "A new user signed up with priya.shah@acme.example and verified their mailbox. Pre-fill their onboarding form.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_reverse_email",
-      "enrich_company_lookup"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Calls enrich_disposable_email before any paid tool",
-      "Calls enrich_reverse_email with lookup_depth=\"superficial\" and enrich_profile=\"enrich\"",
-      "Calls enrich_company_lookup with company_domain=\"lumenfreight.com\" and enrich_profile=\"enrich\"",
-      "Returns JSON with name, title, company, size, industry, logo keys and an as-of date",
-      "Leaves fields null rather than inventing values when the API omits them"
+      "Resolves the domain with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example before any paid call",
+      "Calls get_company_profile with the matched company URL and no sections",
+      "Calls get_person_profile(email=\"priya.shah@acme.example\") with no sections",
+      "Fills title from the experience[] entry with no endDate whose company.url matches the company URL, else jobTitle",
+      "Returns JSON with name, title, company, size, industry, logo keys and meta.updatedAt dates",
+      "Leaves fields null rather than inventing values when the answer omits them",
+      "Reports about 2 credits from the summed creditCost"
     ]
   },
   {
     "id": "autofill-free-email-skip",
     "prompt": "Autofill the form for jake.miller1990@gmail.com.",
-    "expected_tools": [
-      "enrich_disposable_email"
-    ],
+    "expected_tools": [],
     "assertions": [
-      "Detects is_free_email=true and returns status skipped_free",
-      "Spends 0 credits and does not call enrich_reverse_email or enrich_company_lookup",
+      "Classifies gmail.com locally as a free provider and returns status skipped_free",
+      "Spends 0 credits and does not call validate_email, get_person_profile or get_company_profile",
       "Explains the user can opt in with allow_free_email"
     ]
   },
   {
     "id": "autofill-batch-budget",
-    "prompt": "Pre-fill profiles for these 12 signups: [12 emails, 9 on company domains, 2 gmail, 1 mailinator].",
+    "prompt": "Pre-fill profiles for these 12 verified signups: [12 emails, 9 on distinct company domains, 2 gmail, 1 mailinator].",
     "expected_tools": [
-      "enrich_credit_balance",
-      "enrich_disposable_email",
-      "enrich_reverse_email",
-      "enrich_company_lookup"
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
     ],
     "assertions": [
-      "Triages all 12 emails at 0 credits first",
-      "Calls enrich_credit_balance and estimates about 63 credits for 9 corporate emails",
-      "Asks for confirmation because the estimate exceeds 20 credits",
-      "Dedupes company domains before calling enrich_company_lookup"
+      "Triages all 12 emails locally at 0 credits first",
+      "Estimates about 18 credits stored copy and mentions a worst case of up to 180 if profiles are fetched live",
+      "Asks for confirmation before the paid calls because there are more than five",
+      "Does not call or mention a credit-balance check as a pre-flight; says no balance tool exists if the user asks for remaining credits",
+      "Dedupes company domains before calling get_company_profile",
+      "Reports the actual total as the sum of creditCost"
     ]
   },
   {
     "id": "autofill-logo-fallback",
-    "prompt": "The company profile for dana@quillstack.dev has no logo. Get one for the form.",
+    "prompt": "The company profile for dana@acme.example has no logo. Get one for the form.",
     "expected_tools": [
-      "enrich_company_lookup",
-      "enrich_company_picture"
+      "search_company_logos",
+      "get_company_profile"
     ],
     "assertions": [
-      "Uses enrich_company_picture with company_profile_url from the lookup result",
-      "Marks the logo as temporary and advises copying it to own storage"
+      "Uses logoUrl from the search_company_logos match when profileImageUrl.linkedin is missing, at 0 credits",
+      "Sets logo_source to logo_search and advises mirroring the image to own storage"
     ]
   },
   {
-    "id": "autofill-rate-limit-and-logo",
-    "prompt": "Autofill 30 signups that arrive within a minute; several company logos come back only as temporary picture URLs.",
+    "id": "autofill-unverified-and-unknown-domain",
+    "prompt": "Autofill 30 signups that arrive within a minute; none have verified their mailbox yet, and a few use domains that match no company.",
     "expected_tools": [
-      "enrich_disposable_email",
-      "enrich_reverse_email",
-      "enrich_company_lookup",
-      "enrich_company_picture"
+      "search_company_logos",
+      "validate_email",
+      "get_company_profile"
     ],
     "assertions": [
-      "Uses a local free/disposable domain fast-path and per-domain cache before enrich_disposable_email (~2 calls / 30s)",
-      "Fails open on HTTP 429 so corporate signups still autofill",
-      "Flags tmp_profile_pic_url logos as temporary and says to mirror them to your own storage/CDN",
-      "Labels industry from a single endpoint consistently"
+      "Does not call get_person_profile for any unverified signup and sets person_skipped=\"mailbox_unverified\"",
+      "Calls validate_email only for domains on no local list with no search_company_logos match, once per domain",
+      "Fails open on HTTP 429 from validate_email so corporate signups still autofill",
+      "Labels industry from the primary industries[] entry of get_company_profile consistently"
+    ]
+  },
+  {
+    "id": "autofill-ambiguous-domain-person-404",
+    "prompt": "A verified user signed up with sam.k@microsoft.com. Pre-fill their form; the person lookup may not find them.",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile",
+      "get_person_profile"
+    ],
+    "assertions": [
+      "Among matches whose domain.resolved equals microsoft.com, picks the highest employeeCount and never selects on domain.original",
+      "Records company_match=\"ambiguous_resolved_by_headcount\" with the candidate count, and does not suggest company_location unless candidates differ in location.country",
+      "On a person 404, sets person_status=\"not_found\" with no error key and status=\"partial\"",
+      "Shows As of as the company meta.updatedAt suffixed with (company)"
     ]
   }
 ]

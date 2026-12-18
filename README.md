@@ -4,9 +4,9 @@
 
 ![Skills: 59](https://img.shields.io/badge/skills-59-19F9D8) ![MCP: mcp.enrichlayer.com](https://img.shields.io/badge/MCP-mcp.enrichlayer.com-19F9D8)
 
-**59 skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. All 24 API endpoints, the 6 TypeScript snippets, and end-to-end MCP workflows were live-tested against `@enrichlayer/mcp-server` and the live API, and all 59 skills pass automated validation and evals. Every skill runs on Enrich Layer's hosted MCP server (`https://mcp.enrichlayer.com/mcp`) with credit-aware, dated, verifiable output.
+**59 skills** for sales, recruiting, venture diligence, RevOps, and inbound engineering. Every skill runs on the Enrich Layer v3 tools served by the hosted MCP server at `https://mcp.enrichlayer.com/mcp`, with credit-aware, dated, verifiable output. The skills were rewritten against the v3 tool schema (tool names, parameters, response fields, and per-section credit prices), and all 59 pass automated validation.
 
-[Documentation](https://enrichlayer.com/docs) · [OpenAPI Spec](https://enrichlayer.com/docs/api/v2/openapi.json) · [MCP Setup](https://enrichlayer.com/mcp) · [Get Free Credits](https://enrichlayer.com/auth/register)
+[Documentation](https://enrichlayer.com/docs) · [OpenAPI Spec](https://enrichlayer.com/docs/api/v3/openapi.json) · [MCP Setup](https://enrichlayer.com/mcp) · [Get Free Credits](https://enrichlayer.com/auth/register)
 
 ---
 
@@ -14,37 +14,107 @@
 
 | Skill | Why start here | Credits |
 |---|---|---|
-| [Disposable Signup Guard](./skills/disposable-signup-guard/) | Screen signup emails for disposable and free providers. | **0 credits** |
+| [Disposable Signup Guard](./skills/disposable-signup-guard/) | Screen signup emails for disposable and free providers. | **0** for well-known domains, 1 per unknown domain |
 | [Credit Budget Planner](./skills/credit-budget-planner/) | Price any workflow before you run it. | **0 credits** |
-| [Deal War Room](./skills/deal-war-room/) | A self-contained multi-tab HTML workspace for one deal. | Quoted first |
-| [Social-to-B2B Enrichment](./skills/social-to-b2b-enrichment/) | Turn X/Twitter handles into B2B profiles and employer funding. | ~1 per handle + 3 per employer |
-| [Executive Activity Monitor](./skills/executive-activity-monitor/) | Net-new posts from buyers and accounts, with link-verified hooks. | 2 per target |
-| [Lookalike Buyers](./skills/lookalike-buyers/) | Clone your best buyer via the people-also-viewed graph. | ~1 per seed + 1 per finalist |
-| [Onboarding Autofill](./skills/onboarding-autofill/) | Pre-fill signup forms from a single work email. | Quoted first |
+| [Deal War Room](./skills/deal-war-room/) | A self-contained multi-tab HTML workspace for one deal. | ~11 per account |
+| [Social-to-B2B Enrichment](./skills/social-to-b2b-enrichment/) | Turn X/Twitter handles into B2B profiles and employer funding. | ~1 per handle + up to 3 per employer |
+| [Executive Activity Monitor](./skills/executive-activity-monitor/) | Net-new posts from buyers and accounts, with link-verified hooks. | 1 per person, 0 per account |
+| [Lookalike Buyers](./skills/lookalike-buyers/) | Clone your best buyer via the related-profiles graph. | ~1 per seed + 1 per finalist |
+| [Onboarding Autofill](./skills/onboarding-autofill/) | Pre-fill signup forms from a single work email. | 2 per corporate signup, 0 for free/disposable |
+
+Estimates assume stored copies; any profile that has to be fetched live adds 9 credits.
+
+---
+
+## v3 Status
+
+The v3 server has 8 tools: `get_person_profile` (by profile URL, email, X, Facebook or GitHub, with opt-in contact, career and activity sections), `get_company_profile` (with funding, exits, acquisitions, extra and activities sections, the employee-count history, `jobs.count`, technologies and similar companies), `get_company_posts`, `search_companies`, `search_company_logos`, `find_work_emails`, `validate_email`, and `get_more` for long lists. It does not have person search, employee lists, role lookup, job search or job profiles, school profiles, reverse phone lookup, filtered company search (by location, industry, size, founding year or funding), or a credit balance. Skills that relied on those now work from inputs you supply (profile URLs, company lists, CSV/CRM exports, seed companies, pasted job descriptions) and say plainly which step v3 cannot do yet. **Full** means the skill does everything it did before; **Reduced** means part of it needs your input or is not available yet.
+
+| Skill | v3 status | Needs from you or not yet on v3 |
+|---|---|---|
+| [Account Dossier](./skills/account-dossier/) | Reduced | Leader profile URLs; no open-role titles |
+| [Account Prioritizer](./skills/account-prioritizer/) | Reduced | No per-function or past-month job filters |
+| [Account Pulse](./skills/account-pulse/) | Reduced | Buyer profile URLs; no job listings |
+| [Backchannel References](./skills/backchannel-references/) | Reduced | Colleague profile URLs (no employee lists) |
+| [Best Customer Segments](./skills/best-customer-segments/) | Reduced | Market preview uses similar companies; no filtered company search |
+| [Boomerang Hire Finder](./skills/boomerang-hire-finder/) | Reduced | Alumni list from HRIS/ATS/CSV |
+| [Breakout Startups](./skills/breakout-startups/) | Reduced | Startup list or seed companies |
+| [Buying Org Chart](./skills/buying-org-chart/) | Reduced | People profile URLs or CSV export |
+| [Call Prep Brief](./skills/call-prep-brief/) | Reduced | Attendee profile URLs or emails; no role titles |
+| [Champion Moves](./skills/champion-moves/) | Reduced | List of the customer's people |
+| [Company Domain Resolver](./skills/company-domain-resolver/) | Full | Country filter applied locally |
+| [Competitive Displacement Targets](./skills/competitive-displacement-targets/) | Reduced | Contact profile URLs; no job postings |
+| [Competitor Benchmark](./skills/competitor-benchmark/) | Reduced | Senior-hire check needs profile URLs |
+| [Competitor Messaging Radar](./skills/competitor-messaging-radar/) | Reduced | Pasted job descriptions for hiring bets |
+| [Conference Attendee Prep](./skills/conference-attendee-prep/) | Reduced | Name-only rows need a profile URL or valid work email |
+| [Contact Job Changes](./skills/contact-job-changes/) | Reduced | Name-only contacts need a URL, email or domain |
+| [Contact Resolver](./skills/contact-resolver/) | Reduced | No reverse phone lookup |
+| [Credit Budget Planner](./skills/credit-budget-planner/) | Reduced | Your balance (no balance tool) |
+| [CRM Hygiene Enrichment](./skills/crm-hygiene-enrichment/) | Reduced | Name-only contacts need a URL or the work-email route |
+| [Customer Base Profile](./skills/customer-base-profile/) | Full | — |
+| [Deal War Room](./skills/deal-war-room/) | Reduced | Stakeholder profile URLs or emails |
+| [Disposable Signup Guard](./skills/disposable-signup-guard/) | Full | — |
+| [Exec Slate](./skills/exec-slate/) | Reduced | Candidate list |
+| [Executive Activity Monitor](./skills/executive-activity-monitor/) | Reduced | Profile URLs for people |
+| [Funding Rounds Feed](./skills/funding-rounds-feed/) | Reduced | Company list or seed companies |
+| [Fundraising Investor List](./skills/fundraising-investor-list/) | Reduced | Partner profile URLs (no partner discovery) |
+| [Geo Expansion Radar](./skills/geo-expansion-radar/) | Reduced | Company list; postings export or local-staff URLs |
+| [Ghost Job Detector](./skills/ghost-job-detector/) | Reduced | Pasted posting details; no job data |
+| [GTM Context Setup](./skills/gtm-context-setup/) | Reduced | ICP written as screening criteria, not a search |
+| [Hiring Demand Map](./skills/hiring-demand-map/) | Reduced | Company cohort; no keyword or region job counts |
+| [Hiring Intent](./skills/hiring-intent/) | Reduced | Account list; hiring-manager profile URLs |
+| [Historical Headcount Audit](./skills/historical-headcount-audit/) | Reduced | Recorded history points only; departure URLs |
+| [IC Memo Builder](./skills/ic-memo-builder/) | Reduced | Founder/leader profile URLs |
+| [ICP Account List](./skills/icp-account-list/) | Reduced | Company list or seed companies; buyer URLs |
+| [Inbound Lead Router](./skills/inbound-lead-router/) | Full | — |
+| [Job Posting Benchmark](./skills/job-posting-benchmark/) | Reduced | Pasted peer JDs; no applicant counts |
+| [KYB Company Verification](./skills/kyb-company-verification/) | Reduced | Name fallback needs a valid work email or URL |
+| [Lookalike Accounts](./skills/lookalike-accounts/) | Reduced | Candidate list when the similar-companies graph is thin |
+| [Lookalike Buyers](./skills/lookalike-buyers/) | Full | More seeds when the graph is thin |
+| [Next Round Radar](./skills/next-round-radar/) | Reduced | Startup list or seed companies |
+| [Onboarding Autofill](./skills/onboarding-autofill/) | Full | — |
+| [Org Health Check](./skills/org-health-check/) | Reduced | Leader profile URLs for departures |
+| [Partner Ecosystem Finder](./skills/partner-ecosystem-finder/) | Reduced | Seed partners or company list; contact URLs |
+| [PE Add-On Sourcing](./skills/pe-addon-sourcing/) | Reduced | Candidate list or platform company; owner URLs |
+| [Portfolio Pulse](./skills/portfolio-pulse/) | Reduced | Leader profile URLs; no leadership arrivals |
+| [Prospect Search](./skills/prospect-search/) | Reduced | Profile URLs (no person search) |
+| [Renewal Churn Radar](./skills/renewal-churn-radar/) | Reduced | New buyer/exec profile URLs |
+| [Role Holder Finder](./skills/role-holder-finder/) | Reduced | Candidate URLs, names or CRM export |
+| [Sector Landscape](./skills/sector-landscape/) | Reduced | Seed companies per sub-category |
+| [Signal Led Outreach](./skills/signal-led-outreach/) | Reduced | No job-listing hooks |
+| [Social-to-B2B Enrichment](./skills/social-to-b2b-enrichment/) | Full | — |
+| [Stealth Founder Radar](./skills/stealth-founder-radar/) | Reduced | Alumni profile URLs |
+| [Talent Flow Report](./skills/talent-flow-report/) | Reduced | Joiner and leaver profile URLs |
+| [Talent Pool Map](./skills/talent-pool-map/) | Reduced | Candidate profiles; no market-wide pool size |
+| [Talent Shortlist](./skills/talent-shortlist/) | Reduced | Candidate profile URLs or ATS export |
+| [Tech Adoption Signals](./skills/tech-adoption-signals/) | Reduced | Employee profile URLs; no job-posting text |
+| [Tenure Sourcing](./skills/tenure-sourcing/) | Reduced | Profile URLs at the target company |
+| [Warm Intro Paths](./skills/warm-intro-paths/) | Reduced | Leader, teammate and customer-contact URLs |
+| [Work Email Webhook Handler](./skills/work-email-webhook-handler/) | Reduced | Synchronous only (no async callback) |
 
 ---
 
 ## Copy-Paste Starter Prompts
 
 New to Enrich Layer? [Register](https://enrichlayer.com/auth/register) for free starter credits (100, or 200 with a verified work email) and connect `https://mcp.enrichlayer.com/mcp`.
-Then paste any prompt below directly into Claude, Codex, Cursor, or Pi — each skill quotes its credit cost before spending.
+Then paste any prompt below directly into Claude, Codex, Cursor, or Pi — each skill quotes its credit estimate before spending.
 
-**Prospect Search** (≈ 70 credits for 10 people with 10 unique employers; fewer when employers repeat):
+**Prospect Search** (≈ 40 credits for 10 people with 10 unique employers from stored copies; fewer when employers repeat):
 
 ```text
-Use prospect-search to find 10 Heads of Finance in city "San Francisco" (quote the multi-word city; relax to region California if it returns 0) at B2B software companies. After the search, verify each person's current role and score their employer against my ICP, then rank them. Quote the credit cost first, skip work emails, and stop at 70 credits.
+Use prospect-search on these 10 profile URLs from my CRM export: [profile URL 1], [profile URL 2], ... — replace the bracketed placeholders with your own list. Verify each person is still a Head of Finance at a B2B software company in the San Francisco Bay Area, score their employer against my ICP, and rank them. Quote the credit estimate first, skip work emails, and stop at 40 credits.
 ```
 
-**Role Holder Finder** (~20–30 credits typical, 59 worst case for one company):
+**Role Holder Finder** (1 credit per candidate with a profile URL, 2 per name-only candidate):
 
 ```text
-Use role-holder-finder: who is the VP of Engineering at linear.app? Quote the credit cost before running (typical 20–30, worst case 59) and don't look up emails.
+Use role-holder-finder: which of these candidates is currently the VP of Engineering at linear.app? [profile URL 1], [profile URL 2] — replace the placeholders with your candidates' profile URLs (names from a CRM export also work). Quote the credit estimate before running and don't look up emails.
 ```
 
-**Contact Job Changes** (~1–2 credits per contact with a profile URL, 3 per name-only lookup, plus 1–2 per new employer):
+**Contact Job Changes** (1 credit per contact with a profile URL or email, 2 per name + domain row, plus 1–2 per new employer):
 
 ```text
-Use contact-job-changes on these contacts: [Contact Name] ([Title], [company domain], [LinkedIn profile URL]) — replace the bracketed placeholders with your own CRM rows. Tell me who is still in role, promoted, or moved, and quote credits first.
+Use contact-job-changes on these contacts: [Contact Name] ([Title], [company domain], [profile URL]) — replace the bracketed placeholders with your own CRM rows. Tell me who is still in role, promoted, or moved, and quote credits first.
 ```
 
 **Social-to-B2B Enrichment** (~1 credit per handle + up to 3 per unique employer; 10 handles across 7 employers ≈ 31):
@@ -57,93 +127,95 @@ Use social-to-b2b-enrichment on these X handles: @patrickc, @eladgil, @paulg. Re
 
 ## Skills Catalog (59)
 
+Credit numbers are estimates from stored copies; each profile that has to be fetched live adds 9 credits. Every skill reports the actual total at the end.
+
 ### 1. Sales, Prospecting & Outbound (15)
 
 | Skill | What it does |
 |---|---|
-| [GTM Context Setup](./skills/gtm-context-setup/) | Builds a reusable go-to-market context file (persona, voice, positioning, competitors, ICP filters) for every other skill. |
-| [ICP Account List](./skills/icp-account-list/) | Turns structured ICP criteria into a ranked target account list, with an opt-in contacts-and-drafts step. ~11 credits per account (Growth+) / 15 (other plans). |
-| [Prospect Search](./skills/prospect-search/) | Finds B2B prospects person-first by title, location, and keywords, relaxing empty filters transparently. |
-| [Lookalike Accounts](./skills/lookalike-accounts/) | Finds and ranks lookalikes of 3–5 seed customer domains. |
-| [Lookalike Buyers](./skills/lookalike-buyers/) | Expands 1–3 seed buyers into verified lookalike decision-makers via the people-also-viewed graph. |
-| [Account Prioritizer](./skills/account-prioritizer/) | Tiers an existing territory or CSV of domains into A / B / C. |
-| [Account Pulse](./skills/account-pulse/) | Checks up to 25 accounts for dated 30-day buying triggers; buyer lookup runs only on triggered accounts. ~4–6 credits per account. |
-| [Executive Activity Monitor](./skills/executive-activity-monitor/) | Watches buyers, champions, and accounts for net-new posts and writes link-verified hooks. |
-| [Signal Led Outreach](./skills/signal-led-outreach/) | Drafts a short cold email grounded in one verifiable, dated signal. |
-| [Hiring Intent](./skills/hiring-intent/) | Finds accounts building the team that buys your product, then names the hiring leader. |
-| [Tech Adoption Signals](./skills/tech-adoption-signals/) | Collects evidence-tiered proxies that a company uses a given technology. |
-| [Competitive Displacement Targets](./skills/competitive-displacement-targets/) | Spots vendor-switch windows from new leaders, hiring, and funding signals. |
-| [Partner Ecosystem Finder](./skills/partner-ecosystem-finder/) | Finds agencies, consultancies, integrators, and tech partners actively hiring around an ecosystem keyword. |
-| [Geo Expansion Radar](./skills/geo-expansion-radar/) | Spots companies expanding into a new country or metro from local job postings and hires. |
-| [Conference Attendee Prep](./skills/conference-attendee-prep/) | Triages an event or webinar attendee list into Must-Meet / Worth-a-Chat / Skip with grounded openers. |
+| [GTM Context Setup](./skills/gtm-context-setup/) | Builds a reusable go-to-market context file (persona, voice, positioning, peers, buyer ICP screening criteria) from one person or company URL. ~5 credits for a company seed with 3 customers. |
+| [ICP Account List](./skills/icp-account-list/) | Ranks a supplied or seed-expanded company list against ICP criteria by headcount growth, open postings and funding, with opt-in buyer checks and drafts. ~3 credits per account. |
+| [Prospect Search](./skills/prospect-search/) | Qualifies profile URLs you supply: verifies current role and location, scores employers against your ICP, opt-in work emails for top scorers. ~40 credits for 10 people. |
+| [Lookalike Accounts](./skills/lookalike-accounts/) | Ranks lookalikes of 3–5 seed customer domains by similar-company overlap and verifies finalists. ~20 credits for 5 seeds + 15 lookalikes. |
+| [Lookalike Buyers](./skills/lookalike-buyers/) | Expands 1–3 seed buyers into verified lookalike decision-makers via the related-profiles graph. ~8 credits for 3 seeds + 5 finalists. |
+| [Account Prioritizer](./skills/account-prioritizer/) | Tiers a territory or CSV of domains into A / B / C from funding, 6-month headcount change and open postings. ~2 credits per account. |
+| [Account Pulse](./skills/account-pulse/) | Checks up to 25 accounts for dated 30-day funding and post triggers, plus role changes of buyers you supply. 1–2 credits per account + 1 per buyer. |
+| [Executive Activity Monitor](./skills/executive-activity-monitor/) | Watches up to 15 people and accounts for net-new dated posts and writes link-verified hooks. 1 credit per person, 0 per account. |
+| [Signal Led Outreach](./skills/signal-led-outreach/) | Drafts a short cold email grounded in one verifiable, dated signal. 2–3 credits per prospect. |
+| [Hiring Intent](./skills/hiring-intent/) | Scores supplied accounts from open postings, buyer-team hiring posts and headcount growth, and checks hiring-manager profiles you supply. ~1 credit per account. |
+| [Tech Adoption Signals](./skills/tech-adoption-signals/) | Tags tool-adoption evidence from detected website technologies, products, posts and supplied employee skills. 1 credit per account. |
+| [Competitive Displacement Targets](./skills/competitive-displacement-targets/) | Spots vendor-switch windows from new leaders and competitor alumni among supplied contacts, migration language in posts, and the incumbent check. ~6 credits per account with 5 contacts. |
+| [Partner Ecosystem Finder](./skills/partner-ecosystem-finder/) | Ranks agencies, integrators and tech partners by ecosystem evidence in profiles, technologies and posts. ~12 credits for 2 seeds + 10 candidates. |
+| [Geo Expansion Radar](./skills/geo-expansion-radar/) | Checks supplied companies for no office yet in a target country and posts that mention it. 1 credit per company. |
+| [Conference Attendee Prep](./skills/conference-attendee-prep/) | Triages an event or webinar attendee list into Must-Meet / Worth-a-Chat / Skip with dated openers. ~135 credits for 40 attendees and 30 employers. |
 
 ### 2. Account Intelligence, Post-Sale & Warm Paths (8)
 
 | Skill | What it does |
 |---|---|
-| [Account Dossier](./skills/account-dossier/) | Dated single-account brief: firmographics, funding, headcount, and opt-in leadership. ~11 credits (Growth+) / 15 (other plans) by default. |
-| [Call Prep Brief](./skills/call-prep-brief/) | One-screen brief for an upcoming sales, recruiting, or investor conversation. |
-| [Buying Org Chart](./skills/buying-org-chart/) | Inferred buying-committee org chart for one department at a target company. |
-| [Warm Intro Paths](./skills/warm-intro-paths/) | Ranks warm introduction routes from your team to leaders at a target account, plus leadership shared-history and feeder-company influence mapping. ~82 credits base. |
-| [Deal War Room](./skills/deal-war-room/) | Builds a self-contained multi-tab HTML deal workspace. |
-| [Renewal Churn Radar](./skills/renewal-churn-radar/) | Audits customer accounts before renewal for churn risk and expansion triggers: champion and sponsor status, headcount shifts, and new-department signals. ~11 credits per account (Growth+) / 15 (other plans). |
-| [Customer Base Profile](./skills/customer-base-profile/) | Turns your customer emails into a one-file report on who your customers are: company industry, size, country and growth, plus location, seniority and job function. ~3 credits per company, 4 per person matched. |
-| [Best Customer Segments](./skills/best-customer-segments/) | Joins a customer export with revenue or churn to company data and reports which segments pay the most and stay, with an ideal customer profile. ~3 credits per account. |
+| [Account Dossier](./skills/account-dossier/) | Dated single-account brief: firmographics, funding, M&A, headcount trend, posts and open-posting count, with opt-in leadership from URLs you supply. Up to 4 credits (10 with 5 leaders and an email). |
+| [Call Prep Brief](./skills/call-prep-brief/) | One-screen brief for an upcoming sales, recruiting, or investor conversation from attendee URLs or emails. Triage 1–2, pre-call ~3 per attendee and company. |
+| [Buying Org Chart](./skills/buying-org-chart/) | Inferred C / VP / Director org chart for one department from people you supply, each verified in role. ~13 credits for 12 profiles. |
+| [Warm Intro Paths](./skills/warm-intro-paths/) | Ranks warm intro routes into a target account from supplied leader, teammate and customer-contact profiles, with a free power-map appendix. 10–15 credits. |
+| [Deal War Room](./skills/deal-war-room/) | Builds a self-contained multi-tab HTML deal workspace from company data and stakeholder profiles you supply. ~11 credits per account. |
+| [Renewal Churn Radar](./skills/renewal-churn-radar/) | Scores customer accounts RED / YELLOW / GREEN with expansion flags from headcount curve, ownership, funding, open postings and champion profiles. Up to 5 credits per account. |
+| [Customer Base Profile](./skills/customer-base-profile/) | Turns your customer emails into a one-file report on who your customers are: company industry, size, country and growth, plus location, seniority and job function. 1–3 credits per company, 1–2 per person matched (~85 max for 25 + 25). |
+| [Best Customer Segments](./skills/best-customer-segments/) | Joins a customer export with revenue or churn to company data and reports which segments pay the most and stay, with an ideal customer profile. 1 credit per account (2 with growth). |
 
 ### 3. Competitive, Venture & PE Diligence (10)
 
 | Skill | What it does |
 |---|---|
-| [Competitor Benchmark](./skills/competitor-benchmark/) | Benchmarks you against 3–5 competitors on funding, headcount, and hiring; senior-hire lists are opt-in. ~12 credits per company (Growth+) / 20 (other plans) by default. |
-| [Portfolio Pulse](./skills/portfolio-pulse/) | Monitors portfolio companies for headcount and hiring changes, with opt-in leadership moves. ~8 credits per company per run (Growth+) / 12 (other plans). |
-| [Breakout Startups](./skills/breakout-startups/) | Ranks young startups in a sector or city by verified headcount growth. ~105 credits (Growth+) / ~165 (other plans) for a 15-company cohort. |
-| [Sector Landscape](./skills/sector-landscape/) | Maps a sector into sub-categories populated with real companies and logos. |
-| [Fundraising Investor List](./skills/fundraising-investor-list/) | Ranks investors by who backed your comparable startups, with a 0-credit Co-Investor Pairing Matrix and optional partner mapping. |
-| [Funding Rounds Feed](./skills/funding-rounds-feed/) | Dated round-by-round feed for a market or watchlist, with stage, round-size and investor filters and a most-active-investors rollup. ~5 credits per company (market) / 2 (watchlist). |
-| [Next Round Radar](./skills/next-round-radar/) | Surfaces startups 12–24 months past their last round, verifies round history, and scores runway pressure. |
-| [IC Memo Builder](./skills/ic-memo-builder/) | Builds a structured single-company Investment Committee brief from verified rounds, syndicate, headcount, and founder/team diligence labeled `verified` or `not on file`. ~70 credits (Growth+) / 78 (other plans). |
-| [PE Add-On Sourcing](./skills/pe-addon-sourcing/) | Sources mature, privately held, bootstrapped or low-funding companies as add-on or buyout targets. Up to ~188 credits (Growth+) / 208 (other plans) for 10 companies. |
-| [Competitor Messaging Radar](./skills/competitor-messaging-radar/) | Compares what 2–6 competitors say publicly with what they are hiring for. |
+| [Competitor Benchmark](./skills/competitor-benchmark/) | Benchmarks you against 3–5 competitors on funding, M&A, 6m/12m headcount growth and open postings. ≤3 credits per company. |
+| [Portfolio Pulse](./skills/portfolio-pulse/) | Dated portfolio snapshots (headcount trend, open postings, posts, new rounds) diffed against the last run. Up to 3 credits per company. |
+| [Breakout Startups](./skills/breakout-startups/) | Ranks a supplied or seed-expanded startup list by dated 6-month headcount growth. ~30 credits for 15 companies. |
+| [Sector Landscape](./skills/sector-landscape/) | Maps a sector into sub-categories from seed companies plus their similar companies, with logos, funding and an HTML grid. ~60 credits for 5 × 6 companies. |
+| [Fundraising Investor List](./skills/fundraising-investor-list/) | Ranks investors by who backed 3–15 comparable startups, with a free co-investor pairing matrix. ~2 credits per comparable. |
+| [Funding Rounds Feed](./skills/funding-rounds-feed/) | Dated round-by-round feed for supplied or seed-expanded companies, with free window, stage, size and investor filters and a most-active-investors rollup. 2 credits per company. |
+| [Next Round Radar](./skills/next-round-radar/) | Finds supplied startups 12–24 months past their last round with no newer raise and scores runway urgency. ~3 credits per company. |
+| [IC Memo Builder](./skills/ic-memo-builder/) | Single-company IC brief: cleaned rounds and syndicate, headcount curve, supplied founder profiles, and a 3-peer benchmark. ~18 credits (13 without leader URLs). |
+| [PE Add-On Sourcing](./skills/pe-addon-sourcing/) | Screens a candidate list or a platform's similar companies for mature, private, low-funding add-on targets. ≤43 credits for 10 candidates + 3 owner profiles. |
+| [Competitor Messaging Radar](./skills/competitor-messaging-radar/) | Compares 2–6 competitors' dated posts with open postings, headcount trend and any JDs you paste. ~1 credit per competitor. |
 
 ### 4. Recruiting & Talent Intelligence (12)
 
 | Skill | What it does |
 |---|---|
-| [Talent Shortlist](./skills/talent-shortlist/) | Turns a job brief into a ranked, proof-of-work candidate shortlist, with exact school-alumni filters and an Advisory / Fractional preset. ~40 credits for 10 candidates. |
-| [Exec Slate](./skills/exec-slate/) | Ranked executive slate with verified prior operating scale. |
-| [Backchannel References](./skills/backchannel-references/) | Finds former colleagues who overlapped with a candidate. |
-| [Talent Flow Report](./skills/talent-flow-report/) | Shows where a company's recent hires came from and where leavers went. |
-| [Talent Pool Map](./skills/talent-pool-map/) | Maps employer concentration, seniority, and tenure for a role in a region. |
-| [Tenure Sourcing](./skills/tenure-sourcing/) | Sources likely-to-move candidates from a target company's function. |
-| [Org Health Check](./skills/org-health-check/) | Organizational health scorecard: headcount curve, hiring, and opt-in leadership churn. ~13 credits (Growth+) / 25 (other plans) by default. |
-| [Stealth Founder Radar](./skills/stealth-founder-radar/) | Detects people from feeder companies who recently went stealth or founder. |
-| [Hiring Demand Map](./skills/hiring-demand-map/) | Maps live hiring demand for a role keyword across a region or cohort. |
-| [Job Posting Benchmark](./skills/job-posting-benchmark/) | Benchmarks a role's open postings, applicant counts, and JD requirements across 3–6 peers. |
-| [Boomerang Hire Finder](./skills/boomerang-hire-finder/) | Finds alumni who left 6–36 months ago, grew into bigger roles, and may be ready to return. |
-| [Ghost Job Detector](./skills/ghost-job-detector/) | Audits whether a company's open postings reflect real team growth or stale, evergreen listings. |
+| [Talent Shortlist](./skills/talent-shortlist/) | Ranks supplied candidate profiles against a role brief, with school checks and an Advisory / Fractional preset. ~20 credits for 10 candidates. |
+| [Exec Slate](./skills/exec-slate/) | Ranks supplied exec candidates by verified prior operating scale during each tenure. ~40 credits for 8 candidates. |
+| [Backchannel References](./skills/backchannel-references/) | Verifies tenure overlap for colleagues from recommenders, related profiles and URLs you supply. ~13 credits for 2 employers + 10 colleagues. |
+| [Talent Flow Report](./skills/talent-flow-report/) | Classifies supplied profiles into hires, promotions and leavers and maps feeder and destination companies. ~51 credits for 25 joiners + 25 leavers. |
+| [Talent Pool Map](./skills/talent-pool-map/) | Maps seniority, employer and city concentration, tenure, schools and skills for supplied candidates. ~25 credits for 10 profiles + 5 employers. |
+| [Tenure Sourcing](./skills/tenure-sourcing/) | Scores supplied people at a target company on vest timing, stagnation and move cadence. ~11 credits for 10 candidates. |
+| [Org Health Check](./skills/org-health-check/) | Health scorecard from the headcount curve, open postings and funding recency, with opt-in leader checks. 2 credits + 1 per leader. |
+| [Stealth Founder Radar](./skills/stealth-founder-radar/) | Screens supplied alumni profiles for recent stealth or founder roles and pairs likely co-founders. 1 credit per profile. |
+| [Hiring Demand Map](./skills/hiring-demand-map/) | Ranks a company cohort by open postings, headcount growth and free hiring mentions in posts. ~1 credit per company. |
+| [Job Posting Benchmark](./skills/job-posting-benchmark/) | Builds a requirements matrix from pasted peer JDs plus each company's open postings and headcount trend. 1 credit per company. |
+| [Boomerang Hire Finder](./skills/boomerang-hire-finder/) | Checks a supplied alumni list for people who left 6–36 months ago, grew, and sit at flat or shrinking employers. ~15 credits for 10 alumni + 5 employers. |
+| [Ghost Job Detector](./skills/ghost-job-detector/) | Compares open postings with dated headcount change and hiring posts to flag likely ghost or evergreen hiring. 1 credit per company. |
 
 ### 5. RevOps, CRM Hygiene & Historical Forensics (5)
 
 | Skill | What it does |
 |---|---|
-| [Contact Resolver](./skills/contact-resolver/) | Resolves email or phone to a person, or a person to contact details. |
-| [CRM Hygiene Enrichment](./skills/crm-hygiene-enrichment/) | Fills CRM or CSV gaps with company and person data and collapses duplicate accounts into canonical companies. ~5 credits per unique domain. |
-| [Contact Job Changes](./skills/contact-job-changes/) | Checks whether contacts are still in role, promoted, or moved. |
-| [Champion Moves](./skills/champion-moves/) | Finds former customer champions who moved to new companies. |
-| [Historical Headcount Audit](./skills/historical-headcount-audit/) | Reconstructs past headcount at chosen dated milestones (2 credits each on Growth+, 6 on other plans), with opt-in departure audits. |
+| [Contact Resolver](./skills/contact-resolver/) | Resolves an email to a person, or a person to work and opt-in personal contacts. 1 per reverse email, 2 per forward contact. |
+| [CRM Hygiene Enrichment](./skills/crm-hygiene-enrichment/) | Dedupes accounts for free and backfills firmographics, funding and profiles. ~79 credits for 40 rows. |
+| [Contact Job Changes](./skills/contact-job-changes/) | Checks whether contacts are still in role, promoted, or moved, and profiles movers' new employers. ~48 credits for 40 contacts. |
+| [Champion Moves](./skills/champion-moves/) | Checks a supplied list of a customer's people for who left, scores their new employers, and drafts warm angles. ~34 credits for 20 people. |
+| [Historical Headcount Audit](./skills/historical-headcount-audit/) | Matches milestones to the nearest recorded headcount points from one company call, with opt-in departure checks. ~3 credits. |
 
 ### 6. Developer Integrations, Social Resolution & Zero-Credit Utilities (9)
 
 | Skill | What it does |
 |---|---|
-| [Onboarding Autofill](./skills/onboarding-autofill/) | Pre-fills signup and onboarding forms from a single work email. |
-| [Inbound Lead Router](./skills/inbound-lead-router/) | Filters free and disposable signups (0 credits), then routes the rest to Enterprise, Mid-Market, or Self-Serve and assigns an owner. ~3 credits per unique corporate domain. |
-| [Company Domain Resolver](./skills/company-domain-resolver/) | Resolves a company name or domain to a verified profile, logo, and canonical URL. |
-| [Social-to-B2B Enrichment](./skills/social-to-b2b-enrichment/) | Turns X/Twitter handles or Facebook URLs into full B2B profiles plus employer firmographics and funding. |
-| [Work Email Webhook Handler](./skills/work-email-webhook-handler/) | TypeScript reference handler for async work-email lookups: deduped requests, signed callbacks, idempotent webhooks. |
-| [Role Holder Finder](./skills/role-holder-finder/) | Answers "Who is the &lt;role&gt; at &lt;company&gt;?" for 1–20 accounts. |
-| [Disposable Signup Guard](./skills/disposable-signup-guard/) | Screens signup emails for disposable and free providers. **0 credits** |
-| [KYB Company Verification](./skills/kyb-company-verification/) | Corroborates a business applicant's company and employment from a signup email (~8 credits; complements, never replaces, regulated KYB). |
+| [Onboarding Autofill](./skills/onboarding-autofill/) | Pre-fills signup and onboarding forms from a single work email. 2 credits per verified corporate signup, 0 for free/disposable. |
+| [Inbound Lead Router](./skills/inbound-lead-router/) | Triages signups locally, then routes the rest to Enterprise, Mid-Market, or Self-Serve and assigns an owner. ~1 credit per unique company. |
+| [Company Domain Resolver](./skills/company-domain-resolver/) | Resolves a company name or domain to name, canonical domain, profile URL and logo. **0 credits** (1 per optional verify). |
+| [Social-to-B2B Enrichment](./skills/social-to-b2b-enrichment/) | Turns X/Twitter handles or Facebook URLs into B2B profiles plus employer firmographics and funding. ~31 credits for 10 handles across 7 employers. |
+| [Work Email Webhook Handler](./skills/work-email-webhook-handler/) | Backend integration for synchronous work-email lookups with canonical-URL dedup and per-person credit logging. ~2 credits per person. |
+| [Role Holder Finder](./skills/role-holder-finder/) | Verifies which supplied candidate holds a named role at 1–20 companies. 1 credit per URL candidate, 2 per name. |
+| [Disposable Signup Guard](./skills/disposable-signup-guard/) | Screens signup emails for disposable and free providers. **0 credits** for well-known domains, 1 per unknown domain. |
+| [KYB Company Verification](./skills/kyb-company-verification/) | Corroborates a business applicant's company and employment from a signup email (~3 credits; complements, never replaces, regulated KYB). |
 | [Credit Budget Planner](./skills/credit-budget-planner/) | Estimates the credit cost of any planned workflow before running it. **0 credits** |
 
 ---
@@ -175,6 +247,8 @@ claude plugin install enrichlayer@enrichlayer-skills
 codex plugin marketplace add enrichlayer/skills
 codex plugin add enrichlayer@enrichlayer-skills
 ```
+
+Codex stops a tool call after 60 seconds by default, and a live lookup can take up to 5 minutes. Add `tool_timeout_sec = 310` to the Enrich Layer server's `[mcp_servers.<name>]` section in `~/.codex/config.toml`.
 
 ### Pi
 
@@ -273,42 +347,54 @@ Hosted streamable HTTP:
 claude mcp add --transport http enrich-layer https://mcp.enrichlayer.com/mcp
 ```
 
-The hosted `https://mcp.enrichlayer.com/mcp` server authenticates via OAuth: enter your API key once in the browser prompt — do not send a raw API key in an `Authorization: Bearer` header to it.
+The hosted `https://mcp.enrichlayer.com/mcp` server serves the v3 tools and authenticates via OAuth: sign in with your Enrich Layer account in the browser prompt — do not send a raw API key in an `Authorization: Bearer` header to it.
 
-To run the server locally with an explicit API key (stdio):
+To run the v3 server locally with an explicit API key (stdio), use the `@enrichlayer/mcp-server-v3` package:
 
 ```json
 {
   "mcpServers": {
     "enrichlayer": {
       "command": "npx",
-      "args": ["-y", "@enrichlayer/mcp-server"],
+      "args": ["-y", "@enrichlayer/mcp-server-v3"],
       "env": {
-        "ENRICH_LAYER_API_KEY": "YOUR_ENRICH_LAYER_API_KEY"
+        "ENRICHLAYER_API_KEY": "YOUR_ENRICHLAYER_API_KEY"
       }
     }
   }
 }
 ```
 
+Or with the Claude Code CLI:
+
+```bash
+claude mcp add --env ENRICHLAYER_API_KEY=<your API key> --transport stdio enrichlayer -- npx -y @enrichlayer/mcp-server-v3
+```
+
+**Tool timeout:** a live lookup (a profile not fetched in the last 30 days, or a small `maxAgeSeconds`) can take up to 5 minutes, and the server waits about 300 seconds for it. Set the client's tool timeout to at least 310 seconds where the client allows it: `tool_timeout_sec = 310` in Codex, `"timeoutSeconds": 310` in Antigravity. Claude Code needs no setting (the server sends progress notifications while it waits). Cursor, Claude Desktop, VS Code and Windsurf have no documented setting, so a long live lookup can be cut off there; call again without `maxAgeSeconds` to pick up the copy saved in the meantime.
+
 ---
 
-## Credit Transparency & Zero-Credit Tools
+## Credit Transparency & Free Calls
 
 New accounts get free starter credits at [enrichlayer.com/auth/register](https://enrichlayer.com/auth/register) — `100` free credits, or `200` with a verified work email.
 
-Five tools cost **0 credits**:
+These cost **0 credits** on v3:
 
-- `enrich_credit_balance` — check remaining credits
-- `enrich_disposable_email` — flag disposable and free email providers
-- `enrich_company_picture` — company logo
-- `enrich_person_picture` — person avatar
-- `enrich_company_id_lookup` — resolve a numeric company ID
+- `search_companies` — company name search (up to 10 matches)
+- `search_company_logos` — company match by name or domain, with logo, domain and profile URL
+- `get_company_posts` — a company's post archive, page by page
+- `activities` sections on `get_person_profile` and `get_company_profile` — recent posts and articles at no extra charge
 
-Every skill follows built-in credit guards: check the balance, filter free and disposable emails, and quote an estimated cost before running any paid batch.
+Errors are never charged, and a 404 on a lookup is free, so a miss costs nothing.
 
-- `enrich_disposable_email` allows roughly 2 calls per 30 seconds — skills pre-filter with a local free/disposable domain list and cache, and fail open on rate limits.
-- `enrich_credit_balance` lags 5–30 seconds behind charges, so skills quote costs up front rather than diffing balances.
+Every skill follows the same credit guards:
+
+- **Quote the estimate first.** There is no credit-balance tool on v3, so skills quote an estimate (stored-copy price, plus the live-fetch worst case) and wait for confirmation before any paid batch; they never claim to know your remaining balance.
+- **Report the actual total.** Every answer carries `creditCost`; skills add these up and report the actual total next to the estimate.
+- **Live fetch adds 9 credits.** Profiles are served from a stored copy (default up to 30 days old) at the base price; a profile that has to be fetched live costs 9 more and takes longer.
+- **Ask only for sections the output uses.** Paid sections (`funding`, `exits`, `acquisitions`, `extra`, contact and career sections) are charged only when requested, and company sections only when they return data.
+- **Filter emails locally first.** Well-known free and disposable domains are classified locally before `validate_email` (1 credit).
 
 ---
 
@@ -316,7 +402,7 @@ Every skill follows built-in credit guards: check the balance, filter free and d
 
 ```text
 skills/<slug>/          SKILL.md, README.md, evals/evals.json (59 skills)
-rules/enrichlayer.mdc   Cursor rule
+rules/enrichlayer.mdc   v3 tool reference and Cursor rule
 assets/                 Enrich Layer logo
 .mcp.json               MCP server config (.cursor-mcp.json for Cursor)
 .claude-plugin/         Claude marketplace and plugin manifests
@@ -335,7 +421,7 @@ CONTRIBUTING.md         Contributor guide
 node scripts/validate.mjs
 ```
 
-Checks skill structure, tool names and MCP parameters, `enrich_employee_count` cache guards, manifests, `package.json`, TypeScript snippets (Node type stripping), README links, public safety, and bundled tests (including `scripts/test-snippets.mjs`). Requires Node 22.18+ and Python 3. See [CONTRIBUTING.md](./CONTRIBUTING.md).
+Checks skill structure, v3 tool names and their parameters (no v2 tool names), manifests, `package.json`, TypeScript snippets (Node type stripping), README links, public safety, and bundled tests (including `scripts/test-snippets.mjs`). Requires Node 22.18+ and Python 3. See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## License
 

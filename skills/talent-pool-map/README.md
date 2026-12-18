@@ -1,20 +1,22 @@
 # Talent Pool Map
 
-Get a quick market map for a role in a location: how many people hold it, how senior they are, which employers and cities concentrate them — all from cheap 3-credit count facets — plus how long they stay, where they studied, and what skills dominate from a small sample.
+Turn a list of candidate profiles for a role into a market map: how senior they are, which employers and cities concentrate them, how long they stay, where they studied, and what skills dominate — plus headcount, growth and open-posting counts for the employers that show up most.
+
+**On v3:** profile and employer lookups work. Counting the whole pool for a role in a city needs person search, which v3 does not have yet, so you supply the profiles (pasted URLs or a CSV/ATS/CRM export). Shares are shares of your list, not of the market.
 
 ## Example prompts
-- "Map the data engineering talent pool in Toronto."
-- "What does the iOS developer market look like in Lisbon? Counts only please."
-- "Talent landscape for security engineers in Texas with cloud skills."
+- "Here are 10 data engineer profiles in Toronto from our ATS — map the pool."
+- "Map these iOS developers in Lisbon, skip skills to keep it cheap."
+- "Where do these security engineers work, and are their employers hiring?"
 
 ## Credit estimate
-Default ~73 credits: pool count + 5 seniority facets + 5 employer facets at 3 each, plus a 10-profile sample (30 to search, 10 to enrich — every URL paid for is opened). Counts-only runs cost ~18 plus 3 per employer or city. Optional hiring-demand check +8. Confirmed before running.
+Default ~25–45 credits with stored copies: 10 profiles at 2 each (base + career insight for skills and tenure), 5 employer profiles at 1 each, and up to one extra work-history page per profile (charged like its lookup; common for long executive histories). Without skills ~15–25; profiles only ~10–20. If every lookup has to be fetched live, up to ~270. Misses (404) and errors are free. You confirm the estimate first, or give a credit cap up front and the run proceeds if the estimate fits; the actual total is reported at the end.
 
 ## Output preview
 
 | Dimension | Finding | Basis |
 |---|---|---|
-| Pool size | 2,140 | `total_result_count` |
-| Senior share | 18% (385) | seniority facet |
-| Top employers | AlphaCo (140), BetaInc (95) | employer facets |
-| Median tenure | 22 months | 10-profile sample |
+| Pool size (market) | Not available on v3 | — |
+| Seniority mix | senior 4, staff+ 3, manager+ 2 (of 9) | supplied list |
+| Top employers | AlphaCo (3; 12 open postings), BetaInc (2) | employer profiles |
+| Median tenure | 26 months | 9-profile sample |

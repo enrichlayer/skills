@@ -26,7 +26,6 @@
   "owners": {
     "Enterprise": { "mode": "by_country", "map": { "US": "maya@yourco.example", "GB": "tom@yourco.example", "*": "enterprise-queue@yourco.example" } },
     "Mid-Market": { "mode": "round_robin", "list": ["lee@yourco.example", "nora@yourco.example"] },
-    "Self-Serve": { "mode": "round_robin", "list": ["queue:self-serve"] },
-    "Rejected": { "mode": "round_robin", "list": ["queue:review"] }
+    "Self-Serve": { "mode": "round_robin", "list": ["queue:self-serve"] }
   }
 }

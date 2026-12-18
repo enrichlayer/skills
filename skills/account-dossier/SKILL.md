@@ -1,23 +1,24 @@
 ---
 name: account-dossier
-description: Builds a dated, single-account pre-deal brief covering firmographics, funding, headcount change, recent company updates, and open roles for about 11–15 credits, with an opt-in leadership slice and recommended buyer. Use for "account dossier", "account brief", "research this company before the deal", or "everything about <domain>".
+description: Builds a dated, single-account pre-deal brief covering firmographics, funding, M&A, headcount trend, recent company posts, and open-posting count for up to 4 credits (stored copy; 5–8 for large accounts whose funding rounds overflow), with an opt-in leadership slice and recommended buyer built from leader profile URLs you supply. Use for "account dossier", "account brief", "research this company before the deal", or "everything about <domain>".
 ---
 
 # Account Dossier
 
 Produce one comprehensive, source-dated brief on a target account so a seller can walk into a deal with verified context.
 
+On v3 the company part runs in full from one profile call. Two steps are not available on v3 yet: finding leaders at the company (no employee list or role search), so the leadership slice uses profile URLs the user supplies; and job search, so open roles are a count (`jobs.count`) without titles, functions or dates.
+
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `company` | Yes | — | Domain (preferred) or company name. |
-| `buyer_titles` | No | `"Chief" OR CEO OR CTO OR Founder OR "Co-founder" OR "VP" OR "Head of" OR Director` | Boolean query for the leadership slice / target buyer. |
-| `headcount_lookback_months` | No | `12` | Compare today vs. this many months ago. |
-| `job_keyword` | No | — | Narrows the open-roles section. |
-| `include_leaders` | No | `false` | Opt-in leadership slice + recommended buyer (+31 with `leader_count=3`, +45 with `leader_count=5`). |
-| `leader_count` | No | `5` | `3` or `5` leaders when `include_leaders=true`. |
-| `include_contact` | No | `false` | Opt-in `enrich_work_email` for the chosen buyer (needs `include_leaders=true`). |
+| `company` | Yes | — | Domain (preferred), company name, or company profile URL. |
+| `headcount_lookback_months` | No | `12` | Compare the latest headcount point with the point nearest this many months ago. |
+| `include_leaders` | No | `false` | Opt-in leadership slice + recommended buyer. Needs `leader_profiles`. |
+| `leader_profiles` | With `include_leaders` | — | 1–5 person profile URLs or usernames the user supplies (from a CRM export, org chart or own research). v3 cannot find leaders by itself yet. |
+| `buyer_titles` | No | `Chief, CEO, CTO, Founder, Co-founder, VP, Head of, Director` | Title keywords used to rank the supplied leaders for the recommended buyer. |
+| `include_contact` | No | `false` | Opt-in work email for the chosen buyer (needs `include_leaders=true`). |
 
 ## Tools & Credit Budget
 
@@ -25,96 +26,105 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `enrich_credit_balance` | 0 | Mandatory pre-flight. |
-| `enrich_company_lookup` | 2 (charged on 200 even on null match) | Domain/name → company `url`. |
-| `enrich_company_profile` | 1 base + 1 each for `categories`, `funding_data`, `extra` = 4 with `use_cache="if-present"` (`if-recent` adds 1). `exit_data` and `acquisitions` are not bought — live they returned empty even for prolific acquirers. | Profile incl. `updates[]`, `affiliated_companies[]`, and `search_id`. |
-| `enrich_employee_count` | Always `use_cache="if-present"` (omitting it returns HTTP 400 on `if-recent` accounts): 1 now + `at_date` snapshot 2 (Growth+) or 6 (other plans) = 3 or 7 | Headcount now vs. `at_date`. |
-| `enrich_employee_list` | 3/emp base + 10 base + 3/emp `boolean_role_search` + 1/emp `enrich_profiles` (single page; `page_size` ≤ 10 when enriched) | Opt-in leadership slice. |
-| `enrich_job_search` | 2 per request (single page) | Open roles in the past month. |
-| `enrich_company_picture` | 0 | Optional logo for the header. |
-| `enrich_work_email` | 3 deducted up front, refunded if not found | Opt-in only; always queues asynchronously (HTTP 202) — mark `pending (async)`; result arrives via `callback_url` or the dashboard Work Email Lookup Logs. |
+| `search_company_logos` | 0 | Domain → company profile URL (`linkedinUrl`) and logo. |
+| `search_companies` | 0 | Name → up to 10 matches when no domain is given. |
+| `get_company_profile` | 1 base + 1 each for `funding`, `extra`, `acquisitions` when that section returns data; `activities` 0; +9 if fetched live | Firmographics, funding, M&A, headcount series, growth metrics, 10 newest posts, `jobs.count`, technologies, affiliates. |
+| `get_company_posts` | 0 | Fallback for recent posts when `activities.posts[]` is missing. |
+| `get_person_profile` | 1 per supplied leader; +9 each if fetched live | Opt-in leadership slice. |
+| `find_work_emails` | 1 (0 when the person is not found) | Opt-in work email for the chosen buyer. |
+| `get_more` | Same as the lookup that produced the cursor | Only for lists named in `more`: `funding.rounds` (+2 per page: base + funding) or, on request, `companySize.employeeCountOverTime` (+1 per page); quote the cost first. |
 
-**Estimate:** default company-only dossier = lookup 2 + profile 4 + headcount 3 (Growth+; 7 on other plans) + jobs 2 = **11 credits (Growth+) or 15 (other plans)**; 9 / 13 when a profile URL is supplied. `include_leaders=true` adds **+31** (3 leaders: `10 + 3×(3 + 3 + 1)`) or **+45** (5 leaders); `include_contact` adds 3. Confirm whenever the total exceeds 20.
+**Estimate (stored copy):** company dossier = resolve 0 + profile up to 4 (1 base + `funding` 1 + `extra` 1 + `acquisitions` 1, each only when non-empty) = **up to 4 credits**; a company with no funding or M&A on file costs 2. **Large accounts** (`employeeCount` above ~5,000 or many funding rounds) can overflow the 24 KB answer: +2 for a `funding.rounds` page, and +1 per headcount-series page (~680 points per page, oldest first, so every page is needed to reach the latest point). The headcount series is not paged by default (step 4), so a typical large account costs 4–6; with the series paged, 7–8. `include_leaders=true` adds **+1 per supplied profile** (3 leaders = +3, 5 = +5); `include_contact` adds 1. Full run with 5 leaders and contact: up to **10 credits**. Worst case: +9 for each profile fetched live (company dossier up to 13; with 5 leaders and contact up to 64). 404s and errors are free.
 
-Guardrails: `enrich_credit_balance` first; quote the estimate; if `enrich_company_lookup` returns null, stop rather than spend more (the 2 credits are already charged); flag "first page only" for single-page list results. For the full buying committee use `deal-war-room` (which can import this dossier's JSON) or `buying-org-chart`.
+Guardrails: there is no credit-balance tool, so quote the estimate (stored copy and live worst case) and wait for confirmation before any paid call. Report the actual total as the sum of `creditCost`. For the full buying committee use `deal-war-room` (which can import this dossier's JSON) or `buying-org-chart`.
 
 ## Workflow
 
-1. **Pre-flight.** `enrich_credit_balance`; quote estimate; get confirmation.
-2. **Resolve.** If a profile URL was supplied, skip this. Otherwise `enrich_company_lookup(company_domain=<domain>)` (or `company_name=<name>`). Null → stop and report.
-3. **Profile.** `enrich_company_profile(url=<url>, categories="include", funding_data="include", extra="include", use_cache="if-present")`. Extract: name, website, industry, `company_size`, HQ, `founded_year`, specialities, categories, funding rounds (`funding_data`), `affiliated_companies[]`, `extra` fields, `updates[]`, and `search_id`.
-   - **Total funding:** read `extra.total_funding_amount` first. Individual `funding_data[].money_raised` values are frequently `null`; only if the total is missing, sum the non-null rounds and label it `"partial (N undisclosed rounds)"`.
-   - **M&A:** not fetched by default (`acquisitions` / `exit_data` returned empty live). Render `"M&A: not fetched (acquisition data is sparse)"` and point to dated `updates[]` for announced deals.
-   - **Affiliates:** `affiliated_companies[]` links containing `/showcase/` are LinkedIn brand pages — label each `"brand showcase page"` and never present them as subsidiaries or corporate-activity evidence. Links containing `/company/` are labelled `"declared affiliate (unverified ownership)"`.
-4. **Headcount delta.** `enrich_employee_count(url=<url>, use_cache="if-present", coy_name_match="exclude")` and `enrich_employee_count(url=<url>, at_date=<run date − lookback months, YYYY-MM-DD>, use_cache="if-present", coy_name_match="exclude")`. Keep the same cache policy on both snapshots (never mix `if-present` and `if-recent`). Delta % = (now − then) / then × 100, one decimal. If `then` is 0 or missing, show "n/a".
-5. **Leadership slice (only if `include_leaders=true`).** `enrich_employee_list(url=<url>, coy_name_match="exclude", boolean_role_search=<buyer_titles>, employment_status="current", enrich_profiles="enrich", page_size="<leader_count>")`. Otherwise render "Leadership: not fetched (opt-in `include_leaders`)". Strictly post-filter: keep a profile only if its `experiences[]` has an entry whose normalized `company_linkedin_profile_url` equals the target URL with `ends_at == null`; drop same-name companies, subsidiaries, and parents. Record name, `headline`, title, start date of current role, tenure in months. Never quote a person's `summary` verbatim (junk/placeholder text has been observed live); ground descriptions in `headline`, `experiences[]`, and `activities[]`.
-6. **Company updates.** From `updates[]`, take the 5 most recent with their `posted_on` dates; summarize each in ≤ 15 words. Do not paraphrase beyond the text.
-7. **Open roles.** `enrich_job_search(search_id=<search_id>, when="past-month"[, keyword=<job_keyword>])`. Group titles by function; list the 5 newest with posting dates. If it returns 0 postings (especially alongside positive headcount growth), write "0 LinkedIn postings returned as of <date> (company may recruit off-LinkedIn)" rather than implying no hiring.
-8. **Target buyer (only with `include_leaders=true`).** Pick the leader whose title best matches `buyer_titles` and the function with the most open roles; give a one-line reason.
-9. **Opt-in contact.** If `include_contact=true`: `enrich_work_email(profile_url=<buyer url>)`; the call always queues (HTTP 202, 3 credits up front, refunded if not found) → mark `pending (async)` and continue.
-10. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its API date (profile fetch date, round `announced_date`, update `posted_on`, job posting date).
+1. **Resolve (free).** If a company profile URL was supplied, skip this. Domain: `search_company_logos(q=<domain>)`; keep the match whose `domain.resolved` equals the domain. Name: `search_companies(q=<name>)`; pick by domain, location and `employeeCount`, and ask the user when several match. No match → stop and report; nothing was charged.
+2. **Quote.** State the estimate and the live worst case; if the resolved `employeeCount` is above ~5,000, quote the large-account range too. Wait for confirmation.
+3. **Profile.** `get_company_profile(url=<url>, funding="include", extra="include", acquisitions="include", activities="include")`. For a large account, pass `activities="exclude"` instead and take posts from the free `get_company_posts` (step 6), which leaves more room for `funding.rounds` inline. Extract: `name`, `websiteUrl`, `industries[]` (primary), `companySize.range`, `companySize.employeeCount`, `location` (hq), `foundedYear`, `specialties`, `categories[]`, `technologies.items[]` and `technologies.count`, `funding.rounds[]`, `funding.summary`, `stock`, `acquisitions`, `affiliatedCompanies[]`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `activities.posts[]`, `jobs.count`, and `meta.updatedAt`.
+   - **Left-out rounds:** if `funding.rounds` is named in `more`, quote +2 credits and page it once with `get_more` after confirmation or within a pre-approved budget. If declined, render total, round count and last round from `funding.summary` and mark the table "rounds not fetched".
+   - **Total funding:** read `funding.summary.totalFundingAmountUsd` first. If it is missing, sum the non-null `funding.rounds[].moneyRaisedUsd` and label it `"partial (N undisclosed rounds)"`. Even when the summary total exists, append "(N rounds have no amount on file)" and note any gap between `funding.summary.roundsCount` and the rounds returned.
+   - **Investors:** strip Unicode format characters, normalize firm aliases, collapse duplicate rounds; firm vs angel only from `investors[].type`.
+   - **M&A:** list `acquisitions.acquired[]` (company, `announcedDate`, `priceUsd`) and `acquisitions.acquiredBy`. Missing → "not on file".
+   - **Affiliates:** drop `affiliatedCompanies[]` entries with `/showcase/` URLs as brand pages (never subsidiaries or corporate-activity evidence). Label the rest with their `relationship`, or "declared affiliate (unverified ownership)" when it is missing.
+   - **Size & tech:** when `companySize.range` conflicts with the latest headcount figure, lead with the headcount figure and mark the range as stale. Render tech as "Website technologies detected: N (first three listed: …; site tooling, not product stack)".
+4. **Headcount delta.** From `companySize.employeeCountOverTime[]`: `now` = the latest point, `then` = the point nearest (run date − lookback months). Show each point's own `date`; never interpolate. Delta % = (now − then) / then × 100, one decimal. If the series is missing, has one point, or `then` is 0, show "n/a". Add `headcountGrowthMetrics.trend` and `annualGrowthRate` with `lastComputedAt` when present.
+   - If the series is in `more` rather than `data` and the lookback is 12 months, do not page it: report `headcountGrowthMetrics.annualGrowthRate` and `trend` with `lastComputedAt`, plus `companySize.employeeCount`, labelled "dated series not fetched (N pages, N credits)". Page the series only when the user asks for dated points or a non-12-month lookback, and after quoting the cost.
+5. **Leadership slice (only if `include_leaders=true`).** Finding leaders at a company is not available on v3 yet. If `leader_profiles` is empty, say so, ask for profile URLs, and render "Leadership: not fetched (needs leader profile URLs)"; never guess URLs or names. For each supplied profile: `get_person_profile(profile=<url>)`. Keep it only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the target URL; drop same-name companies, subsidiaries and parents. Record `fullName`, `headline`, `title`, `startDate` of the current role, tenure in months, `seniority`, `isDecisionMaker`. Never quote `about` verbatim; ground descriptions in `headline` and `experience[]`.
+6. **Company updates.** From `activities.posts[]`, take the 5 most recent with their `publishedDate`; summarize each in ≤ 15 words without going beyond the text. If `activities` was excluded or is missing, `get_company_posts(url=<url>, page=1, pageSize=10)` (free).
+7. **Open roles.** Report `jobs.count` as "N open postings on the company profile as of <meta.updatedAt>"; if N is a round ceiling (e.g. exactly 1000), render "1,000+ (likely capped by the source)". Job titles, functions and posting dates are not available on v3 yet; do not infer them. If the count is 0 (especially alongside headcount growth), write "0 postings listed on the company profile as of <date> (company may recruit elsewhere)". Missing → "not on file".
+8. **Target buyer (only with kept leaders).** Pick the leader whose title best matches `buyer_titles`, preferring `isDecisionMaker` and higher `seniority`; give a one-line reason. Do not cite open-role functions as the reason.
+9. **Opt-in contact.** If `include_contact=true`: `find_work_emails(full_name=<buyer fullName>, domain=<company domain>, limit=3)`. Show only `validity: "valid"` as confirmed; label `catchall` as "domain accepts any address". None found → "not found" (0 credits).
+10. **Evidence rule.** Never fabricate signals or fields; stamp every claim with its date (`meta.updatedAt`, round `announcedDate`, post `publishedDate`, headcount point `date`).
+11. **Report cost.** Sum `creditCost` across all calls and show it next to the estimate.
 
 ## Output Format
 
 ```markdown
-# Account Dossier — Acme Corp — run 2026-12-15
+# Account Dossier — Acme Corp — run 2026-12-15 (profile updated 2026-12-02)
 **Snapshot:** Software · 501–1000 employees · San Francisco, US · founded 2014
-**Headcount:** 742 today vs. 655 on 2025-12-15 (+13.3%)
+**Headcount:** 742 on 2026-12-01 vs. 655 on 2025-12-01 (+13.3%) · trend: growing (computed 2026-11-30)
+**Website technologies detected:** 48 (first three listed: React, Segment, HubSpot; site tooling, not product stack)
 
 ## Funding & M&A
-**Total funding:** $2.2B (`extra.total_funding_amount`)
+**Total funding:** $2.2B (`funding.summary.totalFundingAmountUsd`) · last round Series E, 2025-06
 
 | Date | Event | Amount | Investors / Target |
 |---|---|---|---|
 
-M&A: not fetched (acquisition data is sparse)
-Affiliated companies: Acme Labs (declared affiliate (unverified ownership)) · Acme Developers (brand showcase page)
+M&A: acquired Example Data Co (2024-03, price not on file)
+Affiliated companies: Acme Labs (declared affiliate (unverified ownership))
 
-## Leadership slice (opt-in `include_leaders`)
+## Leadership slice (opt-in `include_leaders`, supplied profiles)
 | Name | Title | In role since | Tenure (mo) |
 |---|---|---|---|
 
 ## Recent updates
-| Posted | Summary |
+| Published | Summary |
 |---|---|
 
-## Open roles (past month)
-| Function | Count | Newest posting |
-|---|---|---|
+## Open roles
+14 open postings on the company profile as of 2026-12-02 (titles not available on v3 yet).
 
 ## Recommended buyer
-Jane Doe, VP Engineering — 9 of 14 open roles are in engineering. Email: pending (async)
+Jane Doe, VP Engineering — decision maker, VP-level, matches buyer_titles. Email: jane.doe@acme.example (valid)
+
+Credits: 7 spent (estimate up to 8 stored copy with 3 leaders + contact; up to 44 if all fetched live)
 ```
 
 ```json
 {
-  "company": {"name": "", "url": "", "domain": "", "fetched_on": "2026-12-15"},
-  "headcount": {"now": 742, "then": 655, "then_date": "2025-12-15", "delta_pct": 13.3},
-  "total_funding": {"amount": null, "source": "extra.total_funding_amount | partial (N undisclosed rounds)"},
-  "funding": [{"type": "", "announced_date": "", "amount": null}],
-  "m_and_a": "not fetched (acquisition data is sparse)",
-  "affiliated_companies": [{"name": "", "link": "", "label": "declared affiliate (unverified ownership) | brand showcase page"}],
-  "leaders_status": "not fetched (opt-in include_leaders) | fetched",
-  "leaders": [{"name": "", "title": "", "starts_at": "", "profile_url": ""}],
-  "updates": [{"posted_on": "", "summary": ""}],
-  "open_roles": [{"title": "", "posted_on": "", "url": ""}],
-  "recommended_buyer": {"status": "not fetched | chosen", "profile_url": "", "reason": "", "work_email_status": "not_requested | pending (async)"},
-  "credits_spent": 11
+  "company": {"name": "", "url": "", "domain": "", "updated_at": "2026-12-02"},
+  "headcount": {"now": 742, "now_date": "2026-12-01", "then": 655, "then_date": "2025-12-01", "delta_pct": 13.3, "trend": "", "annual_growth_rate_pct": null, "series": "in answer | not fetched (N pages, N credits) | paged"},
+  "total_funding": {"amount_usd": null, "source": "funding.summary.totalFundingAmountUsd | partial (N undisclosed rounds)"},
+  "funding": [{"type": "", "announced_date": "", "amount_usd": null, "investors": []}],
+  "m_and_a": {"acquired": [{"name": "", "announced_date": "", "price_usd": null}], "acquired_by": null},
+  "affiliated_companies": [{"name": "", "url": "", "label": "<relationship> | declared affiliate (unverified ownership)"}],
+  "leaders_status": "not fetched (opt-in include_leaders) | not fetched (needs leader profile URLs) | fetched",
+  "leaders": [{"name": "", "title": "", "start_date": "", "profile_url": ""}],
+  "updates": [{"published_date": "", "summary": "", "url": ""}],
+  "open_roles": {"count": 14, "as_of": "2026-12-02", "titles": "not available on v3 yet"},
+  "recommended_buyer": {"status": "not fetched | chosen", "profile_url": "", "reason": "", "work_email": "", "work_email_validity": "not_requested | valid | catchall | not found"},
+  "credits_spent": 7
 }
 ```
+
+Emit every key above, using `[]` for empty arrays. `annual_growth_rate_pct` is `headcountGrowthMetrics.annualGrowthRate` × 100, one decimal (the API returns a ratio).
 
 ## Error Handling
 
 | Case | Action |
 |---|---|
-| 401 | Invalid API key — stop; ask the user to reconnect. |
-| 403 | Out of credits — stop; output the sections completed so far. |
-| 404 | Company not found — stop; suggest checking the domain. |
+| No match from `search_company_logos` / `search_companies` | Stop; report no match (nothing charged); suggest checking the domain or supplying the profile URL. |
+| 400 | Bad parameter — fix the call (URL format, numbers unquoted, sections `"include"`) and retry once. |
+| 401 | Invalid or missing credentials — stop; ask the user to reconnect. |
+| 403 | Out of credits or no access — stop; output the sections completed so far and the credits spent. |
+| 404 | Company or leader not found (free) — company: stop; leader: drop it and note it. |
+| 409 | Fresh copy unavailable — retry later, or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the data with its age. |
 | 429 | Back off and retry the same call (max 3 tries). |
-| 503 | Retry once; then render that section as "temporarily unavailable". |
-| Null lookup | Stop after the lookup; report that 2 credits were charged with no match. |
-| Empty section (no funding, no updates, no jobs) | Write "none returned as of <date>"; never fill gaps. For 0 job postings write "0 LinkedIn postings returned as of <date> (company may recruit off-LinkedIn)". |
-| `enrich_work_email` HTTP 202 | Show "pending (async)"; mention `callback_url` / dashboard delivery; finish the dossier. |
-| `enrich_employee_count` HTTP 400 | `use_cache` was omitted — re-run with `use_cache="if-present"`. |
+| 5xx | Retry once; then render that section as "temporarily unavailable". |
+| Empty section (no funding, no posts, no headcount series) | Write "not on file as of <date>"; never fill gaps. |
+| `include_leaders` without `leader_profiles` | Say leader search is not available on v3 yet; ask for profile URLs; finish the company dossier. |
 | Leader fails company-URL post-filter | Drop it (same-name or subsidiary noise); note how many were dropped. |
-| `/showcase/` affiliate link | Label "brand showcase page"; never call it a subsidiary. |
+| `/showcase/` affiliate link | Drop as brand page; never call it a subsidiary. |
