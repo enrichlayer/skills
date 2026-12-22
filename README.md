@@ -12,8 +12,8 @@
 
 | Version | Branch | MCP server | Tools | Skill status |
 |---|---|---|---|---|
-| **v3 (current)** | `main` (this branch) | `https://mcp.enrichlayer.com/mcp` | 8: person and company profiles, company posts, company and logo search, work-email finder, email validation, `get_more` paging | 59 skills: 7 full, 52 reduced (see [v3 Status](#v3-status)) |
-| **v2 (legacy)** | [`v2`](https://github.com/enrichlayer/skills/tree/v2) | `https://mcp.enrichlayer.com/v2/mcp` | 25, including person, employee, job and filtered company search, school profiles and credit balance | 59 skills, all full on v2 |
+| **v3 (current)** | `main` (this branch) | `https://mcp.enrichlayer.com/mcp` | 8: person and company profiles, company posts, company and logo search, work-email finder, email validation, `get_more` paging | 59 skills; some ask you for inputs v3 cannot look up yet (see [v3 Status](#v3-status)) |
+| **v2 (legacy)** | [`v2`](https://github.com/enrichlayer/skills/tree/v2) | `https://mcp.enrichlayer.com/v2/mcp` | 25, including person, employee, job and filtered company search, school profiles and credit balance | 59 skills |
 
 **main is v3.** It is the default and what new installs should use. v3 has per-section credit prices, free post archives and company search, and headcount history included with the company profile. It does not yet have person search, employee lists, role lookup, job search, school profiles, reverse phone, filtered company search or a credit balance, so skills that relied on those ask you for that input instead.
 
@@ -39,69 +39,69 @@ Estimates assume stored copies; any profile that has to be fetched live adds 9 c
 
 ## v3 Status
 
-The v3 server has 8 tools: `get_person_profile` (by profile URL, email, X, Facebook or GitHub, with opt-in contact, career and activity sections), `get_company_profile` (with funding, exits, acquisitions, extra and activities sections, the employee-count history, `jobs.count`, technologies and similar companies), `get_company_posts`, `search_companies`, `search_company_logos`, `find_work_emails`, `validate_email`, and `get_more` for long lists. It does not have person search, employee lists, role lookup, job search or job profiles, school profiles, reverse phone lookup, filtered company search (by location, industry, size, founding year or funding), or a credit balance. Skills that relied on those now work from inputs you supply (profile URLs, company lists, CSV/CRM exports, seed companies, pasted job descriptions) and say plainly which step v3 cannot do yet. **Full** means the skill does everything it did before; **Reduced** means part of it needs your input or is not available yet.
+The v3 server has 8 tools: `get_person_profile` (by profile URL, email, X, Facebook or GitHub, with opt-in contact, career and activity sections), `get_company_profile` (with funding, exits, acquisitions, extra and activities sections, the employee-count history, `jobs.count`, technologies and similar companies), `get_company_posts`, `search_companies`, `search_company_logos`, `find_work_emails`, `validate_email`, and `get_more` for long lists. It does not have person search, employee lists, role lookup, job search or job profiles, school profiles, reverse phone lookup, filtered company search (by location, industry, size, founding year or funding), or a credit balance. Skills that relied on those now work from inputs you supply (profile URLs, company lists, CSV/CRM exports, seed companies, pasted job descriptions) and say plainly which step v3 cannot do yet.
 
-| Skill | v3 status | Needs from you or not yet on v3 |
-|---|---|---|
-| [Account Dossier](./skills/account-dossier/) | Reduced | Leader profile URLs; no open-role titles |
-| [Account Prioritizer](./skills/account-prioritizer/) | Reduced | No per-function or past-month job filters |
-| [Account Pulse](./skills/account-pulse/) | Reduced | Buyer profile URLs; no job listings |
-| [Backchannel References](./skills/backchannel-references/) | Reduced | Colleague profile URLs (no employee lists) |
-| [Best Customer Segments](./skills/best-customer-segments/) | Reduced | Market preview uses similar companies; no filtered company search |
-| [Boomerang Hire Finder](./skills/boomerang-hire-finder/) | Reduced | Alumni list from HRIS/ATS/CSV |
-| [Breakout Startups](./skills/breakout-startups/) | Reduced | Startup list or seed companies |
-| [Buying Org Chart](./skills/buying-org-chart/) | Reduced | People profile URLs or CSV export |
-| [Call Prep Brief](./skills/call-prep-brief/) | Reduced | Attendee profile URLs or emails; no role titles |
-| [Champion Moves](./skills/champion-moves/) | Reduced | List of the customer's people |
-| [Company Domain Resolver](./skills/company-domain-resolver/) | Full | Country filter applied locally |
-| [Competitive Displacement Targets](./skills/competitive-displacement-targets/) | Reduced | Contact profile URLs; no job postings |
-| [Competitor Benchmark](./skills/competitor-benchmark/) | Reduced | Senior-hire check needs profile URLs |
-| [Competitor Messaging Radar](./skills/competitor-messaging-radar/) | Reduced | Pasted job descriptions for hiring bets |
-| [Conference Attendee Prep](./skills/conference-attendee-prep/) | Reduced | Name-only rows need a profile URL or valid work email |
-| [Contact Job Changes](./skills/contact-job-changes/) | Reduced | Name-only contacts need a URL, email or domain |
-| [Contact Resolver](./skills/contact-resolver/) | Reduced | No reverse phone lookup |
-| [Credit Budget Planner](./skills/credit-budget-planner/) | Reduced | Your balance (no balance tool) |
-| [CRM Hygiene Enrichment](./skills/crm-hygiene-enrichment/) | Reduced | Name-only contacts need a URL or the work-email route |
-| [Customer Base Profile](./skills/customer-base-profile/) | Full | — |
-| [Deal War Room](./skills/deal-war-room/) | Reduced | Stakeholder profile URLs or emails |
-| [Disposable Signup Guard](./skills/disposable-signup-guard/) | Full | — |
-| [Exec Slate](./skills/exec-slate/) | Reduced | Candidate list |
-| [Executive Activity Monitor](./skills/executive-activity-monitor/) | Reduced | Profile URLs for people |
-| [Funding Rounds Feed](./skills/funding-rounds-feed/) | Reduced | Company list or seed companies |
-| [Fundraising Investor List](./skills/fundraising-investor-list/) | Reduced | Partner profile URLs (no partner discovery) |
-| [Geo Expansion Radar](./skills/geo-expansion-radar/) | Reduced | Company list; postings export or local-staff URLs |
-| [Ghost Job Detector](./skills/ghost-job-detector/) | Reduced | Pasted posting details; no job data |
-| [GTM Context Setup](./skills/gtm-context-setup/) | Reduced | ICP written as screening criteria, not a search |
-| [Hiring Demand Map](./skills/hiring-demand-map/) | Reduced | Company cohort; no keyword or region job counts |
-| [Hiring Intent](./skills/hiring-intent/) | Reduced | Account list; hiring-manager profile URLs |
-| [Historical Headcount Audit](./skills/historical-headcount-audit/) | Reduced | Recorded history points only; departure URLs |
-| [IC Memo Builder](./skills/ic-memo-builder/) | Reduced | Founder/leader profile URLs |
-| [ICP Account List](./skills/icp-account-list/) | Reduced | Company list or seed companies; buyer URLs |
-| [Inbound Lead Router](./skills/inbound-lead-router/) | Full | — |
-| [Job Posting Benchmark](./skills/job-posting-benchmark/) | Reduced | Pasted peer JDs; no applicant counts |
-| [KYB Company Verification](./skills/kyb-company-verification/) | Reduced | Name fallback needs a valid work email or URL |
-| [Lookalike Accounts](./skills/lookalike-accounts/) | Reduced | Candidate list when the similar-companies graph is thin |
-| [Lookalike Buyers](./skills/lookalike-buyers/) | Full | More seeds when the graph is thin |
-| [Next Round Radar](./skills/next-round-radar/) | Reduced | Startup list or seed companies |
-| [Onboarding Autofill](./skills/onboarding-autofill/) | Full | — |
-| [Org Health Check](./skills/org-health-check/) | Reduced | Leader profile URLs for departures |
-| [Partner Ecosystem Finder](./skills/partner-ecosystem-finder/) | Reduced | Seed partners or company list; contact URLs |
-| [PE Add-On Sourcing](./skills/pe-addon-sourcing/) | Reduced | Candidate list or platform company; owner URLs |
-| [Portfolio Pulse](./skills/portfolio-pulse/) | Reduced | Leader profile URLs; no leadership arrivals |
-| [Prospect Search](./skills/prospect-search/) | Reduced | Profile URLs (no person search) |
-| [Renewal Churn Radar](./skills/renewal-churn-radar/) | Reduced | New buyer/exec profile URLs |
-| [Role Holder Finder](./skills/role-holder-finder/) | Reduced | Candidate URLs, names or CRM export |
-| [Sector Landscape](./skills/sector-landscape/) | Reduced | Seed companies per sub-category |
-| [Signal Led Outreach](./skills/signal-led-outreach/) | Reduced | No job-listing hooks |
-| [Social-to-B2B Enrichment](./skills/social-to-b2b-enrichment/) | Full | — |
-| [Stealth Founder Radar](./skills/stealth-founder-radar/) | Reduced | Alumni profile URLs |
-| [Talent Flow Report](./skills/talent-flow-report/) | Reduced | Joiner and leaver profile URLs |
-| [Talent Pool Map](./skills/talent-pool-map/) | Reduced | Candidate profiles; no market-wide pool size |
-| [Talent Shortlist](./skills/talent-shortlist/) | Reduced | Candidate profile URLs or ATS export |
-| [Tech Adoption Signals](./skills/tech-adoption-signals/) | Reduced | Employee profile URLs; no job-posting text |
-| [Tenure Sourcing](./skills/tenure-sourcing/) | Reduced | Profile URLs at the target company |
-| [Warm Intro Paths](./skills/warm-intro-paths/) | Reduced | Leader, teammate and customer-contact URLs |
-| [Work Email Webhook Handler](./skills/work-email-webhook-handler/) | Reduced | Synchronous only (no async callback) |
+| Skill | What you provide, or what v3 does not have yet |
+|---|---|
+| [Account Dossier](./skills/account-dossier/) | Leader profile URLs; no open-role titles |
+| [Account Prioritizer](./skills/account-prioritizer/) | No per-function or past-month job filters |
+| [Account Pulse](./skills/account-pulse/) | Buyer profile URLs; no job listings |
+| [Backchannel References](./skills/backchannel-references/) | Colleague profile URLs (no employee lists) |
+| [Best Customer Segments](./skills/best-customer-segments/) | Market preview uses similar companies; no filtered company search |
+| [Boomerang Hire Finder](./skills/boomerang-hire-finder/) | Alumni list from HRIS/ATS/CSV |
+| [Breakout Startups](./skills/breakout-startups/) | Startup list or seed companies |
+| [Buying Org Chart](./skills/buying-org-chart/) | People profile URLs or CSV export |
+| [Call Prep Brief](./skills/call-prep-brief/) | Attendee profile URLs or emails; no role titles |
+| [Champion Moves](./skills/champion-moves/) | List of the customer's people |
+| [Company Domain Resolver](./skills/company-domain-resolver/) | Country filter applied locally |
+| [Competitive Displacement Targets](./skills/competitive-displacement-targets/) | Contact profile URLs; no job postings |
+| [Competitor Benchmark](./skills/competitor-benchmark/) | Senior-hire check needs profile URLs |
+| [Competitor Messaging Radar](./skills/competitor-messaging-radar/) | Pasted job descriptions for hiring bets |
+| [Conference Attendee Prep](./skills/conference-attendee-prep/) | Name-only rows need a profile URL or valid work email |
+| [Contact Job Changes](./skills/contact-job-changes/) | Name-only contacts need a URL, email or domain |
+| [Contact Resolver](./skills/contact-resolver/) | No reverse phone lookup |
+| [Credit Budget Planner](./skills/credit-budget-planner/) | Your balance (no balance tool) |
+| [CRM Hygiene Enrichment](./skills/crm-hygiene-enrichment/) | Name-only contacts need a URL or the work-email route |
+| [Customer Base Profile](./skills/customer-base-profile/) | Nothing extra |
+| [Deal War Room](./skills/deal-war-room/) | Stakeholder profile URLs or emails |
+| [Disposable Signup Guard](./skills/disposable-signup-guard/) | Nothing extra |
+| [Exec Slate](./skills/exec-slate/) | Candidate list |
+| [Executive Activity Monitor](./skills/executive-activity-monitor/) | Profile URLs for people |
+| [Funding Rounds Feed](./skills/funding-rounds-feed/) | Company list or seed companies |
+| [Fundraising Investor List](./skills/fundraising-investor-list/) | Partner profile URLs (no partner discovery) |
+| [Geo Expansion Radar](./skills/geo-expansion-radar/) | Company list; postings export or local-staff URLs |
+| [Ghost Job Detector](./skills/ghost-job-detector/) | Pasted posting details; no job data |
+| [GTM Context Setup](./skills/gtm-context-setup/) | ICP written as screening criteria, not a search |
+| [Hiring Demand Map](./skills/hiring-demand-map/) | Company cohort; no keyword or region job counts |
+| [Hiring Intent](./skills/hiring-intent/) | Account list; hiring-manager profile URLs |
+| [Historical Headcount Audit](./skills/historical-headcount-audit/) | Recorded history points only; departure URLs |
+| [IC Memo Builder](./skills/ic-memo-builder/) | Founder/leader profile URLs |
+| [ICP Account List](./skills/icp-account-list/) | Company list or seed companies; buyer URLs |
+| [Inbound Lead Router](./skills/inbound-lead-router/) | Nothing extra |
+| [Job Posting Benchmark](./skills/job-posting-benchmark/) | Pasted peer JDs; no applicant counts |
+| [KYB Company Verification](./skills/kyb-company-verification/) | Name fallback needs a valid work email or URL |
+| [Lookalike Accounts](./skills/lookalike-accounts/) | Candidate list when the similar-companies graph is thin |
+| [Lookalike Buyers](./skills/lookalike-buyers/) | More seeds when the graph is thin |
+| [Next Round Radar](./skills/next-round-radar/) | Startup list or seed companies |
+| [Onboarding Autofill](./skills/onboarding-autofill/) | Nothing extra |
+| [Org Health Check](./skills/org-health-check/) | Leader profile URLs for departures |
+| [Partner Ecosystem Finder](./skills/partner-ecosystem-finder/) | Seed partners or company list; contact URLs |
+| [PE Add-On Sourcing](./skills/pe-addon-sourcing/) | Candidate list or platform company; owner URLs |
+| [Portfolio Pulse](./skills/portfolio-pulse/) | Leader profile URLs; no leadership arrivals |
+| [Prospect Search](./skills/prospect-search/) | Profile URLs (no person search) |
+| [Renewal Churn Radar](./skills/renewal-churn-radar/) | New buyer/exec profile URLs |
+| [Role Holder Finder](./skills/role-holder-finder/) | Candidate URLs, names or CRM export |
+| [Sector Landscape](./skills/sector-landscape/) | Seed companies per sub-category |
+| [Signal Led Outreach](./skills/signal-led-outreach/) | No job-listing hooks |
+| [Social-to-B2B Enrichment](./skills/social-to-b2b-enrichment/) | Nothing extra |
+| [Stealth Founder Radar](./skills/stealth-founder-radar/) | Alumni profile URLs |
+| [Talent Flow Report](./skills/talent-flow-report/) | Joiner and leaver profile URLs |
+| [Talent Pool Map](./skills/talent-pool-map/) | Candidate profiles; no market-wide pool size |
+| [Talent Shortlist](./skills/talent-shortlist/) | Candidate profile URLs or ATS export |
+| [Tech Adoption Signals](./skills/tech-adoption-signals/) | Employee profile URLs; no job-posting text |
+| [Tenure Sourcing](./skills/tenure-sourcing/) | Profile URLs at the target company |
+| [Warm Intro Paths](./skills/warm-intro-paths/) | Leader, teammate and customer-contact URLs |
+| [Work Email Webhook Handler](./skills/work-email-webhook-handler/) | Synchronous only (no async callback) |
 
 ---
 
