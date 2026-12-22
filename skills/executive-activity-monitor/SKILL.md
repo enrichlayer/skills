@@ -54,6 +54,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Start with the window: `Window: <start> to <end> (UTC, inclusive)`.
 
 **Top Signal Posts** (per target: "showing N of M qualifying posts"; per account: archive coverage date)

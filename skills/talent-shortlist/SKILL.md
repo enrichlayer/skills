@@ -91,6 +91,8 @@ Never fabricate signals or fields; if a field is missing, record `"not on file"`
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Always deliver the table, a subscores table (one row per candidate, one column per component, `n/s` never shown as 0) and the footer. CSV and JSON only when requested or when the pool is larger than 5.
 
 | Rank | Name | Current Title @ Company | Common score | Score (scored on) | Location | Other ongoing roles | Target-company match | Evidence | Skills Match | Profile URL | Data Date |

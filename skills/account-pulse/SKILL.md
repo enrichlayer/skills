@@ -63,6 +63,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Default to the table plus up to 2 note lines per account. The Triggers cell holds only qualifying triggers; negative findings (no funding, irrelevant posts) go in the Funding column or a note. Label each trigger "function" or "general". Per-account notes cover only things that vary by account: window coverage, borderline posts, buyer check, stored-copy age. Emit JSON or CSV only when asked or when there are more than 10 accounts. State credits once, in the footer.
 
 | Account | Triggers (tier, date) | Funding (last round date) | Open postings (current, all functions, undated) | Buyer | Title | Opener | As of |

@@ -73,6 +73,8 @@ Never fabricate people, signals or fields; reporting lines are inferred from tit
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Headline count = verified co-worker references only. Start with the employer selection rule and any skipped employers.
 
 | Bucket | Name | Title During Overlap | Company | Overlap (YYYY-MM → YYYY-MM) | Months | Precision | Headcount (date) | Source | Relationship basis | Profile URL | Updated |

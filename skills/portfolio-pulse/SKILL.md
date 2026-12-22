@@ -58,6 +58,8 @@ Never fabricate signals or fields; stamp every claim with its own date or `meta.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Markdown table: `Company | Status | Employees (Δ window, point dates) | Open roles (jobs.count, Δ vs last) | New funding | Leaders left (supplied URLs, verified) | Posts in window (N, or ≥ N) | Latest post (title ≤ 60 chars, publishedDate) | As of (meta.updatedAt)`, then:
 
 - **Notable posts in window**: up to 3 per company (title, publishedDate, url).

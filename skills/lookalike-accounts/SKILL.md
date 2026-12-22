@@ -59,6 +59,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Default deliverable: the table plus a notes block of at most 5 lines (seed traits, ties/caveats, credits estimated vs used, v3 gaps). Emit JSON or CSV only when asked.
 
 | Rank | Company | Domain | HQ | Profile URL | Industry | Size | Seeds | Score | Match reasons | As of |

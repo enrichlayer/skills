@@ -80,6 +80,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 | Rank | Company | Founded | HQ | Headcount now / 12m ago | Trend | Funding | Acquirer | Ownership evidence |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Acme | 2004 | Austin, TX | 86 (2026-11) / 80 (2025-12) | stable | no VC funding on file | not on file | founder/owner on file (20 years) |

@@ -65,6 +65,8 @@ Guardrails: never fetch the same normalized profile URL twice in one run; never 
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```markdown
 ## Marketing Org Chart — Acme Corp — inferred from titles/tenure, built 2026-12-15 from 12 supplied profiles
 Coverage: supplied list only (v3 has no employee search). 8 placed, 2 dropped (not current at acme), 1 dropped (outside Marketing), 1 skipped unfetched (outside tiers: "Marketing Analyst").

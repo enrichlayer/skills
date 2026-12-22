@@ -78,6 +78,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 | Account | Risk | Expansion | Champion status | Headcount Δ (point dates) | Ownership change | Open postings (as of date) | Recent round (date) | Key evidence (dated) |
 |---|---|---|---|---|---|---|---|---|
 | Globex | YELLOW | HIGH (SEAT GROWTH, FUNDING UNLOCK) | PROMOTED (2026-09) | +18% (2026-06-01 → 2026-12-01) | acquisition data not on file (not a clean signal) | 0 open postings on profile (may recruit elsewhere) (2026-12-01) | Series C (2026-10-02) | … |

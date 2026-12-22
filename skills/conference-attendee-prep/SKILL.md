@@ -61,6 +61,8 @@ Worst case per lookup: +9 credits when a profile has to be fetched live (not loo
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```markdown
 ## Conference Attendee Prep — <event> — run 2026-12-17
 Credits: quoted 135 (worst case 765 if fetched live), spent 118 · Resolved 36/40 · Unique employers 28

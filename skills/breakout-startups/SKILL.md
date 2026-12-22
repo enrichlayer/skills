@@ -59,6 +59,8 @@ Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or th
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 | Rank | Company | Founded | HQ country | Employees (then → now, with dates) | 6m growth | Open jobs (`jobs.count`) | Last round | Flags | Score | As of |
 |---|---|---|---|---|---|---|---|---|---|---|
 

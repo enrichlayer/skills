@@ -86,6 +86,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```markdown
 ## Funding Rounds Feed — Seed + Series A, US, 2024-07-01 → 2025-06-30 — watchlist mode — run 2026-12-17
 Credits: quoted 20 (worst case 110 if every profile is fetched live), spent 18 (sum of creditCost) · 4 rounds from 4 of 10 watchlist companies

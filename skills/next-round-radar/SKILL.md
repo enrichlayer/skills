@@ -66,6 +66,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 | Rank | Company | Last round | Announced | Months since | Total raised | Investors (type) | Headcount now / ~6m ago (dates) | 6m growth | Open postings (`jobs.count`) | Urgency | Founder(s) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Acme | series_a | 2025-03-10 | 21 | $14,000,000 | Example Ventures (firm, lead) | 84 (2026-12-01) / 61 (2026-06-01) | +38% | 12 | high (6: 2+2+2) | supplied only |

@@ -69,6 +69,8 @@ Guardrails:
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Always emit the markdown table, the New employers block (one line per distinct profiled employer), then the JSON block. Omit the Work email column (and `work_email`) when `find_work_email` is false. With `include_funding` false, the column is "New employer size" and the JSON omits `last_round_type`.
 
 ```markdown

@@ -76,6 +76,8 @@ Rules:
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```
 Ghost job audit — 2026-12-17 (likelihood, not proof)
 v3 has no job search or job posting lookup: posting age, applicants and wording are user-supplied where shown.

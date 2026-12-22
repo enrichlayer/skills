@@ -72,6 +72,8 @@ All calls go to the Enrich Layer MCP server. Sections are passed as `"include"`,
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```markdown
 ## Customer Base Profile — 1,240 emails — run 2026-12-18
 Credits: quoted 85 (stored copies; up to +9 per live fetch), spent 47 (sum of creditCost)

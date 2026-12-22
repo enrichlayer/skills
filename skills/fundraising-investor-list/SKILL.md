@@ -65,6 +65,8 @@ The confirmation gate is in Step 2.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```markdown
 ## Investor Target List — comparables: 10 — run 2026-12-16
 Credits: quoted 20 (+12 partners; worst case 110 + 66), spent 19

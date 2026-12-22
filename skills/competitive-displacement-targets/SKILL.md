@@ -61,6 +61,8 @@ Guardrails: there is no credit-balance tool. Quote the estimate (stored copy and
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 If every account scores 0, do not rank: lead with one line saying no signals were found and what was and was not checked, then the table. Every signal cell carries its status (found, none found, not checked, partial).
 
 ```markdown

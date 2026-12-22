@@ -73,6 +73,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Always show the table. Each keyword post is a linked title with its date, e.g. `[Proud Salesforce Summit partner…](<url>) (2026-12-07)`. Include the Contact column only when `contact_profiles` were supplied; otherwise replace it with one line: `Contacts: not requested (supply profile URLs to verify)`. List unresolved rows and same-domain notes below the table.
 
 | Rank | Partner | Size | Country | Source (list / similar to seed) | Evidence tier | Ecosystem evidence | Latest keyword post | Open jobs (all roles) | Contact |

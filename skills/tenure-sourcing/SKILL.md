@@ -58,6 +58,8 @@ Signals are timing heuristics, not intent — label as such. Never fabricate sig
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 First line: "N of M candidates are inside the 42–54 month window." Then the ranked table, then "Outside vest window" (name, title, company tenure).
 
 | Rank | Name | Title | Company Tenure | Role Tenure | Avg Prior Tenure | Score | Reasons | Updated |

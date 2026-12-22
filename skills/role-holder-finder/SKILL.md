@@ -55,6 +55,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 | Company | Role | Name | Title (verified) | Profile | Months in role | Method | Work email | As of |
 |---|---|---|---|---|---|---|---|---|
 | Helio Grid | CFO | Marco Vidal | Chief Financial Officer | linkedin.com/in/example-cfo | 19 | supplied_url | m.vidal@heliogrid.example (valid) | 2026-12-09 |

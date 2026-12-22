@@ -75,6 +75,8 @@ Rules:
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```
 Boomerang candidates — acme.example (left 6–36 months ago) — profiles as of <min–max meta.updatedAt>
 | # | Alum | Role at Acme (left) | Current role @ employer | Growth signal | Employer 6m Δ (points) | Priority |

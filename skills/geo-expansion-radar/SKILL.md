@@ -67,6 +67,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Lead with a one-line verdict per company, worded by its strongest class: announced → "Acme — announced entry into London: '<quote>' (`publishedDate`)"; hiring → "Initech — hiring in London, no office listed (may already have staff there): '<quote>' (`publishedDate`)"; otherwise "Globex — incidental mention only". Never write "likely entering" on hiring evidence alone.
 
 Header: Target: `<target_country>` (`<target_places>`). Offices come from self-reported `locations[]` and can trail announcements. Not checked on v3: geo job search, local staff search (unless supplied).

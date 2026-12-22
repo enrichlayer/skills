@@ -245,6 +245,8 @@ Works with Claude Code, Cursor, Codex, Windsurf, Cline, Roo Code, Copilot, Goose
 
 Open **Customize > Plugins**, add the `enrichlayer/skills` marketplace, and install **Enrich Layer**.
 
+In Claude, lists of results ("find me 10 companies like…", "enrich this CSV") open as a Claude Sheet in the side panel, so you can sort, filter and share them.
+
 ### Claude Code
 
 ```bash

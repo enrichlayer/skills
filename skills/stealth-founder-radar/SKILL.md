@@ -57,6 +57,8 @@ Never fabricate signals or fields; never assert a company exists or is funded un
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 | Name | New Role | New Company URL | Start (YYYY-MM) | City | Prior Feeder Role | Pair Group (basis) | Score | Updated |
 |---|---|---|---|---|---|---|---|---|
 

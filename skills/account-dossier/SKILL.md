@@ -61,6 +61,8 @@ Guardrails: there is no credit-balance tool, so quote the estimate (stored copy 
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```markdown
 # Account Dossier — Acme Corp — run 2026-12-15 (profile updated 2026-12-02)
 **Snapshot:** Software · 501–1000 employees · San Francisco, US · founded 2014

@@ -63,6 +63,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditC
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```markdown
 # IC Brief — Acme (acme.example) — as of 2026-12-17
 Credits: quoted 18 (worst case 99 if fetched live), spent N (sum of creditCost)

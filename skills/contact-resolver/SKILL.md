@@ -69,6 +69,8 @@ Never fabricate signals, people or addresses; stamp every result with `meta.upda
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 ```markdown
 ## Contact resolution (retrieved 2026-12-15 UTC)
 | Input | Mode | Status | Person | Company / Title | Work email | Personal | Data as of |

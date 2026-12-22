@@ -53,6 +53,8 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Output Format
 
+> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
+
 Default is the table plus a one-line recommendation and the credits line (estimate vs summed `creditCost`). Produce CSV or JSON only when the user asks or the input was a file.
 
 | Tier | Company | Domain | 6m delta (dates) | Open postings (per 100 employees) | Last round (type, date) | Points | Why | As of |
