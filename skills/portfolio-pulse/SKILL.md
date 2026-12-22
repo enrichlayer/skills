@@ -5,6 +5,8 @@ description: Monitor a portfolio of companies for headcount trend, open-job coun
 
 # Portfolio Pulse
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Produce a periodic, dated health check across a list of portfolio companies and highlight what changed since the last snapshot.
 
 Reduced scope on v3: there is no employee list, so leadership arrivals cannot be discovered, and departures are checked only for leader profile URLs the user supplies. Hiring is the open-posting count (`jobs.count`), not a dated list of jobs.
@@ -57,8 +59,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 Never fabricate signals or fields; stamp every claim with its own date or `meta.updatedAt`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Markdown table: `Company | Status | Employees (Δ window, point dates) | Open roles (jobs.count, Δ vs last) | New funding | Leaders left (supplied URLs, verified) | Posts in window (N, or ≥ N) | Latest post (title ≤ 60 chars, publishedDate) | As of (meta.updatedAt)`, then:
 

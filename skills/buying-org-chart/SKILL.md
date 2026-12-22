@@ -5,6 +5,8 @@ description: Builds an inferred buying-committee org chart for one department (o
 
 # Buying Org Chart
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Map the people in one function at a target account into an inferred C-level → VP → Director tree (Manager tier opt-in), clearly labeled as inferred from titles and tenure.
 
 **Reduced scope on v3:** v3 has no employee list, person search or role lookup, so this skill cannot discover who works in a department. It builds the chart from people the user supplies (profile URLs, a CSV/CRM export, or a `leaders` JSON), verifies each one is currently at the company, and can suggest extra names from `relatedProfiles[]` for the user to approve. Coverage is only as complete as the supplied list.
@@ -64,8 +66,6 @@ Guardrails: never fetch the same normalized profile URL twice in one run; never 
 11. **Evidence rule.** Never fabricate people, signals or fields; stamp each person with `meta.updatedAt` and tenure with `startDate`. Missing fields are "not on file".
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Marketing Org Chart — Acme Corp — inferred from titles/tenure, built 2026-12-15 from 12 supplied profiles

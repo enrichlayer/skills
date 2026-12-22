@@ -5,6 +5,8 @@ description: Turns a customer list (a file or pasted text with emails, and names
 
 # Customer Base Profile
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Give it the customer list you already have, as a file or pasted straight into the chat — emails are enough; names and a spend column are used when present, and nothing else is asked for — and get back a report on your customer base as a whole: charts, counts and shares, and the findings in plain words — not a row-by-row export. Free and disposable addresses are sorted out locally before anything is paid for.
 
 > **Privacy guardrail:** only run this on emails you are allowed to process for analytics. Output is aggregate by default, groups of people smaller than `min_group_size` are shown as `<5`, and the skill never reports birth date, gender, personal phone numbers, or personal emails. Income is not available from Enrich Layer and is never estimated; seniority is shown instead and labelled as a proxy.
@@ -71,8 +73,6 @@ All calls go to the Enrich Layer MCP server. Sections are passed as `"include"`,
 10. **Build the report.** Write one HTML file with inline CSS only (no CDN, no external fonts or scripts): a header with the list size, run date and bases; a row of headline numbers (customers, work-email share, accounts, multi-user share); the findings; then one horizontal bar chart per dimension drawn with plain `<div>` bars, each with its count, share and base, in the same order as the Markdown. Add a short "How to read this" note (sample sizes, estimates, hidden small groups, no income data). HTML-escape all text, include no person-level rows, and keep `<5` groups as `<5`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Customer Base Profile — 1,240 emails — run 2026-12-18

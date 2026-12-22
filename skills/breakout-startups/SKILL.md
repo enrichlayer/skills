@@ -5,6 +5,8 @@ description: Rank a user-supplied list of young startups (names, domains, profil
 
 # Breakout Startups
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Rank a bounded cohort of young companies and surface the ones whose growth is real, recent, and still accelerating.
 
 **Reduced scope on v3:** v3 has no filtered company search (sector, city, founding year, size, funding) and no employee lists or job search. The skill does not discover the cohort itself: the user supplies the companies (names, domains, profile URLs or a CSV/CRM export), or 1–5 seed startups whose `similarCompanies[]` become the candidates. Ranking, HQ/age/size filters, headcount growth, funding recency and open-job counts all still work. The recent-hire sample is not available.
@@ -58,8 +60,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the point's own date.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Rank | Company | Founded | HQ country | Employees (then → now, with dates) | 6m growth | Open jobs (`jobs.count`) | Last round | Flags | Score | As of |
 |---|---|---|---|---|---|---|---|---|---|---|

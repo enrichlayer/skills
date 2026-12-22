@@ -5,6 +5,8 @@ description: Reduced scope on v3 (no job search or job posting data) - compare a
 
 # Ghost Job Detector
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 **Reduced scope on v3.** v3 has no job search or job posting lookup, so the skill cannot list a company's postings, read their dates, applicant counts or descriptions, or open a job URL. It compares the number of open postings on the company profile (`jobs.count`, no titles or dates) with the dated 6-month headcount change (`companySize.employeeCountOverTime`, `headcountGrowthMetrics`) and recent hiring posts on the company page (`get_company_posts`, free). Posting age, applicant counts and description wording are scored only when the user pastes them.
 
 Every classification is an **evidence-based likelihood, never proof**: a stale posting can still be a real backfill, and companies may recruit elsewhere.
@@ -75,8 +77,6 @@ Rules:
    - Without pasted details, say the signal rests on posting count and headcount only. Headcount can lag announced layoffs.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```
 Ghost job audit — 2026-12-17 (likelihood, not proof)

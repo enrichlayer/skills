@@ -5,6 +5,8 @@ description: Profile a user-supplied set of candidate profiles for a role and lo
 
 # Talent Pool Map
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 **Reduced scope on v3.** v3 has no person search, so the skill cannot count everyone holding a role in a city or pull a sample itself. It maps a pool the user supplies (profile URLs or a CSV/ATS/CRM export): seniority mix, employer and city concentration, tenure, schools and skills from those profiles, plus headcount, growth and open-posting counts for the top employers from their company profiles. All shares are shares of the supplied list, not of the market.
 
 ## Inputs
@@ -67,8 +69,6 @@ Estimate (defaults, stored copies), quoted as a range:
 Never fabricate signals or fields; small samples are directional — say so. Stamp every claim with `meta.updatedAt`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Per profile (one line each):
 

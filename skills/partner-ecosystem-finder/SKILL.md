@@ -5,6 +5,8 @@ description: Ranks agencies, consultancies, systems integrators, and tech partne
 
 # Partner Ecosystem Finder
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Build a ranked list of channel / SI / agency partners whose profiles and recent posts show they work in your ecosystem.
 
 Reduced scope on v3: job search, filtered company search and employee lists are not available on v3 yet. Candidates come from seed partners' `similarCompanies[]` or a company list the user supplies (names, domains or URLs); ecosystem proof comes from the keyword in profile text, categories, website technologies and recent posts; hiring is shown as `jobs.count` (all open postings, not filtered by keyword, no titles). Contacts are verified only from profile URLs the user supplies.
@@ -72,8 +74,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 6. Stamp every fact with `meta.updatedAt` or the post's `publishedDate`; never fabricate. Report the actual total from the summed `creditCost`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Always show the table. Each keyword post is a linked title with its date, e.g. `[Proud Salesforce Summit partner…](<url>) (2026-12-07)`. Include the Contact column only when `contact_profiles` were supplied; otherwise replace it with one line: `Contacts: not requested (supply profile URLs to verify)`. List unresolved rows and same-domain notes below the table.
 

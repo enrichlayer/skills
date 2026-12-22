@@ -5,6 +5,8 @@ description: Check whether CRM contacts are still at their recorded company, pro
 
 # Contact Job Changes
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Classify each CRM contact as `STILL_THERE`, `PROMOTED`, `TITLE_CHANGED`, `MOVED`, or `UNVERIFIED`, compute the stale rate, and profile movers' new employers.
 
 v3 has no person search yet, so the skill cannot hunt for a contact by name and past company. Each row needs a profile URL, an email on file, or a name plus a confirmed company domain; rows with none of these are reported `UNVERIFIED (needs profile URL)`.
@@ -68,8 +70,6 @@ Guardrails:
 8. **Report.** Sort movers by most recent departure. Include the departure date, the new role's `startDate` (append "(role predates departure)" when it is earlier than the departure date) and each row's `meta.updatedAt`, the estimate and the actual summed `creditCost`. Optional CRM action column, from status only: `MOVED` → update company/title, re-engage at new employer; `PROMOTED`/`TITLE_CHANGED` → update title; `STILL_THERE` → none. Never fabricate signals or fields.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Always emit the markdown table, the New employers block (one line per distinct profiled employer), then the JSON block. Omit the Work email column (and `work_email`) when `find_work_email` is false. With `include_funding` false, the column is "New employer size" and the JSON omits `last_round_type`.
 

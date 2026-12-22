@@ -5,6 +5,8 @@ description: Ranks warm introduction routes into leaders at a target account fro
 
 # Warm Intro Paths
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Reduced scope on v3: there is no employee list, role lookup or person search yet, so the skill cannot pull a target's leaders, search your whole team for shared past employers, or find ex-target employees at your customers. It works on profile URLs the user supplies (target leaders, teammates, customer contacts — from a CRM export, CSV or names they already know), verifies each with one profile call, computes date-verified overlaps, ranks the routes and writes copy-ready double-opt-in asks.
 
 ## Inputs
@@ -79,8 +81,6 @@ There is no credit-balance tool. Quote the stored-copy range (paging included) a
 12. **Evidence rule.** Never quote a leader's `about` verbatim; use `headline` and `experience[]`. Never fabricate signals or fields; stamp every profile with `meta.updatedAt` and show role and school dates as returned.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Warm Intro Paths → Globex (linkedin.com/company/globex) — run 2026-12-15

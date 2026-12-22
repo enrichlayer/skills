@@ -5,6 +5,8 @@ description: Analyze where a company's recent hires came from (feeder companies)
 
 # Talent Flow Report
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Show a company's inbound feeders and outbound destinations from people who joined or left within a date window, verified from each profile's `experience[]`. **Reduced on v3:** v3 has no person search or employee list, so the skill cannot find joiners and leavers by itself. The user supplies the people (profile URLs from an ATS/HRIS export, CRM export, or a list they collected); the skill classifies each one, separates external hires from internal promotions, and aggregates the flows. Headcount context comes from `companySize.employeeCountOverTime` and `headcountGrowthMetrics`.
 
 ## Inputs
@@ -50,8 +52,6 @@ Estimate (default 25 + 25 profiles, stored copies): company 1 + 50 profiles × 1
 Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the experience date.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Feeders:
 

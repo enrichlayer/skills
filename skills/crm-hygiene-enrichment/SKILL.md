@@ -5,6 +5,8 @@ description: Fill gaps in CRM or CSV rows (domain, company name, profile URL) wi
 
 # CRM Hygiene Enrichment
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Deduplicate, enrich, and gap-report CRM/CSV rows with company firmographics, funding, and person profiles. Contact data only on opt-in. Domains and company names resolve to a canonical company URL for free, so duplicate account rows are collapsed before any paid lookup. Person search by name + company is not available on v3 yet: contact rows need a `profile_url`, or the user opts into resolving them through `find_work_emails` (a contact lookup, 2 credits per resolved row).
 
 ## Inputs
@@ -71,8 +73,6 @@ Guardrails:
 Output columns: `canonical_company_url, duplicate_of, domain, company_name, company_profile_url, website, industry, company_size, employee_count, hq_city, hq_country, founded_year, total_funding, last_round_type, last_round_date, first_name, last_name, profile_url, title, location, work_email, work_email_status, status, conflicts, data_updated_at, enriched_at`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## CRM enrichment summary (retrieved 2026-12-15 UTC)

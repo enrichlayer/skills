@@ -5,6 +5,8 @@ description: Score a user-supplied list of people at a target company on move-re
 
 # Tenure Sourcing
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Reduced scope on v3: there is no person search yet, so the skill cannot find a team or filter it by tenure on its own. The user supplies the candidate profile URLs (a list or a CSV/ATS/CRM export); the skill checks each person still holds a role at the target company in the requested function and tenure band, then scores them on tenure and company momentum.
 
 ## Inputs
@@ -57,8 +59,6 @@ Estimate (10 profiles): company 1 + profiles 10 × 1 = **~11 credits** from stor
 Signals are timing heuristics, not intent — label as such. Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the data point's own date.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 First line: "N of M candidates are inside the 42–54 month window." Then the ranked table, then "Outside vest window" (name, title, company tenure).
 

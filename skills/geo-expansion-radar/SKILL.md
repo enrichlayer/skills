@@ -5,6 +5,8 @@ description: Checks a supplied list of companies for expansion into a target cou
 
 # Geo Expansion Radar
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Find companies moving into a target geography where they have no office yet — the moment they need EOR, payroll, local agencies, or space.
 
 **Reduced scope on v3:** v3 has no job search by location, no person search and no employee lists, so the skill cannot find postings in the target geo, count local staff or look up an expansion lead by itself. It checks each company's listed offices, scans its posts for the target place (free), and reports total open postings and headcount growth as context. Geo postings, local staff and leads come only from input the user supplies (a job-board export, profile URLs).
@@ -66,8 +68,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
    Rank in that order (announced always above hiring); within a tier, by count of that tier's post type, then most recent mention, then `annualGrowthRate` (skip when flagged unreliable). Stamp every claim with `meta.updatedAt`, a post's `publishedDate` or the supplied posting date. Sum `creditCost` for the actual total.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Lead with a one-line verdict per company, worded by its strongest class: announced → "Acme — announced entry into London: '<quote>' (`publishedDate`)"; hiring → "Initech — hiring in London, no office listed (may already have staff there): '<quote>' (`publishedDate`)"; otherwise "Globex — incidental mention only". Never write "likely entering" on hiring evidence alone.
 

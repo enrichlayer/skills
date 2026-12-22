@@ -5,6 +5,8 @@ description: Builds a structured single-company Investment Committee brief — v
 
 # IC Memo Builder
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Turn one company into a 15-minute partner-meeting brief using only verified API data: rounds and investors, headcount trajectory, leadership backgrounds, hiring volume, recent posts, and how it compares to three peers.
 
 Reduced scope on v3: finding the founders and leaders of a company (employee list / role lookup) and reading job postings (job search / job descriptions) are not available on v3 yet. The skill profiles the leaders whose profile URLs the user supplies, and reports hiring as the open-posting count `jobs.count` only, without titles or requirements.
@@ -62,8 +64,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditC
 10. Sum `creditCost` across all calls and report it next to the quote. Never invent growth rates, ARR, valuation multiples, leaders, job titles, or thesis claims not present in API responses; label open questions for the partner instead.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 # IC Brief — Acme (acme.example) — as of 2026-12-17

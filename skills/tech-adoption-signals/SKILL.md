@@ -5,6 +5,8 @@ description: Finds honest, evidence-tiered signals that a company uses a given t
 
 # Tech Adoption Signals
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Check a list of accounts for evidence that they use a tool, labeling every match with its evidence tier and confidence instead of claiming a verified install base.
 
 Reduced scope on v3: job search, job postings and employee search are not available on v3 yet, so this skill no longer reads posting descriptions or counts employees who list a tool as a skill. It uses the company profile's `technologies` and `products` lists, the company's posts, and the skills of employee profiles the user supplies.
@@ -68,8 +70,6 @@ Guardrails:
 9. **Dates.** Never fabricate signals or fields; stamp every claim with its date (`publishedDate` for posts, `meta.updatedAt` for profiles).
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Tech Adoption Signals — Snowflake — run 2026-12-15

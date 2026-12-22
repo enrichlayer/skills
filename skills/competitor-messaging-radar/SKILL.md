@@ -5,6 +5,8 @@ description: Compares what 2–6 competitors are saying publicly (dated company 
 
 # Competitor Messaging Radar
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Public posts show how a competitor wants to be seen; hiring shows what they are actually building. This skill puts both side by side so you can spot positioning shifts and the bets they are staffing before they announce them.
 
 **Reduced scope on v3:** job search and job profiles are not available on v3 yet, so the skill cannot list a competitor's open roles or read their job descriptions. It reports the open posting count (`jobs.count`) and headcount trend from the company profile, and finds hiring-backed bets only in job descriptions the user pastes or exports themselves. The messaging side (dated posts, engagement, themes, executive posts) works in full.
@@ -47,8 +49,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 7. Compare: a **hiring-backed bet** is a capability or initiative that appears in user-supplied JDs but not in in-window posts. Cite the JD title and date for every bet. A rising `headcountGrowthMetrics.trend` or a high `jobs.count` is context, not a bet. Never invent roadmap claims.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Competitor Messaging Radar — window 60d — as of 2026-12-16

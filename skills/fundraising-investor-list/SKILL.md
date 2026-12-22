@@ -5,6 +5,8 @@ description: Builds a ranked investor target list by reading who backed 3–15 c
 
 # Fundraising Investor List
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Find the investors most likely to fund you by reading the actual round-by-round `funding.rounds[].investors[]` of comparable startups, and rank them by how often, how recently, and at which stage they backed your comparables.
 
 Finding partners at a firm needs an employee list or role lookup, which v3 does not have yet. The investor ranking and pairing matrix work in full; the partner step only verifies and enriches partner profile URLs the user supplies.
@@ -64,8 +66,6 @@ The confirmation gate is in Step 2.
 7. Never invent check sizes, theses, or portfolio companies that are not in the returned data. Sum `creditCost` across all calls and report it next to the estimate.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Investor Target List — comparables: 10 — run 2026-12-16

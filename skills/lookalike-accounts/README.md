@@ -1,8 +1,9 @@
 # Lookalike Accounts
 
-Give it 3–5 of your best customer domains; get back ranked lookalike companies with the exact reasons each one matched.
+Give it one or more companies you like (3–5 of your best customers works best); get back ranked lookalike companies with the exact reasons each one matched.
 
 ## Example prompts
+- "Find me 10 companies like Acme"
 - "Find lookalikes for my customers acme.example, ledgerly.example, billpath.example"
 - "Our top customers are northfreight.example, cargoly.example, shipwise.example — find 20 similar US companies."
 - "Find accounts like these four domains but exclude ones we already sell to."

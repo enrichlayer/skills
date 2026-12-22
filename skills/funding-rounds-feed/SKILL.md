@@ -5,6 +5,8 @@ description: Builds a dated, round-by-round funding feed — one row per round w
 
 # Funding Rounds Feed
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Turn Enrich Layer company funding records into a deal feed: every row is one funding round (company, stage, amount, date, investors), not one company.
 
 **Reduced scope on v3:** v3 has no filtered company search, so the skill cannot find "every company in US fintech that raised in a window" by itself. It reads round history for companies the user supplies (watchlist, CSV/CRM export) or for the `similarCompanies[]` of seed companies the user names, then filters those rounds by window, country, industry, stage, size, and investor at 0 credits. The feed covers only the companies scanned, never the whole market.
@@ -85,8 +87,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 10. **Sort and stamp.** Sort rows by `announcedDate` descending. Header line — watchlist: "N rounds from M of K watchlist companies"; seeds: "N rounds from M companies (S seeds + C similar companies scanned)", followed by the "Companies scanned" block. Stamp each company with its `meta.updatedAt`; `asOf` is the run date. Offer the next seed batch with its own quote. Never invent round amounts, valuations, lead investors, or round IDs.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Funding Rounds Feed — Seed + Series A, US, 2024-07-01 → 2025-06-30 — watchlist mode — run 2026-12-17

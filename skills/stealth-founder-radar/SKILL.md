@@ -5,6 +5,8 @@ description: Screen a user-supplied list of profile URLs (alumni of chosen feede
 
 # Stealth Founder Radar
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Check alumni of specified feeder companies for recent stealth/founder role starts, with co-founder pairing. Reduced scope: v3 has no person search, so the skill cannot discover alumni on its own. The user supplies the candidate profile URLs (a CSV/CRM export, an alumni list, or URLs they collected); the skill verifies each one and finds the founders among them.
 
 ## Inputs
@@ -56,8 +58,6 @@ Estimate (`radar_size=10`): 10 × 1 = **10 credits** (stored copy), plus up to ~
 Never fabricate signals or fields; never assert a company exists or is funded unless returned. Stamp every claim with `meta.updatedAt`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Name | New Role | New Company URL | Start (YYYY-MM) | City | Prior Feeder Role | Pair Group (basis) | Score | Updated |
 |---|---|---|---|---|---|---|---|---|

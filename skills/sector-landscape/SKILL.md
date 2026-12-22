@@ -5,6 +5,8 @@ description: Map a market sector into 4–6 sub-categories and populate each fro
 
 # Sector Landscape
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Turn a sector phrase and a few seed companies per segment into a structured, sourced market map with logos and funding, ready to share as one HTML file (inline CSS; logos load from Enrich Layer's asset host and need a network connection, with initials as fallback).
 
 **Reduced scope on v3:** Enrich Layer v3 has no filtered company search (by keyword, industry, country or size), so this skill cannot discover a sector's companies from a phrase or count the whole market. The user supplies 1–3 seed companies per sub-category (names, domains, profile URLs or a CSV); the skill verifies them, expands each segment through `similarCompanies[]`, and adds funding and logos.
@@ -57,8 +59,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 Never fabricate companies or fields; stamp every row with `meta.updatedAt`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Per sub-category Markdown table:
 

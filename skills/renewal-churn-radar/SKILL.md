@@ -5,6 +5,8 @@ description: Monitors customer health across a post-sale book with Enrich Layer 
 
 # Renewal Churn Radar
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 One post-sale customer-book monitor for Customer Success and Account Management: churn risks (champion departures, headcount contraction, ownership changes when on file, no open postings) and expansion catalysts (seat growth, new money, a verified new buyer) read from the same calls, so you never pay twice for the same book.
 
 On v3 this is a reduced version: there is no job search, employee list or role lookup yet. Hiring is the total open-posting count on the company profile (`jobs.count`, no titles or departments), and new buyers or execs are checked only from profile URLs the user supplies.
@@ -77,8 +79,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 11. Sort by risk (RED first), then expansion tier. Never fabricate signals or fields; stamp every signal with its API date. Print a credits line listing each paid call with its `creditCost` (e.g. `company 3, champion 1, headcount pages 3, total 7`) next to the estimate, and say whether any call was a live fetch (+9).
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Account | Risk | Expansion | Champion status | Headcount Δ (point dates) | Ownership change | Open postings (as of date) | Recent round (date) | Key evidence (dated) |
 |---|---|---|---|---|---|---|---|---|

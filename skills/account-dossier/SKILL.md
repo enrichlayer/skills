@@ -5,6 +5,8 @@ description: Builds a dated, single-account pre-deal brief covering firmographic
 
 # Account Dossier
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Produce one comprehensive, source-dated brief on a target account so a seller can walk into a deal with verified context.
 
 On v3 the company part runs in full from one profile call. Two steps are not available on v3 yet: finding leaders at the company (no employee list or role search), so the leadership slice uses profile URLs the user supplies; and job search, so open roles are a count (`jobs.count`) without titles, functions or dates.
@@ -60,8 +62,6 @@ Guardrails: there is no credit-balance tool, so quote the estimate (stored copy 
 11. **Report cost.** Sum `creditCost` across all calls and show it next to the estimate.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 # Account Dossier — Acme Corp — run 2026-12-15 (profile updated 2026-12-02)

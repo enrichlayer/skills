@@ -5,6 +5,8 @@ description: Rank a user-supplied or seed-expanded cohort of companies by hiring
 
 # Hiring Demand Map
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 **Reduced scope on v3.** Job search, job listings and job profiles are not available on v3 yet, and neither is filtered company search. This skill therefore cannot count open roles for a keyword in a region, list postings, read applicant counts, or scan job descriptions for pay. What it does instead: for a cohort of companies the user supplies (or that is grown from seed companies via `similarCompanies[]`), it reads each company's total open postings (`jobs.count`, all roles, not filtered by keyword or location), headcount growth, and recent company posts that mention the role keyword alongside hiring language, and ranks the cohort by hiring activity.
 
 To compare a few named peers side by side, use `job-posting-benchmark`; this skill does not duplicate that peer table.
@@ -70,8 +72,6 @@ Guardrails:
 8. **Stamp and report.** Show the run date (UTC) and each company's `meta.updatedAt`. Report the estimate and the actual credit total from summed `creditCost`. Never fabricate listings, counts, titles or salary figures; anything not in a response is "not on file".
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Hiring activity map — keyword "data engineer" (retrieved 2026-12-15 UTC)

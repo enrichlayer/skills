@@ -5,6 +5,8 @@ description: Verify who currently holds a named role (CFO, Head of Security, ...
 
 # Role Holder Finder
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 **Reduced scope on v3:** v3 has no employee list, person search, or role lookup, so this skill cannot discover who holds a role at a company from the company alone. It verifies candidates you supply (profile URLs, names, or a CRM/CSV export): for each company it confirms which candidate currently holds the role, from a company-URL-matched `experience[]` entry, and adds tenure and an optional work email. With no candidates for a company, the row is `needs_candidates`; the skill never guesses a name.
 
 ## Inputs
@@ -54,8 +56,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 10. **Emit:** stamp each row with the profile's `meta.updatedAt`; report the summed `creditCost` next to the estimate. Never fabricate people or fields.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Company | Role | Name | Title (verified) | Profile | Months in role | Method | Work email | As of |
 |---|---|---|---|---|---|---|---|---|

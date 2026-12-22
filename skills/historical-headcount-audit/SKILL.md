@@ -5,6 +5,8 @@ description: Reconstruct a company's headcount around past milestones from its r
 
 # Historical Headcount Audit
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Point-in-time headcount forensics: read the company's recorded headcount series, match each chosen milestone to the nearest recorded point, and flag contractions or growth around funding, M&A or suspected layoffs. Reduced scope on v3: counts come only from the dates in `companySize.employeeCountOverTime` (no count at an arbitrary date), and there is no employee list, so the departure audit only checks profile URLs the user supplies.
 
 ## Inputs
@@ -62,8 +64,6 @@ Guardrails:
 10. **Report.** Stamp each count with its recorded point date and the profile's `meta.updatedAt`. Report `creditCost` total vs estimate. Never fabricate points or fields; a missing series means "not on file".
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Headcount audit — Acme (profile updated 2026-12-10 UTC)

@@ -1,9 +1,11 @@
 ---
 name: lookalike-accounts
-description: Finds and ranks lookalike accounts from 3-5 seed customer domains using free Enrich Layer domain resolution and the seeds' similarCompanies[] overlap (ranked by multi-seed frequency), verifying each finalist with a company profile; filtered firmographic search is not available on v3, so a thin graph is filled from a user-supplied candidate list instead. Use when the user says "find companies like my best customers", "lookalike accounts", or "more accounts like these domains".
+description: Finds and ranks lookalike accounts from 1-5 seed companies (names or domains) using free Enrich Layer domain resolution and the seeds' similarCompanies[] overlap (ranked by multi-seed frequency), verifying each finalist with a company profile; filtered firmographic search is not available on v3, so a thin graph is filled from a user-supplied candidate list instead. Use when the user says "find companies like my best customers", "find me 10 companies like [company]", "lookalike accounts", or "more accounts like these domains".
 ---
 
 # Lookalike Accounts
+
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
 Resolve your best customers, rank the companies their `similarCompanies[]` lists point to most often, verify the finalists with a profile call, and score each with explicit match reasons. Filtered company search (industry, size, country) is not available on v3 yet: when the graph is thin, the skill scores a candidate list you supply instead of searching.
 
@@ -11,7 +13,7 @@ Resolve your best customers, rank the companies their `similarCompanies[]` lists
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `seed_domains` | Yes | — | 3–5 customer domains, e.g. `acme.example`. |
+| `seed_domains` | Yes | — | 1–5 companies as domains or names, e.g. `acme.example`. One is enough ("companies like Acme"); 3–5 give a sharper ranking. |
 | `country` | No | HQ country shared by ≥ 2 seeds (step 6) | Two-letter code; used for scoring only (no search on v3). |
 | `max_results` | No | 15 | 1–25 lookalikes returned; also the number of finalists verified. |
 | `exclude_domains` | No | seeds | Existing customers to drop. |
@@ -35,10 +37,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Workflow
 
-1. Normalise seed domains (lowercase, strip `www.`, protocol, paths) and deduplicate. Require 3–5; with fewer, ask for more before any call.
+1. Normalise seed domains (lowercase, strip `www.`, protocol, paths) and deduplicate. Accept 1–5 and never ask for more seeds before running; with one seed, say once that more seeds sharpen the ranking. A seed given as a company name is resolved the same way as a domain in step 2, keeping the match with that exact name (highest `employeeCount` when several share it).
 2. Resolve each seed: `search_company_logos(q="acme.example")` → keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. If several matches share the exact domain, take the one with the highest `employeeCount` and note the alternative in one line. No exact match → mark "unresolved" and continue. Resolve `exclude_domains` the same way (free) so they can be dropped before any paid call.
 3. Quote the estimate (`S + max_results` credits, stored-copy price, plus the live-fetch worst case) and wait for confirmation (or apply the pre-approved cap rule).
-4. For each resolved seed: `get_company_profile(url=<linkedinUrl>)`. Capture the primary entry of `industries[]`, `specialties[]`, `categories[].name`, `description`, `companySize.range`, `location.country`, `similarCompanies[]`, `meta.updatedAt`. Continue only if ≥ 2 seeds resolved.
+4. For each resolved seed: `get_company_profile(url=<linkedinUrl>)`. Capture the primary entry of `industries[]`, `specialties[]`, `categories[].name`, `description`, `companySize.range`, `location.country`, `similarCompanies[]`, `meta.updatedAt`. Continue if at least one seed resolved. With one resolved seed, every candidate has frequency 1/1, the seed's own specialties count as the shared specialties, and its `location.country` is the seed country.
 5. **Primary engine — similar-company graph.** Collect every `similarCompanies[]` entry across seeds; key by normalized `url` (strip trailing slash and `www.`); count how many seeds list each (multi-seed frequency) and keep its `name`, `industries[]` and `location.rawLocationString` as returned. Drop seeds and excluded URLs. Rank by frequency (desc). Companies listed by ≥ 2 seeds are **strong graph lookalikes**.
 6. Shared traits:
    - Seed industry: most common primary industry.
@@ -58,8 +60,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 10. Never fabricate signals or fields; stamp every row with the profile's `meta.updatedAt`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Default deliverable: the table plus a notes block of at most 5 lines (seed traits, ties/caveats, credits estimated vs used, v3 gaps). Emit JSON or CSV only when asked.
 

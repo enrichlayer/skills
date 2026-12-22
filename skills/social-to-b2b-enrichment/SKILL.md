@@ -5,6 +5,8 @@ description: Turns 1–25 X/Twitter handles or URLs (or Facebook profile URLs) i
 
 # Social-to-B2B Enrichment
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Resolve social handles into professional profiles and their employers, keeping unresolved or pseudonymous handles clearly separate.
 
 ## Inputs
@@ -47,8 +49,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 9. Report missing fields as `not on file`, never `0`. Show dates as returned (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`). Fill every **As of** cell with `meta.updatedAt` from its answer.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 **Resolved B2B Profiles**
 

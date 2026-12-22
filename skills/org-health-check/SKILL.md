@@ -5,6 +5,8 @@ description: Produce an organizational health scorecard for a company — headco
 
 # Org Health Check
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Score a company's organizational health from one dated Enrich Layer company profile: the headcount curve in `companySize.employeeCountOverTime`, funding recency, and the open-posting count, with an opt-in leadership-departure check. v3 has no employee list, so the leadership check covers only leader profile URLs the user supplies and is reported next to the score, not in it.
 
 ## Inputs
@@ -51,8 +53,6 @@ Not available on v3 yet: employee lists and leaver search (the leadership check 
 Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the data point's own date. Any field that is `null` in the JSON must be named "not on file" in the prose.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Metric | Value | Points | As Of |
 |---|---|---|---|

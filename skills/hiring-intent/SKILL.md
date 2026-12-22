@@ -5,6 +5,8 @@ description: Scores a supplied list of accounts for hiring intent from the open-
 
 # Hiring Intent
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Reduced scope: job search and job postings are not available on v3 yet, so this skill cannot list which roles an account has open or read their titles. It scores each account from three real signals instead: `jobs.count` (all open postings on the company profile, not filtered by team), company posts in the window that announce hiring for your buyer team, and headcount growth. Finding the hiring manager needs employee lists or role lookup, which v3 does not have; the skill verifies manager profile URLs you supply instead.
 
 ## Inputs
@@ -64,8 +66,6 @@ Guardrails:
 9. **Date math and evidence.** Post age = run date − `publishedDate`, in days (a `YYYY-MM` date is approximate; say so). Stamp `jobs.count` and growth with the profile's `meta.updatedAt`, and growth also with `lastComputedAt`. Never invent roles, titles, posting dates or managers. Missing fields are "not on file".
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Hiring Intent — <product> — run 2026-12-15

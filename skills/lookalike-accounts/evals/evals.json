@@ -67,5 +67,19 @@
       "Asks for at least 3 seed domains before spending credits",
       "Does not call any paid tool before the seeds are provided"
     ]
+  },
+  {
+    "id": "lookalike-single-seed",
+    "prompt": "Find me 10 companies like Stripe",
+    "expected_tools": [
+      "search_company_logos",
+      "get_company_profile"
+    ],
+    "assertions": [
+      "Runs with the single seed without asking for more seed companies first",
+      "Resolves the company name with search_company_logos and reads its similarCompanies[] from get_company_profile",
+      "Says once that more seeds would sharpen the ranking",
+      "In Claude, puts the 10 companies in a Claude Sheet and gives only a short summary in chat"
+    ]
   }
 ]

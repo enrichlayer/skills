@@ -5,6 +5,8 @@ description: Rank a user-supplied list of candidate profile URLs (or a CSV/ATS e
 
 # Talent Shortlist
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Convert a role brief plus a candidate list into a capped, credit-budgeted shortlist ranked by verified career progression, tenure, and skills, with a CSV tracker and opt-in outreach. The same chain covers alumni verification (school match from `education[]`) and the Advisory / Fractional preset (ex-operators of a feeder company who now hold active advisory or board roles).
 
 **Reduced scope on v3:** v3 has no person search, employee list, or school profile tool, so this skill cannot discover candidates. The user supplies the candidate pool (profile URLs or usernames, a CSV/ATS export, referrals); the skill enriches, verifies, and ranks it. Optional expansion uses `relatedProfiles[]` from the enriched profiles as unverified suggestions.
@@ -90,8 +92,6 @@ For "fractional CFO / advisor from feeder company" requests. Requires `feeder_co
 Never fabricate signals or fields; if a field is missing, record `"not on file"` (and `n/s` for its score component). Stamp every claim with `meta.updatedAt` or the item's own date.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Always deliver the table, a subscores table (one row per candidate, one column per component, `n/s` never shown as 0) and the footer. CSV and JSON only when requested or when the pool is larger than 5.
 

@@ -5,6 +5,8 @@ description: Ranks target accounts by vendor-switch window from dated signals �
 
 # Competitive Displacement Targets
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Rank target accounts by how open they likely are to replacing an incumbent vendor right now, using only dated, verifiable leadership, alumni, and migration signals.
 
 On v3 this is a reduced version: there is no employee list, person search, role lookup or job search yet, so the skill cannot discover new leaders, competitor alumni or job postings on its own. Leaders and alumni come from contact profile URLs the user supplies (CRM or CSV export); migration language comes from the account's own posts, and `jobs.count` is shown as hiring context only.
@@ -60,8 +62,6 @@ Guardrails: there is no credit-balance tool. Quote the estimate (stored copy and
 9. **Explain the window.** One sentence per account citing the signals and their dates. Never fabricate signals, people or postings; stamp every claim with `startDate`, `publishedDate` or `meta.updatedAt`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 If every account scores 0, do not rank: lead with one line saying no signals were found and what was and was not checked, then the table. Every signal cell carries its status (found, none found, not checked, partial).
 

@@ -5,6 +5,8 @@ description: Produces a crisp one-screen, dated brief for an upcoming conversati
 
 # Call Prep Brief
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Give a seller a one-screen, source-dated read on a person and their company, shaped for triage, a pre-call brief, or a discovery plan.
 
 Reduced scope on v3: hiring is reported as the open-posting count on the company profile (`jobs.count`) plus the headcount trend, not as job titles from the past month, because job search is not available on v3 yet. Attendees must be supplied as profile URLs or emails; the skill cannot find people by name and company.
@@ -55,8 +57,6 @@ There is no credit-balance tool. Before more than five paid calls or above 20 cr
 9. **Report cost.** Sum `creditCost` from every call and show it next to the estimate.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Call Brief (pre-call) — Jane Doe, VP Ops @ Acme Corp — meeting 2026-12-16

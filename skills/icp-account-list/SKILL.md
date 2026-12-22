@@ -5,6 +5,8 @@ description: Ranks a user-supplied or seed-expanded list of companies against st
 
 # ICP Account List
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Take a candidate list of companies, check each against the ICP, and rank the matches by 6-month headcount growth and open postings, with funding verified from the company profile. Optionally verify one buyer per account and write a dated outreach draft, pausing for credit approval before each stage.
 
 Reduced scope on v3: filtered company search (by country, industry, size, keywords, founding year) and employee or role search are not available on v3 yet. The skill does not discover accounts or buyers on its own: the user supplies the candidates (company names, domains, profile URLs or a CSV/CRM export) or a few seed companies whose `similarCompanies[]` become candidates, and supplies buyer profile URLs or names for the opt-in buyer stage.
@@ -73,8 +75,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Prices are for a stored copy;
 11. Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the item's own date. Stop when the user declines a stage and return results so far. Report the actual total (summed `creditCost`) next to the estimate.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Rank | Company | Profile URL | HQ | Headcount (latest, date) | 6m growth (from → to dates) | Trend | Open postings | Total funding (USD) | Score | As of |
 |---|---|---|---|---|---|---|---|---|---|---|

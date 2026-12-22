@@ -5,6 +5,8 @@ description: Joins a customer list (a file or pasted text with emails, plus spen
 
 # Best Customer Segments
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Give it the customer list you already have, as a file or pasted straight into the chat. With a spend, plan, or churn column you get a report that shows which kinds of customers are worth the most, which leave, and what your ideal customer profile looks like based on your own data. With emails only it still runs, ranking segments by how many customers and accounts they hold. It works with whatever columns are there and never asks for more.
 
 > **Reading the results:** segments describe patterns in your list, not causes. Small segments are hidden or marked, and every figure shows how many customers it is based on. Analysis is at company level; no person-level data is looked up.
@@ -75,8 +77,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed as numbers
 11. **Build the report.** One HTML file with inline CSS only (no CDN, no external fonts or scripts): header with list size, run date and coverage; headline numbers (customers, accounts, total revenue, overall churn); the best / worst / largest sentences; one horizontal bar chart per dimension (bar = revenue index, with accounts, average revenue and churn beside it); the industry × size table; the ideal customer profile box; and a "How to read this" note (patterns not causes, sample sizes, unresolved share, the oldest `meta.updatedAt` used). HTML-escape all text and include no person-level rows. Stamp the run date. Never invent a figure the export or the API did not provide.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Best Customer Segments — 840 customers, 310 accounts — run 2026-12-18

@@ -5,6 +5,8 @@ description: Qualifies a person-first B2B prospect list with Enrich Layer — ta
 
 # Prospect Search
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 **Reduced scope on v3:** Enrich Layer v3 has no person search yet, so this skill cannot find people by title, location or keywords. It starts from profile URLs the user supplies (a CSV or CRM export, a saved search, a list pasted into chat), verifies that each person still holds the target role, scores their current employer against your ICP, and finds work emails for the top scorers on request. Complements `icp-account-list`, which starts company-first.
 
 ## Inputs
@@ -56,8 +58,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 7. Report the actual credits (summed `creditCost`) next to the estimate, as one consistent figure; if they differ, name the calls that account for the gap. Never fabricate fields.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Source of the list (user-supplied, count received, count verified) and any location filter applied, then:
 

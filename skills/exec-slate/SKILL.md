@@ -5,6 +5,8 @@ description: Rank a user-supplied list of executive candidates (profile URLs or 
 
 # Exec Slate
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Produce a ranked leadership slate where each candidate's claimed scale is checked against the company's `employeeCountOverTime` points nearest their start and end dates. Reduced scope on v3: there is no person search, so the skill does not find candidates. The user supplies the candidate list (profile URLs, or a CSV/ATS export with profile URLs); the skill verifies and ranks it.
 
 ## Inputs
@@ -62,8 +64,6 @@ Optional: each profile's `relatedProfiles[]` (already in the response, no extra 
 Never fabricate signals or fields; stamp every claim with the profile's `meta.updatedAt` and the headcount point dates used.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Rank | Candidate | Current Role | Role Checked | Status | Tenure | Headcount Start → End (point dates) | Growth % | Stage-relevant | Funding Context (in tenure; last round) | Score | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|

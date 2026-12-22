@@ -5,6 +5,8 @@ description: Check a user-supplied list of people from a customer account (CRM e
 
 # Champion Moves
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Reduced scope on v3: v3 has no employee list or person search, so this skill cannot find a customer's alumni on its own. The user supplies the people (profile URLs, emails, or a CRM/CSV export of contacts at the customer account); the skill confirms who left the customer, finds where they went, scores the new employer, and drafts warm angles. To monitor named champions across many accounts, use `contact-job-changes`.
 
 ## Inputs
@@ -65,8 +67,6 @@ Guardrails:
 7. **Report.** Stamp each row with `meta.updatedAt` of the person profile. Report the actual credit total from summed `creditCost` next to the estimate.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Champion moves — Acme alumni (run 2026-12-17; 20 people supplied, lookback 12 months)

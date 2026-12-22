@@ -5,6 +5,8 @@ description: Screens a supplied list of candidate companies (or the similar comp
 
 # PE Add-on Sourcing
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Screen candidate companies for established private businesses with no VC funding on file (or only small rounds) and no acquirer or parent on file, then read whether their workforce has been stable or growing over the last year and look for a long-tenured founder/owner — the profile of a durable, possibly founder-owned buyout or add-on target. Acquisition fields are sparse and PE-owned companies have no VC rounds, so "no funding on file" never proves a company is bootstrapped or independent.
 
 **On v3 this is a screening skill, not a discovery skill.** Filtered company search (industry, country, founding year, size) and employee/role lookup are not available on v3 yet. The skill screens companies the user supplies (names, domains, profile URLs, a CSV/CRM export) or the `similarCompanies[]` of a platform/seed company, applies the filters on each verified profile, and checks owner evidence only on leader profile URLs (or names) the user supplies.
@@ -79,8 +81,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 8. Report the actual credits (sum of `creditCost`) next to the estimate. Never invent revenue, EBITDA, margins, ownership structure, or owners.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Rank | Company | Founded | HQ | Headcount now / 12m ago | Trend | Funding | Acquirer | Ownership evidence |
 |---|---|---|---|---|---|---|---|---|

@@ -5,6 +5,8 @@ description: Finds lookalike decision-makers from 1–3 seed ideal buyers by har
 
 # Lookalike Buyers
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Expand a few proven buyers into a short, verified list of similar decision-makers using the profile co-view graph (`relatedProfiles[]`) instead of a broad people search. Person search is not available on v3 yet, so when the graph comes back empty the skill asks for more seeds rather than searching.
 
 ## Inputs
@@ -56,8 +58,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditC
 Not available on v3 yet: person search. If every seed returns no `relatedProfiles`, the skill says so and asks the user for more seed profile URLs (or a CSV of candidate profile URLs to verify); it does not guess names or run extra paid lookups to fill the pool.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 **Summary:** `V` of `top_n` verified from `S` seeds; title keywords used (given or derived).
 

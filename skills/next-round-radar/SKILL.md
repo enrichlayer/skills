@@ -5,6 +5,8 @@ description: Takes a user-supplied list of startups (names, domains, profile URL
 
 # Next Round Radar
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 This skill ranks companies that are likely to raise soon: their last round is 12–24 months old, they have not raised again since, and they are growing and hiring, so runway pressure is building. **Reduced scope on v3:** v3 has no filtered company search (by country, industry, funding date or amount), so the skill cannot discover candidates on its own. The user supplies the candidate list (names, domains, profile URLs, a CSV/CRM export) or seed companies whose `similarCompanies[]` become candidates; everything after that (round verification, headcount growth, postings, scoring) runs on v3.
 
 ## Inputs
@@ -65,8 +67,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 9. Rank verified, HQ-matched, stage-matched companies by urgency desc. Header line: "Ranked N of M supplied candidates". Footnote excluded rows (ambiguous, HQ outside country, below size floor, stage mismatch, already raised, outside window, unverified, public). Stamp every row with `meta.updatedAt`. Report credits: estimate vs actual summed `creditCost`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Rank | Company | Last round | Announced | Months since | Total raised | Investors (type) | Headcount now / ~6m ago (dates) | 6m growth | Open postings (`jobs.count`) | Urgency | Founder(s) |
 |---|---|---|---|---|---|---|---|---|---|---|---|

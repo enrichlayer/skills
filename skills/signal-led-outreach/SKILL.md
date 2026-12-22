@@ -5,6 +5,8 @@ description: Drafts a concise cold email for one person grounded in a single ver
 
 # Signal-Led Outreach
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Find one real, dated hook for a prospect and write a short email around it — or a clearly labelled role-based fallback when no recent hook exists.
 
 ## Inputs
@@ -47,8 +49,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 11. Never fabricate signals or fields; stamp every claim with its API date, and the profile with `meta.updatedAt`. Report the actual credit total from the summed `creditCost`.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 | Field | Value |
 |---|---|

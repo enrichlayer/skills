@@ -5,6 +5,8 @@ description: Checks up to 25 accounts for dated 30-day buying triggers (funding 
 
 # Account Pulse
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Scan a short account list for verifiable buying triggers from the last 30 days and pair each triggered account with a cited opener.
 
 Reduced on v3: there is no role lookup, employee list or job search yet. The skill does not find a buyer, list recent joiners or leavers, or count postings by function or date. Buyers come from profile URLs the user supplies (from a CRM export or CSV); a supplied buyer who started or left the role inside the window counts as a trigger. Hiring is shown as the current open-posting count (`jobs.count`), which is context, not a dated trigger.
@@ -62,8 +64,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 10. Count function and general triggers separately (qualifying posts up to 3). An account with only irrelevant posts or general launches gets "No verified trigger in window". Rank by function-trigger count, then general-trigger count, then the date of the cited trigger (newest first). Never fabricate signals or fields; stamp every claim with its date.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 Default to the table plus up to 2 note lines per account. The Triggers cell holds only qualifying triggers; negative findings (no funding, irrelevant posts) go in the Funding column or a note. Label each trigger "function" or "general". Per-account notes cover only things that vary by account: window coverage, borderline posts, buyer check, stored-copy age. Emit JSON or CSV only when asked or when there are more than 10 accounts. State credits once, in the footer.
 

@@ -5,6 +5,8 @@ description: Triages an event, webinar, or booth attendee list (5–100 rows) in
 
 # Conference Attendee Prep
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Turn a raw attendee list into a short, ranked meeting plan: who to seek out, who is worth a quick chat, and who to skip — each with a one-line opener backed by a dated, verifiable fact.
 
 ## Inputs
@@ -60,8 +62,6 @@ Worst case per lookup: +9 credits when a profile has to be fetched live (not loo
 8. **Report spend.** Sum `creditCost` across all calls and show it next to the quote.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Conference Attendee Prep — <event> — run 2026-12-17

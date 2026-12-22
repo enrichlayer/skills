@@ -5,6 +5,8 @@ description: Check a user-supplied list of company alumni for warm re-hire ("boo
 
 # Boomerang Hire Finder
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 Start from your own alumni list, verify each alum's departure window and current role from `experience[]`, then check their current employer's headcount trajectory from `companySize.employeeCountOverTime` so recruiters can prioritize warm re-hire candidates whose new company is flat or contracting. Finding alumni without a list (person search) is not available on v3 yet: the skill needs the profile URLs from you.
 
 ## Inputs
@@ -74,8 +76,6 @@ Rules:
 7. **Opt-in contact.** Only if `find_email=true`, for shortlisted alumni: take the employer domain from `domain.resolved` on the employer profile (or `experience[].company.websiteUrl`), then `find_work_emails(full_name="<fullName>", domain="<employer_domain>", limit=3)`. Only `valid` candidates are confirmed; label `catchall` as unconfirmed. Never request `personalEmail` or `phoneNumber` without explicit consent.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```
 Boomerang candidates — acme.example (left 6–36 months ago) — profiles as of <min–max meta.updatedAt>

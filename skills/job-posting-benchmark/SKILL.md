@@ -5,6 +5,8 @@ description: Benchmarks one role across 3–6 peer companies (yours plus 2–5 t
 
 # Job Posting Benchmark
 
+> **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
+
 See how your open role stacks up against the companies you compete with for talent: which requirements are standard versus differentiating, how much each peer is hiring overall, and whether their headcount is growing.
 
 **Reduced scope on v3.** Job search and job profiles are not available on v3 yet, so this skill cannot find peers' postings for a role keyword, count postings per role, or read applicant counts, seniority or employment type from postings. Instead, you paste the job descriptions (yours and the peers'), and the skill adds each company's total open-posting count (`jobs.count`, all roles), headcount trend, and company posts that mention the role.
@@ -46,8 +48,6 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
    3. **Positioning & JD Differentiators** — where peers hire heavily (high `jobs.count`, growing headcount), recommend sharper title, level or requirements to stand out; where the requirement set is narrow or unusual, recommend widening. Ground every recommendation in a supplied JD or a cited company figure.
 
 ## Output Format
-
-> **In Claude:** when the result is a list of rows (companies, people, accounts, rounds), open it as a Claude Sheet in the side panel, one row per result with the columns below, and keep only a short summary in chat. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Where Claude Sheets is not available, use the table below.
 
 ```markdown
 ## Job Posting Benchmark — "Account Executive" — run 2026-12-16
