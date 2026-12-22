@@ -1,6 +1,6 @@
 ---
 name: tech-adoption-signals
-description: Finds honest, evidence-tiered signals that a company uses a given tool or technology from the company profile's detected website technologies and software products, its post archive, and (optionally) skills on employee profiles the user supplies. Use when asked "does X use <tool>", "which accounts run <technology>", "tech adoption signals", or "technographic-style prospecting" for a known account list.
+description: Finds honest, evidence-tiered signals that a company uses a given tool or technology from the company profile's detected website technologies and software products, its post archive, and (optionally) skills on employee profiles the user supplies. Use when asked "does X use [tool]", "which accounts run [technology]", "tech adoption signals", or "technographic-style prospecting" for a known account list.
 ---
 
 # Tech Adoption Signals

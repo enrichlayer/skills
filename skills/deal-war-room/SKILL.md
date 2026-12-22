@@ -1,6 +1,6 @@
 ---
 name: deal-war-room
-description: Build a self-contained, multi-tab HTML deal workspace (Overview, Stakeholders, Relationship Map, Signals, Plays) for one or more target accounts from Enrich Layer company data, stakeholder profile URLs the user supplies, and an optional LinkedIn Connections.csv export. Use when asked to "build a deal room", "war room for this account", "deal workspace for <company>", or "turn this account dossier into a deal room".
+description: Build a self-contained, multi-tab HTML deal workspace (Overview, Stakeholders, Relationship Map, Signals, Plays) for one or more target accounts from Enrich Layer company data, stakeholder profile URLs the user supplies, and an optional LinkedIn Connections.csv export. Use when asked to "build a deal room", "war room for this account", "deal workspace for [company]", or "turn this account dossier into a deal room".
 ---
 
 # Deal War Room

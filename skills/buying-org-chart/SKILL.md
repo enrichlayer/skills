@@ -1,6 +1,6 @@
 ---
 name: buying-org-chart
-description: Builds an inferred buying-committee org chart for one department (or the cross-functional executive team) at a target company from people the user supplies (profile URLs, a CSV/CRM export, or a leaders JSON from a sibling skill), verifying each person's current role and sorting them C-level → VP → Director (Manager tier opt-in), rendered as a Markdown table and a Mermaid tree. Use for "org chart for <team> at <company>", "map the buying committee", "who's in the <function> team", or "reporting lines in <department>".
+description: Builds an inferred buying-committee org chart for one department (or the cross-functional executive team) at a target company from people the user supplies (profile URLs, a CSV/CRM export, or a leaders JSON from a sibling skill), verifying each person's current role and sorting them C-level → VP → Director (Manager tier opt-in), rendered as a Markdown table and a Mermaid tree. Use for "org chart for [team] at [company]", "map the buying committee", "who's in the [function] team", or "reporting lines in [department]".
 ---
 
 # Buying Org Chart

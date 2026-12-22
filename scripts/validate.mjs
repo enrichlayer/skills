@@ -104,6 +104,8 @@ for (const slug of slugs) {
     if (!name || name[1] !== slug) fail(`${slug}: frontmatter name does not match directory`);
     const desc = fm[1].match(/^description:\s*(.*)$/m);
     if (!desc || !desc[1].trim() || desc[1].trim() === '""') fail(`${slug}: frontmatter description empty`);
+    // Claude rejects a plugin whose skill description contains an XML-like tag.
+    if (desc && /<[^<>]*>/.test(desc[1])) fail(`${slug}: frontmatter description contains an XML-like tag (use [placeholder])`);
   }
   for (const h of REQUIRED_HEADINGS) {
     if (!new RegExp(`^${h.replace(/[&]/g, "\\&")}\\s*$`, "m").test(md)) fail(`${slug}: SKILL.md missing heading "${h}"`);

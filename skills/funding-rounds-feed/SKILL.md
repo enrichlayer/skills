@@ -1,6 +1,6 @@
 ---
 name: funding-rounds-feed
-description: Builds a dated, round-by-round funding feed — one row per round with stage, amount, lead flags, and cleaned investor syndicate — for companies the user supplies (URLs, domains, names, or a CSV/CRM export) or for the similar companies of a few seed companies, with 0-credit window, country, industry, stage, round-size, and investor filters plus a most-active-investors rollup. Market-wide discovery by funding date, industry, or location is not available on v3; the user supplies the company list. Use when asked for "funding rounds at these companies", "who in this list raised a Series A between <dates>", "deals that <investor> did in my accounts", or a "funding feed".
+description: Builds a dated, round-by-round funding feed — one row per round with stage, amount, lead flags, and cleaned investor syndicate — for companies the user supplies (URLs, domains, names, or a CSV/CRM export) or for the similar companies of a few seed companies, with 0-credit window, country, industry, stage, round-size, and investor filters plus a most-active-investors rollup. Market-wide discovery by funding date, industry, or location is not available on v3; the user supplies the company list. Use when asked for "funding rounds at these companies", "who in this list raised a Series A between [dates]", "deals that [investor] did in my accounts", or a "funding feed".
 ---
 
 # Funding Rounds Feed

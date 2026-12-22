@@ -1,6 +1,6 @@
 ---
 name: account-dossier
-description: Builds a dated, single-account pre-deal brief covering firmographics, funding, M&A, headcount trend, recent company posts, and open-posting count for up to 4 credits (stored copy; 5–8 for large accounts whose funding rounds overflow), with an opt-in leadership slice and recommended buyer built from leader profile URLs you supply. Use for "account dossier", "account brief", "research this company before the deal", or "everything about <domain>".
+description: Builds a dated, single-account pre-deal brief covering firmographics, funding, M&A, headcount trend, recent company posts, and open-posting count for up to 4 credits (stored copy; 5–8 for large accounts whose funding rounds overflow), with an opt-in leadership slice and recommended buyer built from leader profile URLs you supply. Use for "account dossier", "account brief", "research this company before the deal", or "everything about [domain]".
 ---
 
 # Account Dossier

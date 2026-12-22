@@ -1,6 +1,6 @@
 ---
 name: sector-landscape
-description: Map a market sector into 4–6 sub-categories and populate each from user-supplied seed companies plus their similar companies, with logos and funding from Enrich Layer, delivered as Markdown tables plus a single-file HTML landscape grid (logos load remotely). Use when asked to "map the <sector> landscape", "market map of", or "who are the players in <space>" and the user can name a few companies per segment.
+description: Map a market sector into 4–6 sub-categories and populate each from user-supplied seed companies plus their similar companies, with logos and funding from Enrich Layer, delivered as Markdown tables plus a single-file HTML landscape grid (logos load remotely). Use when asked to "map the [sector] landscape", "market map of", or "who are the players in [space]" and the user can name a few companies per segment.
 ---
 
 # Sector Landscape

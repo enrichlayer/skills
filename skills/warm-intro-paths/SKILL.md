@@ -1,6 +1,6 @@
 ---
 name: warm-intro-paths
-description: Ranks warm introduction routes into leaders at a target account from user-supplied profile URLs — teammates who share (or shared) the target itself or date-verified overlapping employers or schools, and customer contacts who once worked at the target — plus a 0-credit power-map appendix (leader alliances, feeder companies, shared schools), then drafts double-opt-in intro asks. Does not discover leaders, teammates or ex-employees by search (not on v3 yet). Use for "warm intro to <company>", "who on my team knows someone at X", "mutual connections via past jobs", "intro paths", "power map", or "customer intro paths".
+description: Ranks warm introduction routes into leaders at a target account from user-supplied profile URLs — teammates who share (or shared) the target itself or date-verified overlapping employers or schools, and customer contacts who once worked at the target — plus a 0-credit power-map appendix (leader alliances, feeder companies, shared schools), then drafts double-opt-in intro asks. Does not discover leaders, teammates or ex-employees by search (not on v3 yet). Use for "warm intro to [company]", "who on my team knows someone at X", "mutual connections via past jobs", "intro paths", "power map", or "customer intro paths".
 ---
 
 # Warm Intro Paths
