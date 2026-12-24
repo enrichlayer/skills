@@ -35,7 +35,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 - Triage estimate = `unique unknown domains × 1` (or `unknown-domain addresses × 1` with `check_each_address=true`).
 - `enrichlayer_contact_validate` may return a `company` summary (`name`, `industry`, `size`, `hq`); it is often absent, including for well-known domains and non-valid addresses. Use it when present at no extra cost. If absent, follow the Company convention in Output Format; do not call `enrichlayer_company_logo_search` or `enrichlayer_company_enrich` unless `paid_enrichment=company`.
 - Paid enrichment runs **only** on `class="corporate"` rows without `signal="undeliverable"`. Company estimate = `unique corporate domains × 1`; person estimate = `corporate emails × 1`. Worst case adds +9 per profile that must be fetched live. Do not ask for optional sections (`funding`, `extra`, contact sections) unless the user asks for those fields.
-- There is no credit-balance tool. Quote the estimate (triage + enrichment, stored price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits. Report the actual total from the summed `creditCost`.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (triage + enrichment, stored price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits. Report the actual total from the summed `creditCost`.
 - `enrichlayer_work_contact_find` is not used; the signup email is already known.
 
 ## Workflow

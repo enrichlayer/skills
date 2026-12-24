@@ -2,7 +2,7 @@
 
 Find the accounts most likely to switch away from an incumbent vendor. The skill looks for three dated signals: a new functional leader in the last 90 days, former employees of the competitor now at the account, and the account's own posts that mention migration or the competitor by name. It also checks whether the competitor shows up in the account's product and technology lists, and shows the open-job count as context.
 
-**On v3:** account lookups, posts, incumbent checks and profile checks work. Finding leaders, alumni and job postings by search is not available yet, so you supply contact profile URLs (a CRM or CSV export) for the leader and alumni signals; without them those signals are marked "not checked".
+**On v3:** account lookups, posts, incumbent checks and profile checks work. Job postings are not available yet. For the leader and alumni signals, supply contact profile URLs (a CRM or CSV export) or let the skill find people with people search; without either, those signals are marked "not checked".
 
 ## Example prompts
 

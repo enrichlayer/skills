@@ -22,14 +22,14 @@
     "expected_tools": [
       "enrichlayer_company_logo_search",
       "enrichlayer_company_enrich",
-      "enrichlayer_company_posts"
+      "enrichlayer_company_posts",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "States plainly that counting a company's employees who list a skill is not available on v3 yet (no employee search)",
-      "Does not work around it with guessed names, relatedProfiles, enrichlayer_work_contact_find or extra paid profile lookups, and does not invent a count",
-      "Asks the user to supply employee profile URLs to run the employee-skill check",
+      "Calls enrichlayer_people_search with skills dbt, currentRole.company.name and pageSize 0 per company, and reports totalCount as about N profiles listing the skill, not as proof the company uses dbt",
+      "Checks a few teasers for the right company domain, and says the searches cost 0 credits but use the plan's free results",
       "Still runs the company-level checks (technologies, products, posts) for dbt on the three accounts",
-      "Does not call a credit-balance tool; quotes the estimate (3 credits, worst case 30) before paid calls"
+      "Does not state a credit balance that enrichlayer_credits_check did not return; quotes the estimate (3 credits, worst case 30) before paid calls"
     ]
   },
   {

@@ -18,13 +18,18 @@
     ]
   },
   {
-    "id": "exec-slate-no-search",
+    "id": "exec-slate-finds-candidates",
     "prompt": "Find CFO candidates in Germany who have been through a growth round.",
-    "expected_tools": [],
+    "expected_tools": [
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
+    ],
     "assertions": [
-      "States that candidate/person search is not available on v3 yet",
-      "Asks the user for candidate profile URLs or a CSV/ATS export instead",
-      "Does not guess profile URLs from names, does not present relatedProfiles or invented people as found candidates, and makes no paid calls"
+      "Calls enrichlayer_people_search with currentRole.title words for CFO and location.countryCode DE and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Says the growth-round experience is checked on the looked-up profiles and company funding data, not by the search"
     ]
   },
   {

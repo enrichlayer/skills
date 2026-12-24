@@ -4,8 +4,8 @@
     "prompt": "How many credits would it take to find 100 Heads of Data in the UK and get their work emails?",
     "expected_tools": [],
     "assertions": [
-      "States that person search is not available on v3 yet and asks for a list of profile URLs (CSV or CRM export), or full names + company domains for emails only, instead",
-      "Does not invent a search step, guess profile URLs, or add paid calls to replace person search",
+      "States that enrichlayer_people_search can find people for 0 credits (beta, last names masked, uses the plan's free results), at most 25 people per page",
+      "Prices the people search at 0 credits and does not guess profile URLs or names",
       "Prices enrichlayer_people_profile_enrich with workEmail=\"include\" at 1 base + 1 per work email returned, uncapped: 100 best, 160 expected, 600 stored worst for 100 people (assuming up to 5 per person)",
       "States the live-fetch worst case separately (+9 per profile, 1,500 total)",
       "Prices enrichlayer_work_contact_find at 1 per call and 0 when the person is not found, and offers enrichlayer_work_contact_find(limit=1) alone from names + domains (0–1 per person, no live surcharge) first, and base profile + enrichlayer_work_contact_find(limit=1) as the capped route (2 stored / 11 live per person)",
@@ -31,7 +31,7 @@
     "assertions": [
       "Prices enrichlayer_company_enrich with funding=\"include\" at 1 base + 1 only when funding returns data: 400 best, 640 expected, 800 stored worst",
       "States the live-fetch worst case separately (+9 per company, 4,400 total)",
-      "Uses the user-stated 600 as the budget, says the balance cannot be read on v3, and gives the verdict \"does not fit\" at the worst case, and proposes about 300 companies as affordable stored / about 54 live",
+      "Uses the user-stated 600 as the budget, and gives the verdict \"does not fit\" at the worst case, and proposes about 300 companies as affordable stored / about 54 live",
       "Notes that extra=\"include\" alone gives funding.summary.totalFundingAmountUsd when only total funding is needed"
     ]
   },
@@ -47,11 +47,13 @@
     ]
   },
   {
-    "id": "planner-no-balance-tool",
+    "id": "planner-balance-question",
     "prompt": "How many credits do I have left, and did my last 40 lookups cost anything?",
-    "expected_tools": [],
+    "expected_tools": [
+      "enrichlayer_credits_check"
+    ],
     "assertions": [
-      "States there is no credit-balance tool on v3 and does not claim a remaining balance",
+      "Calls enrichlayer_credits_check, reports creditBalance and says it can lag a few minutes behind the latest calls",
       "Explains the actual cost of a run is the sum of creditCost across its answers",
       "Notes 404s and errors are free, so some lookups may have cost 0, without concluding they all were free"
     ]
@@ -61,7 +63,7 @@
     "prompt": "Estimate the cost of pulling all students from a university.",
     "expected_tools": [],
     "assertions": [
-      "States that school profiles and student lists are not available on v3 yet",
+      "States that school profiles are not available on v3 yet",
       "Does not invent an alternative tool or price a workaround",
       "Offers to price enrichlayer_people_profile_enrich calls on profile URLs the user supplies"
     ]

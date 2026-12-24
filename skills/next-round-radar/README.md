@@ -2,7 +2,7 @@
 
 Find which startups on your list are likely to raise soon. You give it the companies (names, domains, profile URLs, a CSV/CRM export) or a few seed companies whose similar companies become candidates. For each one it checks the funding record to confirm the last round closed 12–24 months ago at the stage you asked for and that nothing came after it, then scores runway pressure from 6-month headcount growth and the number of open postings on the company profile (each scored 0–2, shown openly). Companies headquartered outside your country, at a different stage, or already re-funded are excluded and listed in a footnote; duplicate round records are collapsed. Founder checks and work emails are opt-in for founder profiles you supply.
 
-**On v3:** round verification, headcount growth, open-posting counts and scoring work fully. Finding candidates by funding date, stage, country or industry is not available on v3 yet, so you supply the list (or seed companies); founders are not discovered, only checked from URLs you supply; postings are a count only, with no titles or dates.
+**On v3:** round verification, headcount growth, open-posting counts and scoring work fully. Finding candidates by funding date, stage, country or industry is not available on v3 yet, so you supply the list (or seed companies); founders come from URLs you supply or from people search; postings are a count only, with no titles or dates.
 
 ## Example prompts
 - "Next round radar on this CSV of US fintech companies: which raised a Series A 12–24 months ago and haven't raised since?"

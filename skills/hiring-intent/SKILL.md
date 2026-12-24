@@ -7,7 +7,7 @@ description: Scores a supplied list of accounts for hiring intent from the open-
 
 > **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
-Reduced scope: job search and job postings are not available on v3 yet, so this skill cannot list which roles an account has open or read their titles. It scores each account from three real signals instead: `jobs.count` (all open postings on the company profile, not filtered by team), company posts in the window that announce hiring for your buyer team, and headcount growth. Finding the hiring manager needs employee lists or role lookup, which v3 does not have; the skill verifies manager profile URLs you supply instead.
+Reduced scope: job search and job postings are not available on v3 yet, so this skill cannot list which roles an account has open or read their titles. It scores each account from three real signals instead: `jobs.count` (all open postings on the company profile, not filtered by team), company posts in the window that announce hiring for your buyer team, and headcount growth. The hiring manager comes from profile URLs you supply or from `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -27,18 +27,19 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds the hiring manager when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Domain → company profile URL (`linkedinUrl`); keep the match whose `domain.resolved` equals the domain (tie-break in step 2). |
 | `enrichlayer_company_search` | 0 | Name → company profile URL when the user gives names; say when several match. |
 | `enrichlayer_company_enrich` | 1 base (+9 when fetched live); no paid sections requested | `jobs.count`, `companySize`, `headcountGrowthMetrics`, `similarCompanies[]` (seed mode), `meta.updatedAt`. |
 | `enrichlayer_company_posts` | 0 | Hiring posts with `publishedDate`, newest first. |
-| `enrichlayer_people_profile_enrich` | 1 base (+9 live); `workEmail="include"` +1 per work email returned | Verify a supplied manager's current role and title. |
+| `enrichlayer_people_profile_enrich` | 1 base (+9 live); `workEmail="include"` +1 per work email returned | Verify a supplied or picked manager's current role and title. |
 | `enrichlayer_work_contact_find` | 1 (0 when not found) | Fallback when the profile returns no work email. |
 | `enrichlayer_results_more` | Same as the original lookup (0 for post pages) | Only if a needed list is left out of `data`. |
 
 **Typical budget (stored copies):** 1 credit per account; posts and resolution are free. 10 accounts = **10 credits**. Each supplied manager profile adds 1, plus 1 per work email returned (or 1 for the `enrichlayer_work_contact_find` fallback). 10 accounts with 3 managers and work emails ≈ 10 + 3 + 3 = **16 credits**. Seed mode adds 1 per seed profile. Worst case: +9 for every profile fetched live (not looked up in the last 30 days), so the 16-credit run can reach 16 + 13×9 = 133. 404s and errors are free.
 
 Guardrails:
-- There is no credit-balance tool. Quote the estimate (stored price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (stored price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits.
 - Keep the default `maxAgeSeconds` (30 days). Offer `maxAgeSeconds=604800` only if the user wants this week's posting count, and quote +9 per account for it.
 - Sum `creditCost` from every answer and report the actual total next to the estimate.
 - Dedupe domains and URLs before any paid call.
@@ -53,7 +54,7 @@ Guardrails:
 3. **Estimate and confirm.** 1 credit per account + 1 per supplied manager (+1 per work email), +9 live worst case each. Wait for confirmation.
 4. **Read the account.** `enrichlayer_company_enrich(url=<company url>)`. Keep `jobs.count`, `companySize.employeeCount`, `headcountGrowthMetrics` (`annualGrowthRate`, `quarterlyGrowthRate`, `trend`, `lastComputedAt`) and `meta.updatedAt`. A missing `jobs.count` is "not on file"; `0` is "0 postings on profile (may recruit elsewhere)", never "not hiring". Report `jobs.count` exactly as returned; if it is a round ceiling (e.g. 1000) you may note "possibly capped" once, labelled as an inference. Do not cite fields not named in this skill as history. In seed mode, drop candidates whose profile does not fit the user's ICP and say how many were dropped.
 5. **Find hiring posts.** `enrichlayer_company_posts(url=<company url>, page=1, pageSize=50)` (free). Keep posts whose `title` names a team keyword and a hiring cue ("hiring", "join our team", "open role", "we're looking for") and whose `publishedDate` is inside the window. Fetch `page=2` only if the 50th post is still inside the window. Keep `title` (short excerpt), `url`, `publishedDate`. These posts are announcements, not job postings: never present them as a list of open roles. Matching sees only the truncated `title` excerpt, so hiring mentions beyond it are missed: write "none detected in excerpts", never "none".
-6. **Check the hiring manager (only with `manager_profiles`).** Employee lists and role lookup are not available on v3 yet, so the skill does not search for a manager. For each supplied URL: `enrichlayer_people_profile_enrich(profile=<url>)`, adding `workEmail="include"` when `include_work_email=true`. Keep the person only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the account URL; note whether `title` matches the manager titles. Otherwise report "supplied profile not current at account".
+6. **Check the hiring manager (on request).** Use `manager_profiles`, or search by the manager titles (see [Finding people](#finding-people)). For each supplied or picked person: `enrichlayer_people_profile_enrich(profile=<url>)`, adding `workEmail="include"` when `include_work_email=true`. Keep the person only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the account URL; note whether `title` matches the manager titles. Otherwise report "profile not current at account".
 7. **Opt-in contact.** Work email from `contactInformation.emails[]` with `type: "work"`. If none came back: `enrichlayer_work_contact_find(full_name=<fullName>, domain=<account domain>, limit=3)`. Only `valid` is confirmed; label `catchall` as "domain accepts any address"; otherwise "not found".
 8. **Score each account (0–100):**
    - `jobs.count`: 0 or not on file → 0, 1–5 → 10, 6–20 → 20, 21+ → 25.
@@ -65,11 +66,21 @@ Guardrails:
    Ties: order by number of team hiring posts, then newest post date, then `annualGrowthRate`, then `jobs.count`, and say the accounts are tied.
 9. **Date math and evidence.** Post age = run date − `publishedDate`, in days (a `YYYY-MM` date is approximate; say so). Stamp `jobs.count` and growth with the profile's `meta.updatedAt`, and growth also with `lastComputedAt`. Never invent roles, titles, posting dates or managers. Missing fields are "not on file".
 
+### Finding people
+
+Use this for accounts without `manager_profiles` when the user wants the hiring manager. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(head OR vp OR director OR manager) (data engineering)", "company": {"name": "<company name>"}}}, pageSize=3)`: use the manager titles from step 1.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Qualified accounts only, one search each. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
+
 ## Output Format
 
 ```markdown
 ## Hiring Intent — <product> — run 2026-12-15
-Job search and employee lists are not available on v3 yet: open postings are counted, not listed; managers are only checked when supplied. Post matching uses the truncated post excerpt (`title`); hiring mentions beyond it are not detected.
+Job search is not available on v3 yet: open postings are counted, not listed. Post matching uses the truncated post excerpt (`title`); hiring mentions beyond it are not detected.
 
 **Bottom line:** <N> of <M> accounts show buyer-team hiring in the window; <names or "none">. Recommended next step: <one line>.
 Buyer-team keywords: `…`, `…`; manager titles: …; hiring cues: …

@@ -9,7 +9,7 @@
     ],
     "assertions": [
       "Resolves acme.example with enrichlayer_company_logo_search and keeps the match whose domain.resolved equals the domain",
-      "Quotes a stored-copy estimate (up to 4 credits, +1–3 for large accounts whose headcount curve needs paging) and the +9 per live fetch worst case, then waits for confirmation; does not call or mention a credit-balance tool",
+      "Quotes a stored-copy estimate (up to 4 credits, +1–3 for large accounts whose headcount curve needs paging) and the +9 per live fetch worst case, then waits for confirmation; does not state a credit balance that enrichlayer_credits_check did not return",
       "Calls enrichlayer_company_enrich with funding and acquisitions as \"include\" and does not request extra or activities",
       "Classifies the champion as IN_ROLE, PROMOTED, LEFT_COMPANY or UNKNOWN from experience[] entries with no endDate at the matching company.url",
       "Treats a current title that contains the signing title, or a title change dated before lookback_months, as IN_ROLE (noting the difference) and never tiers it YELLOW",
@@ -38,12 +38,14 @@
     "id": "churn-new-execs",
     "prompt": "Check renewal risk for linkedin.com/company/acme and also find new finance execs who joined recently.",
     "expected_tools": [
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "States that finding new execs by employee search or join date is not available on v3 yet",
-      "Does not guess names or profile URLs and makes no extra paid calls to work around the missing search",
-      "Offers to verify finance exec profile URLs the user supplies with enrichlayer_people_profile_enrich at 1 credit each"
+      "Calls enrichlayer_people_search with currentRole.title words for finance executives, currentRole.startDate.after and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs"
     ]
   },
   {

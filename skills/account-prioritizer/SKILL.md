@@ -34,7 +34,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 - `jobs.count` and `headcountGrowthMetrics` come in the base profile. Long headcount series (large or old companies) are left out of `data` and listed in `more`; reading them takes paid `enrichlayer_results_more` pages, each charged like the lookup, and pages run oldest first, so the recent points are on the last page.
 - Estimate ≈ **2 credits per account, plus about 2 per account whose series is paged** (25 accounts: 50 stored, up to 100 if every series is paged). Worst case +9 per account that must be fetched live. Quote the estimate and wait for confirmation before any batch over 20 credits or more than five paid calls.
-- No credit-balance tool exists: never claim to know the remaining balance. Sum `creditCost` from every answer and report the actual total next to the estimate.
+- `enrichlayer_credits_check` reads the remaining balance for free; never state a balance you have not read with it. Sum `creditCost` from every answer and report the actual total next to the estimate.
 - Domain resolution, misses and 404s are free. Still dedupe and validate domains first and skip free-mail domains (gmail.com etc.).
 
 ## Workflow

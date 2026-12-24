@@ -9,7 +9,7 @@ description: Ranks agencies, consultancies, systems integrators, and tech partne
 
 Build a ranked list of channel / SI / agency partners whose profiles and recent posts show they work in your ecosystem.
 
-Reduced scope on v3: job search, filtered company search and employee lists are not available on v3 yet. Candidates come from seed partners' `similarCompanies[]` or a company list the user supplies (names, domains or URLs); ecosystem proof comes from the keyword in profile text, categories, website technologies and recent posts; hiring is shown as `jobs.count` (all open postings, not filtered by keyword, no titles). Contacts are verified only from profile URLs the user supplies.
+Reduced scope on v3: job search and filtered company search are not available on v3 yet. Candidates come from seed partners' `similarCompanies[]` or a company list the user supplies (names, domains or URLs); ecosystem proof comes from the keyword in profile text, categories, website technologies and recent posts; hiring is shown as `jobs.count` (all open postings, not filtered by keyword, no titles). Contacts come from profile URLs the user supplies or from `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -31,6 +31,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 | Step | Tool | Credits |
 |---|---|---|
+| Find people | `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results |
 | 2 | `enrichlayer_company_search(q=...)` / `enrichlayer_company_logo_search(q=...)` to resolve user-supplied names or domains | 0 |
 | 2 | `enrichlayer_company_enrich(url=..., activities="include")` per seed | 1 per seed |
 | 3 | `enrichlayer_company_enrich(url=..., activities="include")` per candidate | 1 per candidate |
@@ -42,7 +43,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 - `activities` is free; no paid sections are requested. 404s and errors are free.
 - Example: 2 seeds + 10 candidates, no contacts = `2 + 10` = **12 credits** from stored copies (~1 per partner). Worst case if every profile is fetched live: +9 each = **120 credits**.
 - User-supplied list of 10 companies = **10 credits** (worst case 100). Contacts add 1 each, up to 3 with email lookup.
-- There is no credit-balance tool. Quote the estimate and wait for confirmation before more than five paid calls or above 20 credits.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate and wait for confirmation before more than five paid calls or above 20 credits.
 
 ## Workflow
 
@@ -70,8 +71,18 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
      | 6 | None — `no ecosystem evidence on file` | None |
 
      An alias-only hit counts one tier lower than the same exact-keyword hit. Within a tier, order by latest matching post date, then `jobs.count`.
-5. **Opt-in contacts:** employee lists and role lookup are not available on v3 yet, so the skill does not search for Partnerships/Alliances people. If the user supplies `contact_profiles`, confirm cost, then `enrichlayer_people_profile_enrich(profile="<url>")` (add `workEmail="include"` when `find_email=true`). Keep only people with an `experience[]` entry with no `endDate` whose normalized `company.url` equals the partner URL. Never quote `about`. If no work email comes back, `enrichlayer_work_contact_find(full_name="<fullName>", domain="<partner domain>", limit=3)`; only `valid` is confirmed, `catchall` is labelled as such. Without supplied URLs, report `contacts: not available on v3 yet — supply profile URLs`.
+5. **Opt-in contacts:** use `contact_profiles`, or search for Partnerships/Alliances people (see [Finding people](#finding-people)). Confirm cost, then `enrichlayer_people_profile_enrich(profile="<url>")` (add `workEmail="include"` when `find_email=true`). Keep only people with an `experience[]` entry with no `endDate` whose normalized `company.url` equals the partner URL. Never quote `about`. If no work email comes back, `enrichlayer_work_contact_find(full_name="<fullName>", domain="<partner domain>", limit=3)`; only `valid` is confirmed, `catchall` is labelled as such. When none are found or picked, report `contacts: none`.
 6. Stamp every fact with `meta.updatedAt` or the post's `publishedDate`; never fabricate. Report the actual total from the summed `creditCost`.
+
+### Finding people
+
+Use this for the opt-in contact step when no `contact_profiles` were supplied. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(partnerships OR alliances OR (channel manager))", "company": {"name": "<company name>"}}}, pageSize=3)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Top-ranked partners only, one search each. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -83,7 +94,7 @@ Always show the table. Each keyword post is a linked title with its date, e.g. `
 Emit the JSON only when the user asks for an export or the input was a CSV/CRM file:
 
 ```json
-{"ecosystem_keyword": "", "partners": [{"name": "", "url": "", "websiteUrl": "", "companySize": {"range": [0, 0]}, "country": "", "source": "list|similar:<seed>", "hq_note": "", "evidence_tier": "Strong|Moderate|Weak|None", "evidence": {"profile_text": [], "technologies": [], "keyword_posts": [{"title": "", "url": "", "publishedDate": "YYYY-MM-DD"}]}, "jobs_count": "N|not on file", "contacts": [{"fullName": "", "jobTitle": "", "profile_url": "", "work_email": {"status": "not_requested|valid|catchall|not_found", "value": null}}], "as_of": "<meta.updatedAt>"}], "not_available_on_v3": ["keyword job search", "filtered company search", "employee list"], "credits_estimated": 0, "credits_used": 0}
+{"ecosystem_keyword": "", "partners": [{"name": "", "url": "", "websiteUrl": "", "companySize": {"range": [0, 0]}, "country": "", "source": "list|similar:<seed>", "hq_note": "", "evidence_tier": "Strong|Moderate|Weak|None", "evidence": {"profile_text": [], "technologies": [], "keyword_posts": [{"title": "", "url": "", "publishedDate": "YYYY-MM-DD"}]}, "jobs_count": "N|not on file", "contacts": [{"fullName": "", "jobTitle": "", "profile_url": "", "work_email": {"status": "not_requested|valid|catchall|not_found", "value": null}}], "as_of": "<meta.updatedAt>"}], "not_available_on_v3": ["keyword job search", "filtered company search"], "credits_estimated": 0, "credits_used": 0}
 ```
 
 ## Error Handling
@@ -100,5 +111,5 @@ Emit the JSON only when the user asks for an export or the input was a CSV/CRM f
 | Only filters given, no seeds or list | Say filtered company search is not available on v3 yet; ask for seeds or a company list. |
 | All rows dropped by HQ or size filter | Report the counts; suggest other seeds or a wider list. |
 | `jobs.count` 0 or missing | `0 open jobs listed (may recruit elsewhere)` or `not on file`; rank lower, do not drop. |
-| No supplied contact passes the current-role check | Report `no current partnerships contact in supplied URLs`. |
+| No contact passes the current-role check | Report `no current partnerships contact among the people checked`. |
 | Email candidate `catchall` / not found | Label `catchall (unconfirmed)` / `not_found`; never guess addresses. |

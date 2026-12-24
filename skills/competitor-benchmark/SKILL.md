@@ -1,6 +1,6 @@
 ---
 name: competitor-benchmark
-description: Benchmark your company against 3–5 competitors on funding, M&A, headcount growth (6m/12m from the stored headcount series) and open postings on the company profile, using Enrich Layer; a senior-hire check is opt-in and runs only on profile URLs you supply. Use when asked to "benchmark us against competitors", "compare these companies side by side", or "how fast are our rivals growing".
+description: Benchmark your company against 3–5 competitors on funding, M&A, headcount growth (6m/12m from the stored headcount series) and open postings on the company profile, using Enrich Layer; a senior-hire check is opt-in. Use when asked to "benchmark us against competitors", "compare these companies side by side", or "how fast are our rivals growing".
 ---
 
 # Competitor Benchmark
@@ -9,7 +9,7 @@ description: Benchmark your company against 3–5 competitors on funding, M&A, h
 
 Produce a dated, side-by-side comparison matrix of your company and 3–5 competitors, followed by evidence-backed findings.
 
-On v3, employee lists and job search are not available yet. Hiring velocity uses `jobs.count` (open postings on the company profile now, not a past-month window), and the senior-hire row only covers profile URLs the user supplies; the skill does not discover hires on its own.
+Job search is not available on v3 yet. Hiring velocity uses `jobs.count` (open postings on the company profile now, not a past-month window), and the opt-in senior-hire row covers profile URLs the user supplies or people found with `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -18,7 +18,7 @@ On v3, employee lists and job search are not available yet. Hiring velocity uses
 | Your domain | Yes | — | e.g. `acme.example` |
 | Competitor domains | Yes | — | 3–5 domains or company profile URLs |
 | `include_ma` | No | `false` | Adds `acquisitions` and `exits` sections (+1 each per company, only when the section returns data) |
-| `include_senior_hires` | No | `false` | Opt-in. Needs user-supplied person profile URLs (e.g. from a CRM export or press releases) of suspected recent senior hires per company. Employee lists are not available on v3 yet, so the skill does not find hires itself |
+| `include_senior_hires` | No | `false` | Opt-in. Uses person profile URLs the user supplies (e.g. from a CRM export or press releases), or searches for recent senior hires (see [Finding people](#finding-people)) |
 | Senior-hire profile URLs | Only with `include_senior_hires=true` | — | Up to 10 per company; 1 credit each |
 
 ## Tools & Credit Budget
@@ -27,18 +27,19 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Params used | Cost per company (stored copy) |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | Finds recent senior hires when none are supplied (teasers only) | 0; each person returned uses one of the plan's free results |
 | `enrichlayer_company_logo_search` | `q=<domain>` | 0 — skip if a URL is given |
 | `enrichlayer_company_search` | `q=<name>` (only if the logo search has no exact domain match) | 0 |
 | `enrichlayer_company_enrich` | `url`, `funding="include"`, `extra="include"` (+ `acquisitions="include"`, `exits="include"` only when `include_ma=true`). No `activities`: it bloats the answer and pushes the headcount series into `more` | 1 base + 1 `funding` + 1 `extra` (each only when non-empty) = ≤ 3 (≤ 5 with `include_ma`) |
 | `enrichlayer_company_posts` | `url`, `page=1`, `pageSize=1` (latest post) | 0 |
 | `enrichlayer_results_more` | `cursor` from `more` for `employeeCountOverTime` (or another list the matrix needs) | Same as the lookup: ≤ 3 (≤ 5 with `include_ma`) |
-| `enrichlayer_people_profile_enrich` (opt-in `include_senior_hires=true` only) | `profile=<user-supplied URL>` | 1 per profile |
+| `enrichlayer_people_profile_enrich` (opt-in `include_senior_hires=true` only) | `profile=<user-supplied URL>` or `personId=<from search>` | 1 per profile |
 
 `headcountGrowthMetrics`, `jobs.count` and `affiliatedCompanies[]` are in the base profile. `companySize.employeeCountOverTime[]` is too, unless the answer exceeds 24 KB (large `funding.rounds[]`), in which case it is listed in `more` and costs a paid `enrichlayer_results_more`.
 
 **Estimate (default core matrix):** ≤ **3 credits per company** from stored copies, ≤ **6** if the headcount series needs `enrichlayer_results_more` (≤ 5 / ≤ 10 with `include_ma=true`) → **≤ 15–30 credits for 5 companies** (≤ 25–50 with M&A). Worst case: +9 per company whose profile must be fetched live, and an `enrichlayer_results_more` page is charged like that lookup → ≤ 24 per company (≤ 28 with M&A). Opt-in senior hires add 1 per supplied profile URL (+9 each if fetched live); quote it separately. 404s and errors are free.
 
-- There is no credit-balance tool. Quote the estimate (stored-copy total and live-fetch worst case) and wait for confirmation before the paid calls; never claim to know the remaining balance.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (stored-copy total and live-fetch worst case) and wait for confirmation before the paid calls; never state a balance you have not read with `enrichlayer_credits_check`.
 - Report the actual total from the summed `creditCost` next to the estimate.
 
 ## Workflow
@@ -56,11 +57,21 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 7. Headcount growth from `companySize.employeeCountOverTime[]`: take the latest point as "now" and the points nearest `d6` and `d12`; show each point's own date and never interpolate. Growth% = (now − then)/then × 100, one decimal. If no point lies within 45 days of the target date, or then is 0/missing, growth is null with "no data point near d6/d12". Show `headcountGrowthMetrics.quarterlyGrowthRate`, `annualGrowthRate` and `trend` (with `lastComputedAt`) as a cross-check, not a substitute.
 8. Hiring: report `jobs.count` as open postings on the company profile as of `meta.updatedAt`, bucketed `0` / `1–9` / `10+` for scoring. It has no titles, locations or posting dates, so it is not a past-month rate. Missing → "not on file"; 0 → "none listed on the profile; may recruit elsewhere". Job search by window or title is not available on v3 yet.
    **M&A rendering (`include_ma=true` only):** an empty or missing `acquisitions.acquired` shows "not on file", never `0`. `acquisitions.acquiredBy` is a single object (never iterate it). `affiliatedCompanies[]`: drop `/showcase/` URLs, label the rest with `relationship` or "declared affiliate (unverified ownership)".
-9. Senior hires (opt-in `include_senior_hires=true` only): employee lists and role search are not available on v3 yet, so this step runs only on profile URLs the user supplies; if none are given, say so and leave the row "not run". For each URL: `enrichlayer_people_profile_enrich(profile=...)`. Keep the person only if `experience[]` has an entry with no `endDate` whose `company.url` matches the target company URL (normalize trailing slash and `www.`), and a senior `seniority` or `isDecisionMaker: true`. Count those whose `startDate` falls after `d6` (year-only dates are approximate). Label the row "N of M supplied profiles", never a company-wide count. Do not guess names or URLs and do not use `relatedProfiles[]` to fill the list.
+9. Senior hires (opt-in `include_senior_hires=true` only): use the profile URLs the user supplies, or find recent senior hires (see [Finding people](#finding-people)). For each supplied or picked person: `enrichlayer_people_profile_enrich(profile=...)`. Keep the person only if `experience[]` has an entry with no `endDate` whose `company.url` matches the target company URL (normalize trailing slash and `www.`), and a senior `seniority` or `isDecisionMaker: true`. Count those whose `startDate` falls after `d6` (year-only dates are approximate). Label the row "N of M checked profiles", never a company-wide count. Do not guess names or URLs and do not use `relatedProfiles[]` to fill the list.
 10. Score each company 0–100 (accepted and flagged matches; not unconfirmed ones). Default: growth 6m (35), growth 12m (25), posting bucket (20: `0` → 0, `1–9` → 10, `10+` → 20), funding recency ≤ 18 months from `funding.summary.lastRoundDate` (20). With `include_senior_hires=true` and URLs supplied for every company: growth 6m (30), growth 12m (20), posting bucket (20), senior hires in 6m (15), funding recency (15); otherwise use the default weights. Normalize growth and hires min–max across the set; missing data scores 0 and is flagged.
 11. Write 3–6 findings, each citing a specific cell and its date (e.g. "Globex grew +14.1% from 2026-06 to 2026-12 (employeeCountOverTime) vs our +3.0%").
 
 Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the data point's own date.
+
+### Finding people
+
+Use this when `include_senior_hires=true` and no profile URLs were supplied. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(chief OR vp OR head OR president)", "startDate": {"after": "<d6>"}, "company": {"name": "<company name>"}}}, pageSize=10)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. One search per company, with the same title words and page size, so the rows compare. `totalCount` is an approximate count, because the name can match other firms. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -98,5 +109,5 @@ CSV export uses the same flat keys.
 | 5xx | Retry once; else mark the metric null with "upstream unavailable". |
 | `websiteUrl` host differs from the input domain | Follow step 5's website check: accept or flag, keep the column, ask below the matrix; never stop the run or drop paid data. |
 | `employeeCountOverTime` in `more` | `enrichlayer_results_more(cursor=...)` once; if it fails, growth is null with "series not retrieved". |
-| Senior hires requested without profile URLs | Say employee lists are not available on v3 yet; leave the row "not run"; do not guess people. |
+| Senior hires requested without profile URLs | Find them with a people search (see [Finding people](#finding-people)); if none are found or picked, leave the row "not run". Do not guess people. |
 | Null/empty | Show "—" or "not on file" and list in `missing`; never estimate a value. |

@@ -9,7 +9,7 @@ description: Builds an inferred buying-committee org chart for one department (o
 
 Map the people in one function at a target account into an inferred C-level → VP → Director tree (Manager tier opt-in), clearly labeled as inferred from titles and tenure.
 
-**Reduced scope on v3:** v3 has no employee list, person search or role lookup, so this skill cannot discover who works in a department. It builds the chart from people the user supplies (profile URLs, a CSV/CRM export, or a `leaders` JSON), verifies each one is currently at the company, and can suggest extra names from `relatedProfiles[]` for the user to approve. Coverage is only as complete as the supplied list.
+The skill builds the chart from people the user supplies (profile URLs, a CSV/CRM export, or a `leaders` JSON) or finds with `enrichlayer_people_search` (see [Finding people](#finding-people)). It verifies each one is currently at the company, and can suggest extra names from `relatedProfiles[]` for the user to approve. Coverage is only as complete as the supplied list or the search results; state which.
 
 ## Inputs
 
@@ -29,6 +29,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds people in the department when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Domain → company profile URL (`linkedinUrl`); skip if a URL is given. |
 | `enrichlayer_company_search` | 0 | Name → company profile URL when only a name is given. |
 | `enrichlayer_company_enrich` | 1 (no sections) | Name, `companySize.range`, `companySize.employeeCount`, `meta.updatedAt` for the header. |
@@ -39,13 +40,13 @@ No contact or paid sections are requested. Errors and 404s are free.
 
 **Estimate (stored copies):** 1 (company) + 1 × people fetched. Imported `leaders` cost 0 unless re-verified (+1 each). Example: 12 supplied URLs → 13 credits; 3 imported leaders + 4 new URLs → 5 credits. Optional `relatedProfiles` candidates: +1 per candidate the user approves. A left-out `experience[]` that must be paged: +1 per `enrichlayer_results_more` page; when profiles have long histories, include a likely page or two in the quote.
 
-**Worst case:** +9 per profile that has to be fetched live (not looked up in the last 30 days), so 12 URLs could reach 13 + 13 × 9 = 130 credits. Quote both figures and wait for confirmation before the fetches. There is no balance check; report the actual total as the sum of `creditCost`.
+**Worst case:** +9 per profile that has to be fetched live (not looked up in the last 30 days), so 12 URLs could reach 13 + 13 × 9 = 130 credits. Quote both figures and wait for confirmation before the fetches. `enrichlayer_credits_check` reads the remaining balance for free; report the actual total as the sum of `creditCost`.
 
 Guardrails: never fetch the same normalized profile URL twice in one run; never guess profile URLs or usernames from names; do not lower `maxAgeSeconds` unless the user asks for fresh data.
 
 ## Workflow
 
-1. **Check inputs.** If neither `people` nor `leaders` is supplied, say: "Finding the people in a department (employee list / person search) is not available on v3 yet. Send profile URLs, a CSV/CRM export, or a leaders JSON and I'll build the chart." Stop there; do not search by name or guess people.
+1. **Check inputs.** If neither `people` nor `leaders` is supplied, resolve the company (step 2), then find the people with a search (see [Finding people](#finding-people)). Do not guess people.
 2. **Resolve.** `enrichlayer_company_logo_search(q=<domain>)` → keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. If several share `domain.resolved` (brand pages, programs, partners), take the one whose company name matches the brand with the largest employee count, and name the pick in the output; never decide on `domain.original`. Still unclear → ask for the company profile URL. Name only → `enrichlayer_company_search(q=<name>)` and say when several match. No match → ask for the company profile URL.
 3. **Import leaders (optional).** Keep entries with a `profile_url`, assign each to a tier by title, dedupe by normalized `profile_url`, and label them `imported (as of <source run date>)`. They are not re-fetched unless the user asks.
 4. **Pre-filter and quote.** Normalize supplied URLs (strip trailing slash, `www.`, query string), dedupe against imported leaders. Skip a row unfetched only when its supplied title clearly maps to an excluded tier (Manager wording without the Manager opt-in, or IC wording such as Engineer, Analyst, Specialist, Associate); record it as "outside tiers (not fetched)". Always fetch ambiguous titles (Advisor, Founder, Board, Chair, President, Partner, Fellow). If the user asks to verify everyone, skip the title pre-filter and fetch all rows within the approved budget. Quote the stored-copy estimate and the live-fetch worst case; wait for confirmation.
@@ -65,11 +66,21 @@ Guardrails: never fetch the same normalized profile URL twice in one run; never 
 10. **Committee roles.** Tag: Economic buyer (top tier present), Champion candidate (Director — or Manager when opted in — with most relevant title), Evaluators (remaining Directors/Managers). Without the Manager tier, say "Manager tier not included (opt-in)".
 11. **Evidence rule.** Never fabricate people, signals or fields; stamp each person with `meta.updatedAt` and tenure with `startDate`. Missing fields are "not on file".
 
+### Finding people
+
+Use this when neither `people` nor `leaders` is supplied, or to fill an empty tier. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(vp OR director OR head OR chief) security", "company": {"name": "<company name>"}}}, pageSize=25)`: one search per tier or function.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. For the next tier, change only the title words. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
+
 ## Output Format
 
 ```markdown
 ## Marketing Org Chart — Acme Corp — inferred from titles/tenure, built 2026-12-15 from 12 supplied profiles
-Coverage: supplied list only (v3 has no employee search). 8 placed, 2 dropped (not current at acme), 1 dropped (outside Marketing), 1 skipped unfetched (outside tiers: "Marketing Analyst").
+Coverage: <supplied list only | people search, N of `totalCount` matches shown>. 8 placed, 2 dropped (not current at acme), 1 dropped (outside Marketing), 1 skipped unfetched (outside tiers: "Marketing Analyst").
 | Tier | Name | Title | In role since | Tenure (mo) | Committee role | Reports to (inferred) | Profile updated |
 |---|---|---|---|---|---|---|---|
 | C | A. Lee | CMO | 2024-03 | 33 | Economic buyer | — | 2026-11-30 |
@@ -105,7 +116,7 @@ graph TD
 
 | Case | Action |
 |---|---|
-| No `people` or `leaders` supplied | Say employee list / person search is not available on v3 yet; ask for profile URLs, a CSV export, or a leaders JSON. No guessed lookups. |
+| No `people` or `leaders` supplied | Find them with a people search (see [Finding people](#finding-people)). No guessed lookups. |
 | 400 | Bad parameter (e.g. malformed URL) — fix the input once; otherwise list the person as "not checked". |
 | 401 | Invalid API key — stop; ask the user to reconnect. |
 | 403 | Out of credits or no access — stop and render the people already verified, with the credits spent so far. |

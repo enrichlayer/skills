@@ -36,7 +36,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 - **With 2 executives:** 4 + 2 = **6 credits**; worst case 6 × 10 = **60 credits**.
 - Domain resolution, post archives, pasted JDs, 404s and errors cost 0.
 - Never page `employeeCountOverTime` with `enrichlayer_results_more`; each page costs the same as the profile lookup.
-- There is no balance check. Quote the estimate (stored and worst case) and wait for confirmation before the paid calls. Report the actual total from the summed `creditCost`.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (stored and worst case) and wait for confirmation before the paid calls. Report the actual total from the summed `creditCost`.
 
 ## Workflow
 

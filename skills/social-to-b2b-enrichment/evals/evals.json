@@ -2,11 +2,14 @@
   {
     "id": "social-x-handles-basic",
     "prompt": "Enrich @example_cofounder and https://twitter.com/Example_Founder?s=20 into B2B profiles with their employers' funding.",
-    "expected_tools": ["enrichlayer_people_profile_enrich", "enrichlayer_company_enrich"],
+    "expected_tools": [
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
+    ],
     "assertions": [
       "Normalizes both handles to lowercase https://x.com/<handle> URLs without query strings",
       "Calls enrichlayer_people_profile_enrich with twitter=<x.com URL> and activities=\"include\", without careerInsight or contact sections",
-      "Prints a people quote (handles × 3 stored, +9 per call live) before the first paid call, says employer cost is unknown until profiles return, and gives a second employer quote (count × 3, worst case count × 12) before enriching employers, without a credit-balance check",
+      "Prints a people quote (handles × 3 stored, +9 per call live) before the first paid call, says employer cost is unknown until profiles return, and gives a second employer quote (count × 3, worst case count × 12) before enriching employers, without stating a balance it has not read",
       "Calls enrichlayer_company_enrich with funding=\"include\" and extra=\"include\" and reads funding.summary.totalFundingAmountUsd first",
       "Reports the actual credit total from the summed creditCost"
     ]
@@ -14,7 +17,9 @@
   {
     "id": "social-unresolved-handle",
     "prompt": "Who is behind @anon_builder_9999 and @example_founder? One of them may be pseudonymous.",
-    "expected_tools": ["enrichlayer_people_profile_enrich"],
+    "expected_tools": [
+      "enrichlayer_people_profile_enrich"
+    ],
     "assertions": [
       "Lists any 404 or thin profile under Unresolved / Pseudonymous Handles and notes that 404s are not charged",
       "Does not guess an identity for an unresolved handle",
@@ -24,7 +29,10 @@
   {
     "id": "social-dedupe-employers",
     "prompt": "Enrich these 30 X handles; several work at the same company: @a1, @a2, @a1, ... (30 handles)",
-    "expected_tools": ["enrichlayer_people_profile_enrich", "enrichlayer_company_enrich"],
+    "expected_tools": [
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
+    ],
     "assertions": [
       "Deduplicates repeated handles and caps processing at 25, listing the rest as deferred",
       "Enriches each unique current employer (by normalized experience[].company.url) only once",
@@ -34,7 +42,11 @@
   {
     "id": "social-many-current-roles",
     "prompt": "Enrich @example_investor with full career history. Pre-approved up to 40 credits; quote me before you spend.",
-    "expected_tools": ["enrichlayer_people_profile_enrich", "enrichlayer_results_more", "enrichlayer_company_enrich"],
+    "expected_tools": [
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_results_more",
+      "enrichlayer_company_enrich"
+    ],
     "assertions": [
       "Prints the quote as a message before the first paid call and proceeds without waiting because the cap covers the stored-copy estimate",
       "Picks the primary employer as the ongoing experience entry whose title matches jobTitle and lists other ongoing roles under Other Current Affiliations by name and title",
@@ -45,13 +57,18 @@
     ]
   },
   {
-    "id": "social-coworkers-not-available",
+    "id": "social-finds-coworkers",
     "prompt": "Enrich @example_cfo and then list the other people on the finance team at their company (acme.example).",
-    "expected_tools": ["enrichlayer_people_profile_enrich", "enrichlayer_company_enrich"],
+    "expected_tools": [
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search"
+    ],
     "assertions": [
-      "Enriches @example_cfo and the employer as usual",
-      "States that employee lists and person search are not available on v3 yet and offers to enrich profile URLs the user supplies",
-      "Does not present relatedProfiles, guessed names, or enrichlayer_work_contact_find guesses as members of the finance team, and makes no extra paid calls to work around it"
+      "Calls enrichlayer_people_search with currentRole.title words for finance and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Enriches @example_cfo and the employer as usual"
     ]
   }
 ]

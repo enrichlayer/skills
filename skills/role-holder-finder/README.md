@@ -19,7 +19,7 @@
 
 ## On v3
 
-Verification, tenure, and work email work fully. Finding a role holder from the company alone does not: employee search and role lookup are not available on v3 yet, so you supply the candidates; companies without candidates come back as `needs_candidates`.
+Verification, tenure, and work email work fully. Role holders are found with people search by title and company, or verified from candidates you supply; companies where nobody is found come back as `needs_candidates`.
 
 ## Output preview
 

@@ -22,7 +22,7 @@ This skill ranks companies that are likely to raise soon: their last round is 12
 | `raised_months_ago_max` | No | `24` | Oldest edge of the prior-round window. |
 | `employee_count_min` | No | `11` | Floor to drop tiny shells. |
 | `max_companies` | No | `10` | Cap on paid verifications per run. |
-| `founder_urls` | No | — | Opt-in: founder/CEO profile URLs per company. v3 has no employee list or role lookup, so founders are not discovered. |
+| `founder_urls` | No | — | Opt-in: founder/CEO profile URLs per company. When left out and founders are asked for, the skill searches (see [Finding people](#finding-people)). |
 | `find_email` | No | `false` | Opt-in work email for supplied founders. |
 
 ## Tools & Credit Budget
@@ -31,6 +31,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | Per run (N verified) |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds founders when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search(q=<domain>)` / `enrichlayer_company_search(q=<name>)` | 0 | resolve and pre-filter each input row |
 | `enrichlayer_company_enrich(url=<seed>)` | 1 base (+9 if fetched live) | 1 × seeds (opt-in) |
 | `enrichlayer_company_enrich(url=<url>, funding="include", extra="include")` | 1 base + 1 `funding` + 1 `extra` (each only when non-empty); +9 if fetched live | 3 × N |
@@ -40,7 +41,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 - One company call returns everything scored: `funding.rounds[]`, `funding.summary`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count`, `location`. No separate headcount or job calls.
 - **Estimate (10 candidates, no seeds, no founders):** 10 × 3 = **30 credits** from stored copies (~3 per company). Worst case if every profile must be fetched live: 10 × 12 = **120 credits**. Companies with no funding on file cost 1 and are dropped as `unverified`.
 - Seeds add 1 each (10 worst case). Founders add 1 per supplied profile (+1 per work email returned; `enrichlayer_work_contact_find` fallback 1, free when not found).
-- There is no credit-balance tool: quote the estimate and wait for confirmation before any paid batch (> 5 paid calls or > 20 credits). Report the actual total from the summed `creditCost`.
+- `enrichlayer_credits_check` reads the remaining balance for free; quote the estimate and wait for confirmation before any paid batch (> 5 paid calls or > 20 credits). Report the actual total from the summed `creditCost`.
 
 ## Workflow
 
@@ -63,8 +64,18 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
    - 6m headcount growth: < 0% or n/a → 0; 0–20% → 1; > 20% → 2.
    - Open postings (`jobs.count`): 0 or not on file → 0; 1–9 → 1; ≥ 10 → 2.
    Label 5–6 `high`, 3–4 `medium`, 0–2 `low`. Never invent ARR, burn, or runway months.
-8. **Opt-in founders.** Founder discovery is not available on v3 (no employee list or role lookup). Only for `founder_urls` the user supplied: `enrichlayer_people_profile_enrich(profile=<url>)` (add `workEmail="include"` when `find_email=true`). Keep a founder only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the company URL; otherwise report "not current at <company>". Never quote `about`; summarize from `headline` and `experience[]`. If `find_email=true` and no `type: "work"` address is in `contactInformation.emails[]`, call `enrichlayer_work_contact_find(full_name=<fullName>, domain=<domain.resolved>, limit=3)`; only `valid` is confirmed, `catchall` is labelled "unconfirmed (catch-all domain)". Never guess addresses.
+8. **Opt-in founders.** Use `founder_urls`, or find founders (see [Finding people](#finding-people)). For each supplied or picked founder: `enrichlayer_people_profile_enrich(profile=<url>)` (add `workEmail="include"` when `find_email=true`). Keep a founder only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the company URL; otherwise report "not current at <company>". Never quote `about`; summarize from `headline` and `experience[]`. If `find_email=true` and no `type: "work"` address is in `contactInformation.emails[]`, call `enrichlayer_work_contact_find(full_name=<fullName>, domain=<domain.resolved>, limit=3)`; only `valid` is confirmed, `catchall` is labelled "unconfirmed (catch-all domain)". Never guess addresses.
 9. Rank verified, HQ-matched, stage-matched companies by urgency desc. Header line: "Ranked N of M supplied candidates". Footnote excluded rows (ambiguous, HQ outside country, below size floor, stage mismatch, already raised, outside window, unverified, public). Stamp every row with `meta.updatedAt`. Report credits: estimate vs actual summed `creditCost`.
+
+### Finding people
+
+Use this when the user asks for founders and gave no `founder_urls`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(founder OR cofounder OR ceo)", "company": {"name": "<company name>"}}}, pageSize=3)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. One search per top-ranked company. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -99,4 +110,4 @@ JSON:
 | `jobs.count` 0 or missing | "0 postings on profile (may recruit elsewhere)" / "not on file"; never present titles or dates. |
 | HQ country differs | Drop before or at verification; list in the footnote. |
 | Stage mismatch | Exclude from the ranked table; list in the footnote. |
-| Founders requested without URLs | Say founder discovery is not available on v3; ask for founder profile URLs; do not guess. |
+| Founders requested without URLs | Find them with a people search (see [Finding people](#finding-people)); do not guess. |

@@ -31,7 +31,8 @@ Every skill runs on the hosted MCP server `https://mcp.enrichlayer.com/mcp`, whi
 
 - `enrichlayer_people_search` takes `filters` and `exclude`. Filter fields: `firstName`, `lastName`, `headline`, `about`, `industries`, `interests`, `languages`, `groups`, `skills`, `profileUrl`, `location` (`countryCode`, `region`, `city`), `followerCount`, `education` (`fieldOfStudy`, `degreeName`, `school.name`, `school.profileUrl`), `currentRole` (`title`, `description`, `startDate.after`/`before`, and `company` with `name`, `profileUrl`, `domain`, `industry`, `companyType`, `location`, `employeeCount` and more) and `pastRole` (`title`, `description`, `company.name`, `company.profileUrl`). An unknown field is refused; `pastRole` has no dates.
 - It returns teasers, not profiles. Pass a `personId` to `enrichlayer_people_profile_enrich` only for the people the user wants; that lookup is charged.
-- Every person returned uses one of the plan's free results (`freeResults` in the answer: `limit`, `remaining`, `resetSeconds`). Ask for few. `pageSize=0` returns only `totalCount`.
+- Every person returned uses one of the plan's free results (`freeResults` in the answer: `limit`, `remaining`, `resetSeconds`). Ask for few. A search that returns nobody, including `pageSize=0`, uses one too. `pageSize=0` returns only `totalCount`, the number of people who match.
+- To find who holds a role at a company, filter on `currentRole.title` and `currentRole.company.name`; `company.domain` finds fewer people. Then check the company domain on the teasers.
 - For the next page send `nextToken` with the same `filters` and `exclude`. `enrichlayer_results_more` does not page a search.
 - The rate limit is low: do not spend calls on guesses, and wait when a call is refused for rate. The search is in beta and may change.
 

@@ -14,7 +14,7 @@ Default core matrix: at most **3 credits per company** from stored copies (1 pro
 
 ## On v3
 
-Funding, M&A, headcount growth, open-postings count and domain checks work fully. A website that differs from the input domain (alias TLD, rebrand, shortlink) is flagged, not dropped: the matrix is always shown, with unconfirmed matches marked. Job search by date window and employee lists are not available yet: hiring is the current `jobs.count` (no titles or dates), and senior hires are checked only for profile URLs you supply.
+Funding, M&A, headcount growth, open-postings count and domain checks work fully. A website that differs from the input domain (alias TLD, rebrand, shortlink) is flagged, not dropped: the matrix is always shown, with unconfirmed matches marked. Job search by date window is not available yet: hiring is the current `jobs.count` (no titles or dates). Senior hires come from profile URLs you supply or from people search.
 
 ## Output preview
 

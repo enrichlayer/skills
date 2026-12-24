@@ -38,13 +38,16 @@
     "prompt": "Run account pulse on these 40 domains for finance buyers.",
     "expected_tools": [
       "enrichlayer_company_logo_search",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
+      "Calls enrichlayer_people_search with currentRole.title words for finance leaders and currentRole.company.name, for triggered accounts first and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
       "Caps the run at 25 accounts and asks how to split the rest",
       "Quotes the credit estimate (about 1-2 per account from stored copies, worst case +9 per live fetch) and waits for confirmation before any paid call",
-      "Does not call or mention a credit-balance check",
-      "Says finding finance buyers by role is not available on v3 yet and asks for buyer profile URLs instead of guessing names, titles or emails or running enrichlayer_work_contact_find on guessed names"
+      "Does not state a credit balance that enrichlayer_credits_check did not return"
     ]
   },
   {
@@ -52,12 +55,16 @@
     "prompt": "What changed at quiet-co.example in the last 30 days? We sell to HR. Also list who joined or left recently.",
     "expected_tools": [
       "enrichlayer_company_logo_search",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
+      "Calls enrichlayer_people_search with currentRole.startDate.after set to the window start and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Says departures cannot be searched by date",
       "Resolves the domain with enrichlayer_company_logo_search and keeps only the match whose domain.resolved equals the domain",
       "Reports no verified trigger rather than inventing one",
-      "Says listing recent joiners and departures is not available on v3 yet and does not work around it with guessed people or extra paid calls",
       "Reports missing fields as not on file rather than zero"
     ]
   }

@@ -46,7 +46,7 @@ Budget (stored copies): 1 credit per company profiled.
 - 404s and errors are free.
 
 Guardrails:
-- There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits.
 - Sum `creditCost` from every answer and report the actual total next to the estimate.
 - `jobs.count` is the number of open postings on the company profile, for all roles and all locations. Never present it as a count for the keyword or region, and never infer titles from it. 0 means none listed there; the company may recruit elsewhere.
 - When `companySize.employeeCount` falls outside `companySize.range`, mark the per-100 figure with `*` and note "employee count and size range disagree"; do not judge which is right.

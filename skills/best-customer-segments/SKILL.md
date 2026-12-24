@@ -43,7 +43,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed as numbers
 - **Preview:** `1 × preview_matches` (5 companies = 5). Candidates come from profiles already fetched, at 0 credits.
 - **Worst case:** +9 per profile that has to be fetched live (not looked up in the last 30 days): 50 `basic` accounts = up to **500**, `growth` up to **550**; a 5-company preview up to **50**. Quote the stored-copy estimate and name the worst case.
 - 404s and errors are not charged. Every answer carries `creditCost`; report **spent** as the sum of `creditCost` across the run.
-- There is no credit-balance tool: quote the estimate and wait for confirmation; never claim to know the remaining balance.
+- `enrichlayer_credits_check` reads the remaining balance for free; quote the estimate and wait for confirmation; never state a balance you have not read with `enrichlayer_credits_check`.
 - An answer is at most 24,000 bytes. A list left out of `data` is named in `more` with a `cursor`; do not page it with `enrichlayer_results_more` (each page is charged like the profile). A missing field means "not on file".
 
 ## Workflow

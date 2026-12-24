@@ -36,12 +36,16 @@
     "expected_tools": [
       "enrichlayer_company_logo_search",
       "enrichlayer_company_enrich",
-      "enrichlayer_company_posts"
+      "enrichlayer_company_posts",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Says employee lists and role lookup are not available on v3 yet and asks for the manager's profile URL instead of searching for or guessing a person",
+      "Calls enrichlayer_people_search with currentRole.title words for data engineering managers and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "For the picked person, calls enrichlayer_people_profile_enrich(personId=..., workEmail=\"include\") and keeps them only if an experience[] entry with no endDate has company.url equal to the account URL",
       "Does not present relatedProfiles or any inferred person as the hiring manager",
-      "If a profile URL is supplied, calls enrichlayer_people_profile_enrich(profile=..., workEmail=\"include\") and keeps the person only if an experience[] entry with no endDate has company.url equal to the account URL",
       "Falls back to enrichlayer_work_contact_find with full_name and the account domain only when no work email is returned, and labels only validity \"valid\" as confirmed"
     ]
   },
@@ -57,7 +61,7 @@
       "Takes candidates from the seed's similarCompanies[] and verifies each with enrichlayer_company_enrich before scoring",
       "Quotes 1 credit per profile from stored data plus the +9 live-fetch worst case and waits for confirmation",
       "Reports the actual total from the summed creditCost next to the estimate",
-      "Does not call any credit-balance tool"
+      "Does not state a credit balance that enrichlayer_credits_check did not return"
     ]
   }
 ]

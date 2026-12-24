@@ -14,7 +14,7 @@ About 1 credit per account from stored data (company profile; domain resolution 
 
 ## On v3
 
-Works: open-posting count, dated hiring posts, headcount growth, manager verification and work emails. Needs your input: the account list (domains, URLs, a CSV or seed companies, since filtered company search is not available yet) and the manager's profile URL (employee search and role lookup are not available yet). Job titles and posting dates cannot be listed until job search is available.
+Works: open-posting count, dated hiring posts, headcount growth, manager verification and work emails. Needs your input: the account list (domains, URLs, a CSV or seed companies, since filtered company search is not available yet) and, if you have it, the manager's profile URL; otherwise the skill finds managers with people search. Job titles and posting dates cannot be listed until job search is available.
 
 ## Output preview
 

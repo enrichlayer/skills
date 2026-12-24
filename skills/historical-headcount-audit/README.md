@@ -11,7 +11,7 @@ Reads a company's recorded headcount history from one `enrichlayer_company_enric
 Name and domain resolution is free. The headcount series, funding and acquisition dates come from one profile call: 1 base + 1 for `funding` + 1 for `acquisitions` (each only when requested and non-empty), so **2–3 credits** when the series comes back inline. Large companies with long daily histories need `enrichlayer_results_more` pages at +1 each (typically 2) → **3–5 credits**; worst case +9 if fetched live. Extra milestones cost nothing. The departure check is opt-in at 1 credit per supplied profile (worst case 10 live). The skill quotes the estimate and waits for confirmation before more than five paid calls or 20 credits, then reports the actual total from `creditCost`.
 
 ## On v3
-Works: headcount series, growth metrics, funding/M&A anchors and deltas. Needs input: counts only exist at recorded dates (nearest point shown, never interpolated), and leavers cannot be found automatically — supply the profile URLs to check.
+Works: headcount series, growth metrics, funding/M&A anchors and deltas. Needs input: counts only exist at recorded dates (nearest point shown, never interpolated), and past employees cannot be searched by leaving date. Supply the profile URLs to check, or let the skill find past employees with people search.
 
 ## Output preview
 | Milestone | Point date | Headcount | Δ % |

@@ -11,7 +11,7 @@ Takes a list of people you know worked at a customer account (profile URLs, emai
 ≈ 40 credits for 20 supplied people (1 credit each), about 6 extra pages for long executive work histories (1 each), and 7 unique destination companies (1 base + 1 for funding data each). Resolving the customer by domain or name is free, and people not found cost nothing. Worst case, if everything has to be fetched live, add 9 credits per lookup or page (≈ 337 total). The skill quotes the estimate and waits for confirmation, then reports the actual total. Tracking named champions across many accounts? Use `contact-job-changes`.
 
 ## On v3
-Works: checking each supplied person's move, destination fit scoring, funding signals, and angles. Needs user input: the list of people. Listing a company's past employees is not available on v3 yet, so the skill does not discover alumni by itself.
+Works: checking each supplied person's move, destination fit scoring, funding signals, and angles. Needs user input: the list of people. Without a list, the skill finds past employees with people search and asks which ones to look up. Search cannot filter by leaving date.
 
 ## Output preview
 | Person | New company | New role | Fit | Tier |

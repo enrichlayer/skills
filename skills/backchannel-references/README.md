@@ -11,7 +11,7 @@ Give a candidate's profile URL (or work email, or `Name @ domain`) and get peopl
 Budget 2 credits per person (worst case 3), because long profiles often need a second page for their work history: candidate 2 + employers 1 each + colleagues 2 each. ~14 credits for 2 employers and 5 colleagues (~20 at 3 per person). `Name @ domain` adds 1 for the work-email lookup; each lookup fetched live adds 9. Related profiles are verified only when their headline names a target employer, and not-found profiles are free. The estimate is quoted and confirmed before the colleague batch; the actual total is reported at the end.
 
 ## On v3
-Works: candidate history, recommenders and related profiles, overlap math, headcount near the overlap, title buckets. Needs your input: there is no employee list or person search on v3 yet, so the skill cannot pull everyone at an employer — supply colleague profile URLs (ATS/CRM export or CSV) to widen the pool.
+Works: candidate history, recommenders and related profiles, overlap math, headcount near the overlap, title buckets. Needs your input: to widen the pool, let the skill run a people search at the prior employers, or supply colleague profile URLs (ATS/CRM export or CSV).
 
 ## Output preview
 

@@ -36,7 +36,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 ## Workflow
 
-1. **Quote.** State the estimate (1 credit per company, +9 per live fetch worst case) and wait for confirmation before any paid call. There is no balance check; a 403 means out of credits.
+1. **Quote.** State the estimate (1 credit per company, +9 per live fetch worst case) and wait for confirmation before any paid call. `enrichlayer_credits_check` reads the remaining balance for free; a 403 means out of credits.
 2. **Resolve companies.** For domains: `enrichlayer_company_logo_search(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names: `enrichlayer_company_search(q=<name>)` and say when several match. Then `enrichlayer_company_enrich(url=<company url>)`. **Verify the domain:** take the host of `websiteUrl` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm company URL" and skip that company.
 3. **Hiring signals.** From each profile read `jobs.count` (open postings across all roles on the company profile — not filtered to `role_keyword`), `companySize.employeeCount`, `headcountGrowthMetrics.annualGrowthRate` / `trend`, and the latest point of `companySize.employeeCountOverTime` with its own `date`. When `jobs.count` is 0, report "0 postings on the company profile (may recruit elsewhere)". A missing field is "not on file".
 4. **Role-related posts.** `enrichlayer_company_posts(url=<company url>, page=1, pageSize=50)`; keep posts within `post_window_days` whose `title` mentions `role_keyword` or hiring for it. List `publishedDate` and `url`. These are announcements, not postings: never count them as open roles.

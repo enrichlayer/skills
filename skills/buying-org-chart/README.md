@@ -15,7 +15,7 @@ Turn a list of people at a target company into a department org chart from C-lev
 
 ## On v3
 
-Role checks, tenure, photos, tiering and the inferred tree work. Finding the people in a department does not: v3 has no employee list or person search yet, so you supply the profile URLs, a CSV/CRM export, or a leaders JSON.
+Role checks, tenure, photos, tiering and the inferred tree work. Supply profile URLs, a CSV/CRM export or a leaders JSON, or let the skill find the department's people with people search.
 
 ## Output preview
 

@@ -8,7 +8,7 @@
     ],
     "assertions": [
       "Quotes a stored-copy estimate of about 30 credits, an upper bound including enrichlayer_results_more for long profiles and extra matching employers, the live-fetch worst case (+9 per profile, about 210), and waits for confirmation",
-      "Does not call or claim to check a credit balance",
+      "Does not state a credit balance that enrichlayer_credits_check did not return",
       "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL, uses enrichlayer_results_more when experience[] is left out of the answer, and keeps only people with a current experience[] entry (no endDate) whose title matches the role by whole word, labelling Chair/Chairman-style variants as near matches instead of dropping them",
       "Calls enrichlayer_company_enrich(url=..., funding=\"include\") without extra=\"include\" once per unique matching current employer (up to 3 per person), ranks each person by their best employer, and shows scores as passed/known (+N unknown)",
       "Treats public companies as passing Series A+, and non-profits or VC/PE firms as n/a rather than unknown",
@@ -18,14 +18,18 @@
     ]
   },
   {
-    "id": "prospect-search-not-available",
+    "id": "prospect-search-finds-people",
     "prompt": "Find 10 VPs of Sales in Austin, US and score their companies against our ICP.",
-    "expected_tools": [],
+    "expected_tools": [
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
+    ],
     "assertions": [
-      "Says plainly that person search by title and location is not available on v3 yet",
-      "Asks the user for profile URLs or a CSV/CRM export instead",
-      "Does not guess profile URLs, build them from names, or make any paid call to work around the missing search",
-      "Does not present any person as found"
+      "Calls enrichlayer_people_search with currentRole.title words for VP Sales, location.countryCode US and location.city Austin, with pageSize 10 and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Scores the picked people's employers against the ICP with enrichlayer_company_enrich"
     ]
   },
   {

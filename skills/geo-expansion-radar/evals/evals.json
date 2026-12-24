@@ -15,22 +15,22 @@
       "Never writes 'likely entering' on hiring evidence alone; a hiring-only company reads 'hiring in <place>, no office listed (may already have staff there)'",
       "Shows jobs.count 0 as '0 on profile (roles on the company's own careers site are not counted)' and an absent jobs.count as 'not on file'",
       "Quotes the estimate as 1 credit per company (2 credits) with the +9 per profile live-fetch worst case, and reports the actual total from summed creditCost",
-      "Does not call a credit-balance tool"
+      "Does not state a credit balance that enrichlayer_credits_check did not return"
     ]
   },
   {
-    "id": "geo-missing-capability",
+    "id": "geo-postings-missing-staff-search",
     "prompt": "Which of acme.example and globex.example are posting jobs in Germany, and how many staff do they have there?",
     "expected_tools": [
       "enrichlayer_company_logo_search",
       "enrichlayer_company_enrich",
-      "enrichlayer_company_posts"
+      "enrichlayer_company_posts",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "States plainly that v3 has no job search by location and no person search, so postings in Germany and local staff counts are not checked",
-      "Does not present jobs.count as postings in Germany; labels it as open postings across all geographies",
-      "Does not guess staff numbers, names or job titles and makes no extra paid calls to work around the missing search",
-      "Offers to use a user-supplied postings export or profile URLs instead"
+      "States plainly that v3 has no job search by location, so postings in Germany are not checked, and offers to use a postings export",
+      "Calls enrichlayer_people_search with location.countryCode DE and currentRole.company.name per company, reports totalCount as about N profiles and not as a staff count, and spends no credits on it",
+      "Does not present jobs.count as postings in Germany; labels it as open postings across all geographies"
     ]
   },
   {
@@ -51,7 +51,7 @@
       "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Says v3 has no employee list or person search and works only from the supplied profile URLs",
+      "Works from the supplied profile URLs first and runs no search unless the user asks for more people",
       "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL and estimates 3 credits stored-copy total",
       "Counts a profile only when an experience[] entry with no endDate has company.url matching the company and location.country is SG",
       "Reports verified local staff as 'at least N of M supplied', not as a headcount, and never quotes about text"

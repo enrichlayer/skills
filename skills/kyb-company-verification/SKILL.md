@@ -1,6 +1,6 @@
 ---
 name: kyb-company-verification
-description: Corroborate a business applicant's company and employment from their signup email — free/disposable email triage, company existence and website match, listed headcount, and applicant employment — returning AUTO_APPROVE, MANUAL_REVIEW, or REJECT_OR_HOLD (about 3 credits per corporate check; name-only person lookup is limited to a valid work-email match or an applicant-supplied profile URL). Use for fintech, marketplace, or B2B onboarding "KYB checks", "verify this business signup", or "is this applicant really employed at this company". Complements, never replaces, regulated KYB/AML/KYC.
+description: Corroborate a business applicant's company and employment from their signup email — free/disposable email triage, company existence and website match, listed headcount, and applicant employment — returning AUTO_APPROVE, MANUAL_REVIEW, or REJECT_OR_HOLD (about 3 credits per corporate check; name-only person lookup is capped at manual review). Use for fintech, marketplace, or B2B onboarding "KYB checks", "verify this business signup", or "is this applicant really employed at this company". Complements, never replaces, regulated KYB/AML/KYC.
 ---
 
 # KYB Company Verification
@@ -9,7 +9,7 @@ description: Corroborate a business applicant's company and employment from thei
 
 Triage a business applicant's email locally for 0 credits, validate it, then corroborate the company (domain match, website host match, listed headcount) and the applicant's current employment there, and return a deterministic decision with flags. A runnable zero-dependency TypeScript implementation lives in `snippets/kyb-verify.ts`.
 
-**Not available on v3 yet:** a direct person lookup by name + company. When the email itself does not resolve to a profile, the name fallback goes through `enrichlayer_work_contact_find` on the company domain and only follows a candidate whose `validity` is `"valid"`; on catch-all domains it stops there. The applicant can instead supply their own profile URL (`profile_url`), which is self-reported evidence and capped at `MANUAL_REVIEW`. There is also no credit-balance tool, so batches get an estimate and a confirmation, not a balance check.
+When the email itself does not resolve to a profile, the name fallback goes through `enrichlayer_work_contact_find` on the company domain and only follows a candidate whose `validity` is `"valid"`. If that fails, for example on a catch-all domain, a reviewer can search by name and company (see [Finding people](#finding-people)). The applicant can instead supply their own profile URL (`profile_url`), which is self-reported evidence and capped at `MANUAL_REVIEW`. `enrichlayer_credits_check` reads the remaining balance for free; batches still get an estimate and a confirmation.
 
 ## Inputs
 
@@ -31,6 +31,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Step | Tool | Cost |
 |---|---|---|
+| Find people | `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results |
 | 1 | local syntax + free/disposable lists | **0** |
 | 2 | `enrichlayer_contact_validate(email=...)` | **1** (skip when the domain has a verdict in the 24h cache) |
 | 3 | `enrichlayer_company_logo_search(q=<domain>)` | **0** |
@@ -49,7 +50,7 @@ Estimate (stored copies): **0 credits** for an invalid, free, or disposable emai
 4. **Company profile + headcount (1 credit).** `enrichlayer_company_enrich(url="<company_url>")`. A 404 → `company_not_found` (free). Read `name`, `websiteUrl`, `foundedYear`, `companyType`, `location` (`type: "hq"`), `companySize.employeeCount`, `companySize.range`, `meta.updatedAt`. Normalize the `websiteUrl` host; if it is neither `domain` nor a subdomain of it (`host === domain || host.endsWith("." + domain)`, so `news.acme.example` matches `acme.example`) → `website_domain_mismatch`. With `min_founded_age_years`: age from Dec 31 of `foundedYear` → `recently_founded`; no `foundedYear` → `unknown_founded_year`. `companySize.employeeCount` not on file or `< min_employees` → `low_or_unverified_headcount` (a listed count of 0 suggests a shell; "not on file" is unverified, not 0). HTTP 5xx → `headcount_check_error`.
 5. **Applicant employment (0–2 credits).**
    - `enrichlayer_people_profile_enrich(email="<email>")`. A 404 is free and means no profile is linked to the address.
-   - On a miss with `first_name` + `last_name`: `enrichlayer_work_contact_find(first_name="<first_name>", last_name="<last_name>", domain="<domain>", limit=5)`. Only a candidate with `validity: "valid"` is followed: `enrichlayer_people_profile_enrich(email="<candidate>")`, labelled "resolved via work email" and flagged `applicant_identity_name_only`. `catchall`, `invalid` or unverified candidates are never looked up as the applicant's address; on a catch-all domain the fallback ends here. No direct name + company lookup exists on v3, and the skill does not guess profile URLs or usernames.
+   - On a miss with `first_name` + `last_name`: `enrichlayer_work_contact_find(first_name="<first_name>", last_name="<last_name>", domain="<domain>", limit=5)`. Only a candidate with `validity: "valid"` is followed: `enrichlayer_people_profile_enrich(email="<candidate>")`, labelled "resolved via work email" and flagged `applicant_identity_name_only`. `catchall`, `invalid` or unverified candidates are never looked up as the applicant's address; on a catch-all domain the fallback ends here. After that, a reviewer can search by name and company (see [Finding people](#finding-people)). The skill does not guess profile URLs or usernames.
    - Still a miss and `profile_url` was supplied: `enrichlayer_people_profile_enrich(profile="<profile_url>")`, flagged `applicant_identity_self_reported`.
    - HTTP 5xx on any of these → `employment_check_error`.
 6. **Verify `experience[]`.** Normalize company URLs (lowercase, strip protocol, `www.`, query/hash, trailing slash; compare `/company/<slug>`). Require an entry whose `company.url` matches the company URL with no `endDate`. An `endDate` that is year-only (`YYYY`) and not in the past is reported but flagged `year_only_end_date` (never auto-approved). Same-name companies at another URL do not count. Otherwise flag `applicant_employment_unverified`. Report `title` and `meta.updatedAt`; never quote `about` verbatim.
@@ -59,6 +60,16 @@ Estimate (stored copies): **0 credits** for an invalid, free, or disposable emai
    - `AUTO_APPROVE` — none of the above: mailbox control verified by the caller, corporate email, company found, website host matches, `companySize.employeeCount` ≥ `min_employees`, applicant confirmed by `enrichlayer_people_profile_enrich(email=...)` on the signup email with an ongoing `experience[]` entry at the company URL.
 
 **Mailbox-control precondition:** this skill never proves the applicant owns the email. Verify the mailbox (OTP, magic link, or OAuth) before calling with `email_ownership_verified=true`; otherwise anyone can type a real employee's address and inherit their employment record.
+
+### Finding people
+
+Use this in step 5 when the applicant's email does not resolve to a profile, in a reviewed run (not in the bundled snippet, which follows a valid work email only). People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"firstName": "<first name>", "lastName": "<last name>", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=3)`.
+   Use the applicant's stated name and the verified company only. A match shows that a person with this name works there, not that the applicant is that person: it flags `applicant_identity_name_only` and is capped at `MANUAL_REVIEW`, like the other name fallback. Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Several matches or none: `applicant_employment_unverified`. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

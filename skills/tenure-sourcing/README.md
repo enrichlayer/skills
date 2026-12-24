@@ -11,7 +11,7 @@ Score people at a target company on whether they are likely at a natural move po
 ~11 credits for 10 candidates: 1 company profile (headcount trend included) + 10 person profiles at 1 each, with no paid sections. Up to ~21 if long work histories must be paged (+1 per profile). Worst case if every profile also needs a live fetch: 120 credits (+9 each). A user-set credit cap is respected: the run stops before exceeding it and returns partial results. Domain resolution is free; not-found profiles are free. Confirmed before running; the actual total is reported from each answer's `creditCost`.
 
 ## On v3
-Works: headcount trend from the company's employee-count history, tenure math from work history, scoring and ranking. Needs user input: the candidate list itself, because person search (finding a team by company, title and role start date) is not available on v3 yet.
+Works: headcount trend from the company's employee-count history, tenure math from work history, scoring and ranking. Candidates come from a list you supply, or from people search by company, title and role start date.
 
 ## Output preview
 

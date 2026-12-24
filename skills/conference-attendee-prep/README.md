@@ -17,7 +17,7 @@ Hand over an event, webinar, or booth attendee list and get back a ranked meetin
 
 A 40-person list (25 profile/X URLs, 10 work emails, 5 name + domain) with 30 unique employers costs about **135 credits** on stored data. Each profile that has to be fetched live adds 9 credits, so the worst case is 765. The skill quotes both numbers, waits for your go-ahead, and reports the actual total at the end.
 
-**On v3:** profile URLs, X handles, and work emails resolve directly. Name + company rows resolve only when a valid work email is found; otherwise they land in Unresolved and you supply the profile URL, since direct person lookup by name is not available on v3 yet.
+**On v3:** profile URLs, X handles, and work emails resolve directly. Name + company rows are found with people search, then through a valid work email; otherwise they land in Unresolved and you supply the profile URL.
 
 ## Output preview
 

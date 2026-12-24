@@ -23,7 +23,7 @@
       "Classifies well-known domains locally first and calls enrichlayer_contact_validate once per unique unknown domain",
       "Resolves each corporate domain with enrichlayer_company_logo_search (free) and calls enrichlayer_company_enrich only for corporate domains, deduplicated",
       "Quotes the estimate at 1 credit per unknown domain plus 1 per company profile, mentions the +9 live-fetch worst case, and waits for confirmation if above 20 credits",
-      "Does not try to check the credit balance; says there is no balance tool on v3 and reports the actual total from summed creditCost instead"
+      "Says enrichlayer_credits_check reads the balance for free if asked, and reports the actual total from summed creditCost instead"
     ]
   },
   {

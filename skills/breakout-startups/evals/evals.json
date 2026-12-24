@@ -22,13 +22,14 @@
     "prompt": "Here is a CSV of 20 US fintech companies with 20–200 employees. Rank the fastest growing and weed out noisy growth.",
     "expected_tools": [
       "enrichlayer_company_search",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
+      "Offers the recent-hire and contractor/intern checks with enrichlayer_people_search for the top-ranked companies, and labels the counts approximate",
       "Resolves names with enrichlayer_company_search for free and pre-filters on location.country and employeeCount before paid calls",
       "Caps the cohort at 15 by default or quotes the cost of profiling all 20 (about 40 credits on stored copies) before running",
       "Flags mismatch when growth is over 30% and jobs.count is 0, and rebrand suspicion when growth is over 150%",
-      "Says the recent-hire sample and contractor skew check need an employee list that v3 does not have yet, and does not run them",
       "Does not present jobs.count as job titles or posting details",
       "Reads funding from funding.summary.totalFundingAmountUsd and funding.summary.lastRoundDate, showing missing funding as not on file"
     ]

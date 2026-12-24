@@ -7,14 +7,14 @@ description: Score a user-supplied list of people at a target company on move-re
 
 > **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
-Reduced scope on v3: there is no person search yet, so the skill cannot find a team or filter it by tenure on its own. The user supplies the candidate profile URLs (a list or a CSV/ATS/CRM export); the skill checks each person still holds a role at the target company in the requested function and tenure band, then scores them on tenure and company momentum.
+The user supplies the candidate profile URLs (a list or a CSV/ATS/CRM export), or the skill finds the team with `enrichlayer_people_search` (see [Finding people](#finding-people)). It checks each person still holds a role at the target company in the requested function and tenure band, then scores them on tenure and company momentum.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `company` | Yes | — | Company profile URL, or domain (resolved free via `enrichlayer_company_logo_search`) |
-| `profiles` | Yes | — | Candidate profile URLs or usernames, or a CSV with a profile URL column. Not available on v3 yet: searching the company for these people |
+| `profiles` | No | — | Candidate profile URLs or usernames, or a CSV with a profile URL column. When left out, the skill searches (see [Finding people](#finding-people)) |
 | `function` | No | — | e.g. engineering, sales; filters locally on `experience[].title` / `jobFunction` of the current role |
 | `tenure_floor_months` | No | `30` | Keep only people whose current role started at least this long ago |
 | `tenure_ceiling_months` | No | `60` when the request is about the 4-year mark or vest timing; else none | People whose company tenure is above this go under "Outside vest window" instead of the ranking |
@@ -28,6 +28,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds people in the function and tenure band when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Only if a domain was given instead of a URL |
 | `enrichlayer_company_enrich` | 1 (no sections) | `companySize.employeeCountOverTime`, `companySize.employeeCount`, `headcountGrowthMetrics` |
 | `enrichlayer_people_profile_enrich` | 1 (no sections) | `experience[]` for tenure math |
@@ -42,7 +43,7 @@ Estimate (10 profiles): company 1 + profiles 10 × 1 = **~11 credits** from stor
 2. Resolve the company URL: given, or `enrichlayer_company_logo_search(q=<domain>)` and keep matches whose `domain.resolved` equals the domain (use `linkedinUrl`). If several share it, prefer the one whose `domain.original` or `companyName` is the root brand and whose `employeeCount` is largest by a clear margin (at least 10× the next); state which page was chosen and list the alternatives. Ask for the URL only when no match clearly dominates or there are none.
 3. Trend: `enrichlayer_company_enrich(url=<url>)`. From `companySize.employeeCountOverTime[]` take the latest point (now) and the point nearest today − `lookback_months` (then); show each point's own `date`, never interpolate. Ignore a point that differs by more than 50% from both neighbours and say which point was skipped; never smooth or interpolate otherwise. Change % = (now − then)/then × 100. Label: growing (> +5%), flat (−5..+5), slowing (< −5%).
    If `companySize.employeeCountOverTime` is named in `more` instead of `data`, do not page it: use `headcountGrowthMetrics.trend` / `annualGrowthRate` from the base answer (map stable → flat), and say the dated series was not read. Page only if the user explicitly asks for dated headcount points, and quote the page count (items / ~640 per page, 1 credit each) first. Use the same metrics if the series has fewer than two points; if neither is on file, momentum is `null`.
-4. Candidates: person search by company, title and role start date is not available on v3 yet. Use only the profiles the user supplied (dedupe, cap at `max_candidates`). Never guess profile URLs, and do not mine `relatedProfiles[]` to add people. For each: `enrichlayer_people_profile_enrich(profile=<url>)`. Page `experience[]` via `enrichlayer_results_more` only if it is in `more` and the current stint or prior roles are not otherwise determinable.
+4. Candidates: the profiles the user supplied, or people found by company, title and role start date (see [Finding people](#finding-people)); dedupe, cap at `max_candidates`. Never guess profile URLs, and do not mine `relatedProfiles[]` to add people. For each: `enrichlayer_people_profile_enrich(profile=<url>)`. Page `experience[]` via `enrichlayer_results_more` only if it is in `more` and the current stint or prior roles are not otherwise determinable.
    **Strict post-filter:** keep only people with an `experience[]` entry whose normalized `company.url` matches the target URL and has no `endDate` (or a future year-only `endDate`, which counts as current: clamp it to today and label it `"approx (year-only)"`), and whose current role `startDate` is at least `tenure_floor_months` ago. List dropped people with the reason (left the company, other function, below tenure floor).
    **Function match** (when `function` is given): match `jobFunction` of the current entry first. If absent, match title keywords, e.g. engineering: engineer, developer, SRE, architect, CTO, VP/Head of Engineering; sales: account executive, SDR/BDR, sales, CRO, VP/Head of Sales; design: designer, UX, UI, design lead. Match → `function_match: "yes"`; clear mismatch → drop as "other function"; neither decisive → keep with `function_match: "unverified"` and flag it. Never drop on a guess.
 5. For each person compute (using clamped dates; year-only dates are approximate):
@@ -57,6 +58,16 @@ Estimate (10 profiles): company 1 + profiles 10 × 1 = **~11 credits** from stor
 7. Rank; state top reasons per person. The first line of the output states how many candidates are inside the 42–54 month window. Report the actual total from summed `creditCost` next to the estimate, itemizing any `enrichlayer_results_more` pages.
 
 Signals are timing heuristics, not intent — label as such. Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the data point's own date.
+
+### Finding people
+
+Use this when `profiles` is empty. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "sales", "startDate": {"after": "<today minus the longest tenure>", "before": "<today minus the shortest tenure>"}, "company": {"name": "<company name>"}}}, pageSize=25)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. The dates are those of the current role, not of joining the company: someone promoted recently can be missed, and company tenure is computed from the profile. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -79,6 +90,6 @@ JSON (`headcount_then`/`now` fields are `null` when the series was not read; `tr
 - **409**: fresh copy unavailable — retry later or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds`, and label the data with its age.
 - **429**: back off 2s/4s/8s.
 - **5xx**: retry once; else return partial results.
-- **No profiles supplied**: say that finding the team is not available on v3 yet and ask for profile URLs or a CSV export; do not guess people.
+- **No profiles supplied**: find the team with a people search (see [Finding people](#finding-people)); do not guess people.
 - **Empty after filter**: report plainly; suggest a broader `function` or a lower `tenure_floor_months`; never invent candidates.
 - **Missing dates**: exclude from that sub-score and mark `null`.

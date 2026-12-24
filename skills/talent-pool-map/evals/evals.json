@@ -17,14 +17,16 @@
     ]
   },
   {
-    "id": "talent-pool-no-list",
+    "id": "talent-pool-count",
     "prompt": "How big is the iOS developer talent pool in Lisbon?",
-    "expected_tools": [],
+    "expected_tools": [
+      "enrichlayer_people_search"
+    ],
     "assertions": [
-      "Says plainly that counting a talent pool needs person search, which v3 does not have yet",
-      "Asks the user for profile URLs or a CSV/ATS/CRM export instead",
-      "Does not guess profile URLs, build them from names, or treat relatedProfiles as a found pool",
-      "Does not invent a pool size or any aggregate statistics"
+      "Calls enrichlayer_people_search with currentRole.title words for iOS developer, location.countryCode PT, location.city Lisbon and pageSize 0, and reports totalCount as about N matching profiles with the filters and date",
+      "Says the count costs 0 credits and uses one of the plan's free results",
+      "Offers a sample to map and quotes the lookups before any paid call",
+      "Does not guess profile URLs, build them from names, or treat relatedProfiles as a found pool"
     ]
   },
   {

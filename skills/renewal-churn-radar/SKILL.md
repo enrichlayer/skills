@@ -1,6 +1,6 @@
 ---
 name: renewal-churn-radar
-description: Monitors customer health across a post-sale book with Enrich Layer — renewal churn risks (champions still in role, 6–12 month headcount contraction from the employee-count curve, ownership change when on file, no open postings) and expansion signals (seat growth, fresh funding, user-supplied new buyers verified in role) from the same calls, scoring each account RED / YELLOW / GREEN plus expansion flags with dated evidence. Department-level hiring and finding new buyers or execs are not available on v3 yet; the user supplies candidate profile URLs instead. Use when the user says "renewal risk check", "churn radar for my book", "customer health check", "did my champions leave before renewal", "expansion signals for my accounts", or "where can I upsell".
+description: Monitors customer health across a post-sale book with Enrich Layer — renewal churn risks (champions still in role, 6–12 month headcount contraction from the employee-count curve, ownership change when on file, no open postings) and expansion signals (seat growth, fresh funding, new buyers verified in role) from the same calls, scoring each account RED / YELLOW / GREEN plus expansion flags with dated evidence. Department-level hiring is not available on v3 yet; new buyers and execs come from supplied profile URLs or a people search. Use when the user says "renewal risk check", "churn radar for my book", "customer health check", "did my champions leave before renewal", "expansion signals for my accounts", or "where can I upsell".
 ---
 
 # Renewal Churn Radar
@@ -9,7 +9,7 @@ description: Monitors customer health across a post-sale book with Enrich Layer 
 
 One post-sale customer-book monitor for Customer Success and Account Management: churn risks (champion departures, headcount contraction, ownership changes when on file, no open postings) and expansion catalysts (seat growth, new money, a verified new buyer) read from the same calls, so you never pay twice for the same book.
 
-On v3 this is a reduced version: there is no job search, employee list or role lookup yet. Hiring is the total open-posting count on the company profile (`jobs.count`, no titles or departments), and new buyers or execs are checked only from profile URLs the user supplies.
+On v3 this is a reduced version: there is no job search yet. Hiring is the total open-posting count on the company profile (`jobs.count`, no titles or departments), and new buyers or execs come from profile URLs the user supplies or from `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -17,7 +17,7 @@ On v3 this is a reduced version: there is no job search, employee list or role l
 |---|---|---|---|
 | `accounts` | Yes | — | 1–15 customer domains or company profile URLs, each with optional `champions[]` (profile URL, optional title at signing). |
 | `lookback_months` | No | 6 | `6` or `12`. |
-| `candidate_profiles` | No | — | Per account: profile URLs of possible new buyers or new execs (from the user's CRM, an event list, a colleague). Replaces the buyer / new-exec search, which v3 does not have yet. |
+| `candidate_profiles` | No | — | Per account: profile URLs of possible new buyers or new execs (from the user's CRM, an event list, a colleague). When left out and asked for, the skill searches (see [Finding people](#finding-people)). |
 | `dept_titles` | No | — | Buyer-department title words, e.g. `Data`, `Security`. Used only to label `candidate_profiles`. |
 | `find_email` | No | `false` | Opt-in work emails for verified candidates. |
 | `fresh` | No | `false` | Accept only copies refreshed in the last 7 days (`maxAgeSeconds=604800`); can trigger live fetches (+9 each). |
@@ -29,6 +29,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 | Step | Tool | Credits (stored copy) |
 |---|---|---|
+| Find people | `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results |
 | 1 | `enrichlayer_company_logo_search(q=<domain>)` | 0 |
 | 2 | `enrichlayer_company_enrich(url=..., funding="include", acquisitions="include")` | 1 base + 1 each for `funding`, `acquisitions` when non-empty → 1–3 per account |
 | 3 | `enrichlayer_people_profile_enrich(profile=...)` per champion | 1 each |
@@ -42,7 +43,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 - Default (1 champion per account, no candidates): up to **4 credits per account** from stored copies (sections that return nothing are free), **+1–3 for large accounts** whose headcount curve must be paged. 15 accounts ≈ up to 60 (+ paging).
 - Worst case: +9 per profile fetched live (not looked up in the last 30 days, or `fresh=true`) → up to 22 per account (+ paging), 330 for 15 accounts.
 - Domain resolution, `jobs.count` and 404s are free; the headcount curve is free only when it is in `data`. Errors are never charged.
-- There is no credit-balance tool. Quote the stored-copy estimate, the paging add-on and the live worst case (including paging), then wait for confirmation (always when > 5 paid calls or > 20 credits). Candidate checks and emails are quoted separately.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the stored-copy estimate, the paging add-on and the live worst case (including paging), then wait for confirmation (always when > 5 paid calls or > 20 credits). Candidate checks and emails are quoted separately.
 
 ## Workflow
 
@@ -62,7 +63,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 5. **Headcount curve:** from `companySize.employeeCountOverTime[]`, take the latest point as `now` and the point nearest today − `lookback_months` as `then`, each with its own `date`. Never interpolate. If the `now` or `then` point differs by more than 50% from both of its neighbours, it is a bad point: use the adjacent valid point, give its date, and add a `Data quirk` line; never score on a bad point. If no valid point lies within ±30 days of the target date, mark headcount `not on file`. Delta % = (now − then) / then × 100. If the curve is named in `more` instead of `data` (large accounts), it must be paged with `enrichlayer_results_more(cursor=...)`, 1 credit per page (≈ `ceil(items/640)`); re-quote before paging if it breaks the confirmed estimate. If the user declines, mark headcount `not paged`, show `headcountGrowthMetrics` as context, and cap the tier at YELLOW. If the curve has fewer than two points, mark headcount `not on file` and show `headcountGrowthMetrics` (`trend`, `annualGrowthRate`, `lastComputedAt`) as context only. The same delta drives contraction risk and `SEAT GROWTH`.
 6. **Hiring pulse:** `jobs.count` is the open-posting count on the company profile across all departments, stamped with its own date when the profile carries one, otherwise `meta.updatedAt`. A count at a round ceiling (e.g. exactly 2,000) renders as `2,000+ (may be capped)`. Department or keyword hiring and posting dates are not available on v3 yet: say so when the user names a department, and do not infer department hiring from the total. `0` → `0 open postings on profile (may recruit elsewhere)`: a freeze risk **only** alongside flat or declining headcount.
 7. **Declared affiliates (display only):** drop `affiliatedCompanies[]` with `/showcase/` URLs (brand pages). Label the rest with `relationship`, or `"declared affiliate (unverified ownership)"` when it is missing. Affiliates are **excluded from scoring and ranking**. List at most 10 when `affiliatedCompanies[]` is in `data`; when it is in `more`, do not page it — report `N declared affiliates on file, not listed`. Size them with `enrichlayer_company_enrich(url="<affiliate_url>")` only when `max_affiliates_to_size` > 0.
-8. **New buyers and execs (not available on v3 yet):** v3 cannot list a company's employees, search by role or sort by join date. State this when asked, and run the step only on `candidate_profiles` the user supplies — never on guessed names or URLs. For each (confirmed): `enrichlayer_people_profile_enrich(profile="<url>")`; keep only an ongoing `experience[]` entry at the exact customer URL.
+8. **New buyers and execs (on request):** use `candidate_profiles`, or search by role and start date (see [Finding people](#finding-people)) — never guessed names or URLs. For each (confirmed): `enrichlayer_people_profile_enrich(profile="<url>")`; keep only an ongoing `experience[]` entry at the exact customer URL.
    - `startDate` within `lookback_months` → `NEW ARRIVAL` (report title and `startDate`).
    - Title matches `dept_titles` → `NEW DEPT BUYER`.
    - If `find_email=true`, use `workEmail="include"` on that call; no `type: "work"` address → `enrichlayer_work_contact_find(full_name="<fullName>", domain="<customer domain>", limit=3)`. Only `valid` is confirmed; `catchall` is labelled as such.
@@ -78,6 +79,16 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
     Expansion tier: **HIGH** ≥ 2 flags, **MEDIUM** 1 flag, **NONE** 0. A RED account with expansion flags is shown as "save first, expand later".
 11. Sort by risk (RED first), then expansion tier. Never fabricate signals or fields; stamp every signal with its API date. Print a credits line listing each paid call with its `creditCost` (e.g. `company 3, champion 1, headcount pages 3, total 7`) next to the estimate, and say whether any call was a live fetch (+9).
 
+### Finding people
+
+Use this when the user asks for new buyers or execs and gave no `candidate_profiles`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(chief OR vp OR head OR director) finance", "startDate": {"after": "<window start>"}, "company": {"name": "<company name>"}}}, pageSize=5)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. One search per account the user asks about. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
+
 ## Output Format
 
 | Account | Risk | Expansion | Champion status | Headcount Δ (point dates) | Ownership change | Open postings (as of date) | Recent round (date) | Key evidence (dated) |
@@ -92,12 +103,12 @@ Credits: per paid call with `creditCost`, total vs estimate (incl. paging), live
 
 Declared affiliates (not scored): `Globex Labs — declared affiliate (unverified ownership)`.
 
-Not available on v3 yet: department hiring, employee search for new buyers / execs (checked only for supplied profiles).
+Not available on v3 yet: department hiring.
 
 JSON:
 
 ```json
-{"lookback_months": 6, "accounts": [{"name": "", "url": "", "risk": "RED|YELLOW|GREEN", "expansion_tier": "HIGH|MEDIUM|NONE", "expansion_flags": ["SEAT GROWTH", "FUNDING UNLOCK", "NEW DEPT BUYER"], "champions": [{"profile_url": "", "status": "IN_ROLE|PROMOTED|LEFT_COMPANY|UNKNOWN", "title_note": null, "jobTitle": "", "new_company": null, "updatedAt": ""}], "headcount": {"status": "ok|not on file|not paged", "now": 0, "now_date": "YYYY-MM-DD", "then": 0, "then_date": "YYYY-MM-DD", "delta_pct": 0}, "acquiredBy": "acquisition data not on file (not a clean signal)", "jobs_count": "0 open postings on profile (may recruit elsewhere)|N|2,000+ (may be capped)", "jobs_count_date": "YYYY-MM-DD", "recent_round": {"fundingType": "", "moneyRaisedUsd": null, "announcedDate": "YYYY-MM-DD"}, "totalFundingAmountUsd": null, "rejected_pages": [], "declared_affiliates_count": null, "declared_affiliates": [{"name": "", "url": "https://www.linkedin.com/company/...", "label": "declared affiliate (unverified ownership)", "scored": false}], "candidates": [{"profile_url": "", "status": "NEW ARRIVAL|NEW DEPT BUYER|NOT CURRENT", "title": "", "startDate": "", "email": null, "validity": null}], "reasons": [], "updatedAt": ""}], "unresolved": [], "not_available_on_v3": ["department hiring", "new buyer / exec search"], "data_quirks": [], "credits": {"estimate": 0, "estimate_paging": 0, "worst_case": 0, "actual": 0, "live_fetches": 0, "by_call": [{"call": "enrichlayer_company_enrich acme", "creditCost": 0}]}}
+{"lookback_months": 6, "accounts": [{"name": "", "url": "", "risk": "RED|YELLOW|GREEN", "expansion_tier": "HIGH|MEDIUM|NONE", "expansion_flags": ["SEAT GROWTH", "FUNDING UNLOCK", "NEW DEPT BUYER"], "champions": [{"profile_url": "", "status": "IN_ROLE|PROMOTED|LEFT_COMPANY|UNKNOWN", "title_note": null, "jobTitle": "", "new_company": null, "updatedAt": ""}], "headcount": {"status": "ok|not on file|not paged", "now": 0, "now_date": "YYYY-MM-DD", "then": 0, "then_date": "YYYY-MM-DD", "delta_pct": 0}, "acquiredBy": "acquisition data not on file (not a clean signal)", "jobs_count": "0 open postings on profile (may recruit elsewhere)|N|2,000+ (may be capped)", "jobs_count_date": "YYYY-MM-DD", "recent_round": {"fundingType": "", "moneyRaisedUsd": null, "announcedDate": "YYYY-MM-DD"}, "totalFundingAmountUsd": null, "rejected_pages": [], "declared_affiliates_count": null, "declared_affiliates": [{"name": "", "url": "https://www.linkedin.com/company/...", "label": "declared affiliate (unverified ownership)", "scored": false}], "candidates": [{"profile_url": "", "status": "NEW ARRIVAL|NEW DEPT BUYER|NOT CURRENT", "title": "", "startDate": "", "email": null, "validity": null}], "reasons": [], "updatedAt": ""}], "unresolved": [], "not_available_on_v3": ["department hiring"], "data_quirks": [], "credits": {"estimate": 0, "estimate_paging": 0, "worst_case": 0, "actual": 0, "live_fetches": 0, "by_call": [{"call": "enrichlayer_company_enrich acme", "creditCost": 0}]}}
 ```
 
 `declared_affiliates` is `null` (not `[]`) when the list was not read; `[]` means none on file. `worst_case` includes paging; `recent_round` is `"n/a (public company)"` for a `PUBLIC_COMPANY`.
@@ -117,4 +128,4 @@ JSON:
 | Missing `acquiredBy` | `acquisition data not on file (not a clean signal)`; never "not acquired". |
 | `/showcase/` affiliate URLs | Drop; never present brand pages as subsidiaries. |
 | No champions supplied | Score on company signals only and note `champion status not checked`. |
-| User asks for new buyers / execs or department hiring without profiles | Say it is not available on v3 yet; offer to verify profile URLs they supply; never search with guessed names. |
+| User asks for new buyers / execs or department hiring without profiles | People: search by role and start date (see [Finding people](#finding-people)). Department hiring: say it is not available on v3 yet. |

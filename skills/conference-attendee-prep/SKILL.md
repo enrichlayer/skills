@@ -1,6 +1,6 @@
 ---
 name: conference-attendee-prep
-description: Triages an event, webinar, or booth attendee list (5–100 rows) into a ranked Must-Meet / Worth-a-Chat / Skip brief with one-line openers grounded in dated career history, posts, and employer facts. Rows with a profile URL, X handle, or work email resolve directly; name + company rows resolve only through a valid work email, otherwise they need a profile URL from the user. Use when asked to "prep for a conference", "who should I meet at this event", "rank this attendee list", or "triage webinar registrants".
+description: Triages an event, webinar, or booth attendee list (5–100 rows) into a ranked Must-Meet / Worth-a-Chat / Skip brief with one-line openers grounded in dated career history, posts, and employer facts. Rows with a profile URL, X handle, or work email resolve directly; name + company rows are found with a people search or a valid work email. Use when asked to "prep for a conference", "who should I meet at this event", "rank this attendee list", or "triage webinar registrants".
 ---
 
 # Conference Attendee Prep
@@ -25,6 +25,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditC
 
 | Tool | Cost (stored copy) | Used for |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds an attendee by name and company when none are supplied (teasers only) |
 | `enrichlayer_people_profile_enrich` | 1 (`activities` free); 0 on 404 | Profile URL, X handle, or work email → profile with `experience[]` and dated `activities.posts[]`. |
 | `enrichlayer_work_contact_find` | 1; 0 when the person is not found | Name + company domain rows: find a `valid` work email to look the person up by. |
 | `enrichlayer_company_search` | 0 | Company name → domain or company URL. |
@@ -32,11 +33,11 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditC
 
 Worst case per lookup: +9 credits when a profile has to be fetched live (not looked up in the last 30 days). Keep the default `maxAgeSeconds`; never lower it for this skill.
 
-**Typical budget:** person rows × 1 (name + domain rows × 1 + up to 1 hit) + unique employers × up to 3 (role-fit-0 attendees add no employer call). Example: 40 attendees (25 profile/X URLs, 10 work emails, 5 name + domain) with 30 unique employers = `25×1 + 10×1 + 5×2 + 30×3 = 135` credits on stored copies (less when employers have no funding on file). Worst case if all 40 people and 30 employers are fetched live: `135 + 70×9 = 765`. There is no balance tool: quote both numbers and wait for explicit confirmation before any paid call.
+**Typical budget:** person rows × 1 (name + domain rows × 1 + up to 1 hit) + unique employers × up to 3 (role-fit-0 attendees add no employer call). Example: 40 attendees (25 profile/X URLs, 10 work emails, 5 name + domain) with 30 unique employers = `25×1 + 10×1 + 5×2 + 30×3 = 135` credits on stored copies (less when employers have no funding on file). Worst case if all 40 people and 30 employers are fetched live: `135 + 70×9 = 765`. `enrichlayer_credits_check` reads the remaining balance for free; quote both numbers and wait for explicit confirmation before any paid call.
 
 ## Workflow
 
-1. **Estimate.** Classify every row by its cheapest identifier, compute the stored-copy estimate and the live-fetch worst case, and pause for confirmation. Do not claim to know the remaining balance. If the user pre-approved a credit cap and the stored-copy estimate fits, show the quote and proceed without pausing; if the worst case exceeds the cap, say so in the quote. Track summed `creditCost` after every call and stop before any call that could push the total over the cap (assume +9 for the next call).
+1. **Estimate.** Classify every row by its cheapest identifier, compute the stored-copy estimate and the live-fetch worst case, and pause for confirmation. Do not state a balance you have not read with `enrichlayer_credits_check`. If the user pre-approved a credit cap and the stored-copy estimate fits, show the quote and proceed without pausing; if the worst case exceeds the cap, say so in the quote. Track summed `creditCost` after every call and stop before any call that could push the total over the cap (assume +9 for the next call).
 2. **Email triage (0 credits).** For rows whose only identifier is an email:
    - Check the domain against a local free/disposable list (`gmail.com`, `outlook.com`, `yahoo.com`, `icloud.com`, `proton.me`, `mailinator.com`, `yopmail.com`, …).
    - Treat unknown domains as corporate. Do not pay for `enrichlayer_contact_validate` here: a miss on the email lookup in step 3 is free anyway.
@@ -47,7 +48,7 @@ Worst case per lookup: +9 credits when a profile has to be fetched live (not loo
    - Email → `enrichlayer_people_profile_enrich(email=<email>, activities="include")` (1 cr; 0 on 404).
    - Name + company name only → `enrichlayer_company_search(q=<company>)` (free); keep the match whose name and location fit and take `domain.resolved`. Several plausible matches or none → **Unresolved** ("company ambiguous").
    - Name + domain → `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` (1 cr; 0 if not found). Try each `valid` candidate in the order returned with `enrichlayer_people_profile_enrich(email=<candidate>, activities="include")` until one resolves (404s are free; 1 cr on the hit). Accept the profile only if `fullName` matches the row's name and a current `experience[].company` matches the row's domain. Label the row "resolved via work email".
-   - **Not available on v3 yet:** direct person lookup by name + company. Mark the row **Unresolved** ("needs profile URL") and ask the user for it only after all `valid` candidates miss, or when there are none (only `catchall`, `invalid`, or nothing). Never look up a `catchall` or guessed address as the person.
+   - **Name + company only:** search for the person first (see [Finding people](#finding-people)); use the work-email route when the search finds nobody. Mark the row **Unresolved** ("needs profile URL") and ask the user for it only after the search and all `valid` candidates miss. Never look up a `catchall` or guessed address as the person.
    - No match → **Unresolved** (never guess a person).
 4. **Current employer.** Take the `experience[]` entry with no `endDate`. A year-only `endDate` in the current year or later counts as current, labeled `"approx (year-only)"`. If several are ongoing, prefer the one whose `company.name` appears in `currentCompanies[]` and matches the row's company. When the row gives no company and several roles are ongoing, use the ongoing entry whose `title` matches `jobTitle` (or the first company named in `headline`). If the ongoing roles are investor, board or advisor seats, set role fit to "other" with reason "multiple board/investor roles".
 5. **Deduplicate employers.** Score role fit (step 6) first. If it is 0 (investor, board-only, non-buyer), do not call `enrichlayer_company_enrich`; place the attendee in Skip with reason "role outside ICP" and score "role 0 (company not looked up)". Collect unique `experience[].company.url` values for current roles (normalize trailing slashes and `www.`; `unique_companies <= attendee_count`). For each: `enrichlayer_company_enrich(url=<company url>, funding="include", extra="include", activities="include")`. If a current role has only `company.name`, resolve it with `enrichlayer_company_search(q=<name>)` (free); skip the company call if the match is ambiguous.
@@ -60,6 +61,16 @@ Worst case per lookup: +9 credits when a profile has to be fetched live (not loo
    - Must-Meet ≥ 70, Worth-a-Chat 40–69, Skip < 40.
 7. **Openers.** One line per Must-Meet and Worth-a-Chat attendee, citing exactly one dated fact: from `headline` + `experience[].startDate`, a person `activities.posts[]` item, or a company `activities.posts[]` / funding round, with its date. For a post without `publishedDate`, derive the date from its `urn:li:activity:<id>` (free) or label it `"undated"`; never invent a date. **Never quote the person `about` text.** If no dated fact exists, write a role-based opener and mark it "generic".
 8. **Report spend.** Sum `creditCost` across all calls and show it next to the quote.
+
+### Finding people
+
+Use this for rows with only a name and a company. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"firstName": "<first name>", "lastName": "<last name>", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=3)`.
+   Search only with the name and company the user gave. Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Several matches: show them and let the user choose. None: the person may have left or be listed under another name, so ask for a profile URL or email. It costs no credits, so use it before the work-email route. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

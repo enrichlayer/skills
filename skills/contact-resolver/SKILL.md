@@ -7,7 +7,7 @@ description: Resolve contacts in both directions with Enrich Layer — email to 
 
 > **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
-Bidirectional contact resolution: identify the person behind an email, or find contact channels for a known person. Misses are free (404s are not charged). Reverse phone lookup and person search by name are not available on v3 yet: phone input needs a suspected profile URL from the user, and a name without a profile URL is resolved through a validated work email.
+Bidirectional contact resolution: identify the person behind an email, or find contact channels for a known person. Misses are free (404s are not charged). Reverse phone lookup is not available on v3 yet, so phone input needs a suspected profile URL from the user. A name without a profile URL is found with a people search (see [Finding people](#finding-people)), or through a validated work email.
 
 ## Inputs
 
@@ -18,7 +18,7 @@ Bidirectional contact resolution: identify the person behind an email, or find c
 | `phone_number` | No | — | E.164, e.g. `+12020000123`. Reverse phone lookup is not available on v3; only compared against a profile the user supplies (see Mode A step 4). |
 | `profile_url` | Forward | — | Person profile URL; the most reliable forward input. |
 | `first_name`, `last_name`, `company_domain` | Forward | — | Used when no `profile_url`. Full name and `company_domain` required. |
-| `title`, `location` | No | — | Used only to check the resolved profile; there is no person search to filter. |
+| `title`, `location` | No | — | Used to check the resolved profile and, when given, as search filters (see [Finding people](#finding-people)). |
 | `include_personal` | No | `false` | Opt-in to `personalEmail` / `phoneNumber` sections. |
 
 ## Tools & Credit Budget
@@ -27,12 +27,13 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds a person by name and company when none are supplied (teasers only) |
 | `enrichlayer_people_profile_enrich` | 1 base; +1 per work email, +1 per personal email, +1 per phone number returned; 404 free; +9 if fetched live | Reverse email (`email=`), forward profile (`profile=`) with contact sections. |
 | `enrichlayer_work_contact_find` | 1 (0 when the person is not found) | Work email candidates with a `validity` verdict; also the forward path when no profile URL is given. |
 | `enrichlayer_company_logo_search` | 0 | Confirm `company_domain` and get the company profile URL (`linkedinUrl`). |
 | `enrichlayer_contact_validate` | 1 | Only when the user asks for a deliverability verdict on an address not already validated. |
 
-Not available on v3 yet: reverse phone lookup, person search (name + company → profile), credit balance.
+Not available on v3 yet: reverse phone lookup. `enrichlayer_credits_check` reads the credit balance for free.
 
 Per-row estimate (stored copy):
 - Reverse email: 1 on match, 0 on miss.
@@ -42,7 +43,7 @@ Per-row estimate (stored copy):
 - Worst case: +9 per profile that has to be fetched live (not looked up in the last 30 days). Example: forward with URL plus one work email, one personal email and one phone = 4 stored, 13 worst case.
 
 Guardrails:
-- There is no credit-balance tool. For batches, quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits. Report the actual total from the summed `creditCost`.
+- `enrichlayer_credits_check` reads the remaining balance for free. For batches, quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits. Report the actual total from the summed `creditCost`.
 - Ask only for the sections the output uses. Do not pass `maxAgeSeconds` unless the user asks for fresh data (a live fetch costs +9 and can take minutes).
 - **Reverse phone:** say plainly that v3 cannot look up a person by phone number yet. Never guess a profile from a number and never present one as the caller.
 - **Caller identification etiquette:** treat any match as a lead to verify, not an identity; never reference the person by name to the caller until corroborated.
@@ -59,7 +60,7 @@ Guardrails:
 **Mode B — Forward (person → contacts)**
 1. With `profile_url`: `enrichlayer_people_profile_enrich(profile="https://www.linkedin.com/in/example-cfo", workEmail="include")`; add `personalEmail="include", phoneNumber="include"` only if `include_personal=true`. 404 → `NO_MATCH`, stop.
 2. Work email: addresses with `type: "work"` in `contactInformation.emails[]` → `FOUND`; flag `isDomainCatchall: true` as `catchall (unconfirmed)`. None returned → `enrichlayer_work_contact_find(full_name="Jane Doe", domain="acme.example", limit=3)` using `fullName` and the current employer's `company.websiteUrl` domain. Only `validity: "valid"` is `FOUND`; `catchall` is reported as unconfirmed; nothing → `NOT_FOUND` (0 credits).
-3. Without `profile_url` (person search is not available on v3 yet):
+3. Without `profile_url`: search by name and company first (see [Finding people](#finding-people)). If that finds nobody:
    - `enrichlayer_company_logo_search(q="acme.example")` (0): keep the match whose `domain.resolved` equals the domain; take its `linkedinUrl`. No match → ask the user to confirm the domain.
    - `enrichlayer_work_contact_find(full_name="Jane Doe", domain="acme.example", limit=3)`. Not found → `NO_MATCH` (0 credits); ask for a profile URL.
    - Take a candidate with `validity: "valid"` and call `enrichlayer_people_profile_enrich(email=<that candidate>)`. Never look up `catchall` or unverified candidates as if they were the person's address; report them with their verdict and ask for a profile URL.
@@ -68,6 +69,16 @@ Guardrails:
 4. Personal emails come back already validated: label each with its `isConsumer` / `isDisposable` flags; no extra call.
 
 Never fabricate signals, people or addresses; stamp every result with `meta.updatedAt` or the email's `validatedAt`.
+
+### Finding people
+
+Use this in the forward mode when there is a name and company but no `profile_url`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"firstName": "<first name>", "lastName": "<last name>", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=3)`: add `location` or `currentRole.title` when the user gave them.
+   Search only with the name and company the user gave. Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Several matches: show them and let the user choose. None: the person may have left or be listed under another name, so ask for a profile URL or email. Use it before the work-email route: it costs no credits. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

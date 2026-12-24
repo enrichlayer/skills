@@ -52,11 +52,13 @@
     "expected_tools": [
       "enrichlayer_company_search",
       "enrichlayer_company_enrich",
-      "enrichlayer_people_profile_enrich"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "Says employee search and role lookup are not available on v3 yet and asks for buyer profile URLs or names instead of searching or guessing",
-      "Confirms credits separately before the opt-in buyer stage (1 credit per buyer profile, worst case +9 live)",
+      "Calls enrichlayer_people_search with currentRole.title words for VP Finance and currentRole.company.name, once per account and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
       "Calls enrichlayer_people_profile_enrich with activities=\"include\" and keeps a buyer only if experience[] has an entry with no endDate at the exact company URL",
       "Uses activities.posts[].publishedDate (or the decoded activity ID) and only uses hooks within 90 days; never uses jobs.count as a hook",
       "Ranks undatable posts below dated company posts and funding rounds and never calls them recent",

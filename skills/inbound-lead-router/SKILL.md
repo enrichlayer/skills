@@ -27,6 +27,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|
+| Find people | `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results |
 | Email triage | local free/disposable lists | 0 |
 | Domain → company URL | `enrichlayer_company_logo_search(q=<domain>)` | 0 |
 | Name fallback for unresolved domains | `enrichlayer_company_search(q=<domain label>)` | 0 (+1 to confirm a candidate's profile) |
@@ -38,7 +39,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 - **Estimate (stored copies):** `unique_companies × 1` + `lazy_funding_fetches × 3` + `name_fallback_candidates × 1` (only candidates passing the 4b free pre-check, for emails not already finished by `enrichlayer_contact_validate`) + `unmatched_domains × 1` + `identified_people × 1`. A confirmed fallback candidate's profile call is reused as its firmographics call (not charged twice). Free, disposable and malformed emails cost 0; domain resolution is free; 404s and errors are free. With lazy funding, companies decided by headcount alone (e.g. `enterprise-headcount`) never trigger the funding fetch.
 - **Worst case:** +9 per company or person profile that has to be fetched live (not looked up in the last 30 days). The lazy funding call follows the first call for the same company, so it reads the copy just stored.
-- **Confirmation:** quote the estimate and the worst case, and wait for confirmation before more than five paid calls or above 20 credits. There is no credit-balance tool on v3: never state the remaining balance. Report the actual total as the sum of `creditCost` across all answers.
+- **Confirmation:** quote the estimate and the worst case, and wait for confirmation before more than five paid calls or above 20 credits. `enrichlayer_credits_check` reads the remaining balance for free; never state a balance you have not read with it. Report the actual total as the sum of `creditCost` across all answers.
 - **Dedupe first:** one company lookup per unique domain; never look up free-mail domains (gmail.com, outlook.com, etc.).
 - **Work email (on request only):** `enrichlayer_people_profile_enrich(email=..., workEmail="include")` is synchronous and charges 1 per work email returned. Not part of routing.
 
@@ -72,7 +73,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
     Tier: `HOT` ≥ 70, `WARM` 45–69, `NURTURE` < 45. Unknown inputs score 0; never invent titles or funding.
 11. **Emit** results. Never fabricate signals or fields; stamp every claim with `meta.updatedAt` of the answer it came from. Report estimated vs actual credits (sum of `creditCost`).
 
-**Not available on v3 yet:** finding other people at a lead's company (e.g. "also find their VP Sales") needs person search or role lookup, which v3 does not have. Say so, and offer to profile people the user names by profile URL; never guess names or titles.
+**Other people at a lead's company** (e.g. "also find their VP Sales"): search by role (see [Finding people](#finding-people)), or profile people the user names by profile URL. Never guess names or titles.
 
 **Default rules** (same as `snippets/rules.json`; use this when no file is given or the file cannot be read):
 
@@ -105,6 +106,16 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `ambiguous_domain` | `default_segment` | default segment's owner, flagged for review |
 
 A company that matches no segment rule gets `matched_rule="default"` and the default segment's owner.
+
+### Finding people
+
+Use this only when the user asks for other people at a lead's company, after routing. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(vp OR head OR director) sales", "company": {"name": "<company name>"}}}, pageSize=3)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. One search per lead the user asked about. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

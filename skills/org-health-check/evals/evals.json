@@ -33,16 +33,20 @@
     ]
   },
   {
-    "id": "org-health-leadership-no-list",
+    "id": "org-health-leadership-search",
     "prompt": "Have many executives left acme.example in the last year? Include it in an org health check.",
     "expected_tools": [
       "enrichlayer_company_logo_search",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Says plainly that v3 cannot list a company's employees or leavers and asks the user for leader profile URLs",
-      "Does not work around the missing employee list: no guessed profile URLs, no relatedProfiles-based discovery, no extra paid calls",
-      "Still delivers the default scorecard and leaves the leadership check out until profiles are supplied"
+      "Calls enrichlayer_people_search with pastRole.title words for executives with pastRole.company.profileUrl, and currentRole filters for current leaders and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Says the search cannot filter by leaving date, so departures are dated from the looked-up profiles",
+      "Still delivers the default scorecard, with the leadership check next to the score"
     ]
   },
   {

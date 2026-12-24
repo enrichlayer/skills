@@ -12,7 +12,7 @@ Sourcing for investors and scouts: give it a list of young companies (or a few s
 
 ~30 credits for a 15-company cohort on stored copies: name and domain resolution is free, then 1 credit per company profile plus 1 when funding data comes back. Companies outside the target country or size range are dropped for free before any paid call. Seeds add 1 credit each. Worst case, if every profile must be fetched live, +9 per profile (~165 for 15). Quoted and confirmed before running; the actual total is reported at the end.
 
-**On v3:** ranking, HQ/age/size filters, headcount growth, funding and open-job counts work. Finding the companies needs your input (a list, CSV/CRM export, or seed startups), because filtered company search is not available yet; the recent-hire sample is not available.
+**On v3:** ranking, HQ/age/size filters, headcount growth, funding and open-job counts work. Finding the companies needs your input (a list, CSV/CRM export, or seed startups), because filtered company search is not available yet; a recent-hire sample is available on request.
 
 ## Output preview
 

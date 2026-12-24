@@ -11,7 +11,7 @@ Turn X/Twitter handles or Facebook profile URLs into B2B profiles — role, empl
 Up to 3 credits per handle found (1 base, plus 1 page each of experience or posts when a long profile leaves them out; 404s cost nothing) and up to 3 per unique primary employer (base + `funding` + `extra`, each charged only when it returns data). Worst case is 12 each if fetched live. The quote comes in two stages: people first (10 handles ≈ 30 credits, worst case 120), then employers once profiles show who they are (7 employers ≈ 21, worst case 84). Board, advisory and other current affiliations are listed but only enriched on request. Name-only employer matching and pictures are free. Each quote is shown before spending (a pre-approved cap skips the wait), and the actual total is reported at the end.
 
 ## On v3
-Handle-to-profile resolution, employer firmographics, funding, and recent posts all work. There is no credit-balance check, and finding other people at an employer (employee lists, person search) is not available yet — supply their profile URLs instead.
+Handle-to-profile resolution, employer firmographics, funding, and recent posts all work. `enrichlayer_credits_check` reads the remaining balance for free, and people search finds other people at an employer on request.
 
 ## Output preview
 

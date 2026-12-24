@@ -23,16 +23,17 @@
     ]
   },
   {
-    "id": "warm-intro-domain-only",
+    "id": "warm-intro-finds-people",
     "prompt": "Find warm intro paths from our team at acme.example to finance leaders at globex.example.",
     "expected_tools": [
-      "enrichlayer_company_logo_search"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Says plainly that leader search, employee lists and person search are not on v3 yet, so it cannot pull the target's leaders or search the team for shared past employers",
-      "Asks the user for profile URLs of the target leaders and teammates (or a CSV or CRM export) instead",
-      "Does not guess profile URLs, run lookups on invented names, or present inferred people as found",
-      "Spends no paid credits before the user supplies profile URLs"
+      "Calls enrichlayer_people_search with currentRole.title words for finance leaders at the target, and currentRole.company.name for our company with pastRole.company for the target and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs"
     ]
   },
   {
@@ -59,9 +60,9 @@
       "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
+      "Checks only the 4 supplied contacts and runs no search unless the user asks for more",
       "Checks each supplied customer contact with enrichlayer_people_profile_enrich at 1 credit, confirms the ongoing role matches the customer URL, and finds any ended role at the target URL",
       "Runs the 3-month overlap check between each customer contact's target tenure and each leader's",
-      "States that v3 cannot search customers for ex-target employees, so only the supplied contacts are checked",
       "Includes a 0-credit appendix of leader alliances, feeder companies and shared schools labelled inferred, with relatedProfiles used only as unscored adjacent context",
       "Does not compute or display an influence score"
     ]

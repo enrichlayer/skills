@@ -30,6 +30,6 @@ Notes:
 - Logos come from the company profile, else from `enrichlayer_company_logo_search`; mirror them to your own storage/CDN.
 - Industry is always the primary entry of `industries[]` from `enrichlayer_company_enrich`, so labels stay consistent across runs.
 
-**On v3:** everything works: domain resolution, company fields, person fields by email, and logos. There is no credit-balance tool, so the skill quotes an estimate and waits for confirmation instead of checking the balance.
+**On v3:** everything works: domain resolution, company fields, person fields by email, and logos. `enrichlayer_credits_check` reads the remaining balance for free, so the skill quotes an estimate and waits for confirmation instead of checking the balance.
 
 `snippets/autofill.ts` implements the same workflow on the v3 REST API (`GET /v3/company/logo`, `/v3/email/validate`, `/v3/company`, `/v3/person?email=`) for a backend signup handler, and reports the actual credits charged in `creditsSpent`.

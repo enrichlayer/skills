@@ -17,14 +17,17 @@
     ]
   },
   {
-    "id": "tenure-sourcing-no-profiles",
+    "id": "tenure-sourcing-search",
     "prompt": "Sales team at https://www.linkedin.com/company/acme-example — who might move?",
     "expected_tools": [
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Says plainly that finding the team (person search by company, title and role start date) is not available on v3 yet",
-      "Asks the user for profile URLs or a CSV export instead of guessing people or mining relatedProfiles",
+      "Calls enrichlayer_people_search with currentRole.title words for sales, a currentRole.startDate range and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
       "Does not call enrichlayer_company_logo_search when a URL is provided",
       "Labels signals as timing heuristics, not intent"
     ]

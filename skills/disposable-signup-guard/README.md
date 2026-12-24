@@ -27,4 +27,4 @@ The guard quotes the estimate and waits for your confirmation before paid batche
 
 On rate limiting (HTTP 429) or a failed check the guard **fails open** by default (`decision: "allow"`, `reason: "rate_limited_fail_open"`) so valid corporate signups are never rejected; you can choose fail-closed instead.
 
-**On v3:** everything works. The disposable/free check is now 1 credit per unknown domain instead of free, so the local lists and 24h domain cache matter more. There is no credit-balance check; the guard relies on the up-front estimate and confirmation instead.
+**On v3:** everything works. The disposable/free check is now 1 credit per unknown domain instead of free, so the local lists and 24h domain cache matter more. `enrichlayer_credits_check` reads the remaining balance for free; the guard relies on the up-front estimate and confirmation instead.

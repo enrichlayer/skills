@@ -11,7 +11,7 @@ Find consultancies, agencies, systems integrators, and tech partners that work i
 2 seeds + 10 candidates without contacts ≈ 12 credits (1 per company profile, recent posts included free). Worst case, if every profile has to be fetched live: 120 credits. Resolving names and domains and scanning post archives are free. Supplied contacts cost 1 each, plus 1 per work email returned (or 1 for a fallback email lookup, free when no one is found).
 
 ## On v3
-Works: seed expansion via similar companies, profile/post/technology keyword evidence, open-job counts, contact verification and work emails. Needs your input: a seed list or company list (no filtered company search yet), and contact profile URLs (no employee lists yet). Job postings filtered by keyword, with titles, are not available yet; the open-job count covers all roles.
+Works: seed expansion via similar companies, profile/post/technology keyword evidence, open-job counts, contact verification and work emails. Needs your input: a seed list or company list (no filtered company search yet). Contacts come from profile URLs you supply or from people search. Job postings filtered by keyword, with titles, are not available yet; the open-job count covers all roles.
 
 ## Output preview
 

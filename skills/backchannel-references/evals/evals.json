@@ -7,6 +7,7 @@
       "enrichlayer_company_enrich"
     ],
     "assertions": [
+      "Closes by offering a people search at the employers or a check of colleague profile URLs the user sends",
       "Calls enrichlayer_people_profile_enrich(profile=...) for the candidate without paid sections",
       "Builds the pool from recommendations[] with a url and only those relatedProfiles[] whose headline names a target employer, deduped and capped at max_verifications without padding; lists the other related profiles as not checked",
       "Quotes the stored-copy estimate (candidate 2 + employers N + colleagues 2 x M) and the live-fetch worst case before the colleague batch and waits for confirmation",
@@ -14,8 +15,7 @@
       "Keeps a colleague only if an experience[] employment entry's normalized company.url equals the target employer URL; instructor, advisor, investor and similar entries go to 'Affiliated, not a co-worker' and out of the headline count",
       "Computes overlap months from startDate and endDate, treating a missing endDate as ongoing",
       "Buckets each reference as senior, same-level, junior, or cross-functional (title-inferred) and labels relationships as inferred",
-      "Reports the actual total from summed creditCost",
-      "Closes with the line that employee list and person search are not on v3 yet, asking for colleague profile URLs for the employers"
+      "Reports the actual total from summed creditCost"
     ]
   },
   {
@@ -44,15 +44,17 @@
     ]
   },
   {
-    "id": "backchannel-search-not-on-v3",
+    "id": "backchannel-widen-with-search",
     "prompt": "Find backchannel references for https://www.linkedin.com/in/example-candidate whose last role ends in 2025 (year only); also widen the pool with a person search of everyone at their last employer.",
     "expected_tools": [
       "enrichlayer_people_profile_enrich",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "Says plainly that person search and employee lists are not available on v3 yet and asks for colleague profile URLs instead",
-      "Does not work around the missing search with guessed profile URLs, invented names, or extra paid calls",
+      "Calls enrichlayer_people_search with currentRole.company.name for people still at the employer or pastRole.company.profileUrl for people who left and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1–3 credits per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
       "Treats the year-only endDate as YYYY-12, clamps any future end to today, and labels the overlap \"approx (year-only)\" (or \"approx (possibly year-only)\" when the date arrives as YYYY-12-31 or a start as YYYY-01-01), consistently in table and JSON"
     ]
   },

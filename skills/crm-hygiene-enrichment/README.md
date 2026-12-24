@@ -14,7 +14,7 @@ Domain and company-name resolution: 0. Company profile: 1 base, +1 for funding a
 40 rows (23 unique companies after collapsing, 10 profile URLs) ≈ **~79 credits** from stored copies; ~139 with the work-email route for 30 name-only contacts. Worst case +9 per profile that must be fetched live.
 
 ## On v3
-Account resolution, deduplication, firmographics, funding, profiles from URLs, and work emails all work. Person search by name + company is not available yet: supply profile URLs, or opt into the work-email route, which only resolves people with a valid work address.
+Account resolution, deduplication, firmographics, funding, profiles from URLs, and work emails all work. Contacts with a name and company but no URL are found with people search; you can also supply profile URLs, or opt into the work-email route, which only resolves people with a valid work address.
 
 ## Output preview
 | Column | Before | After |

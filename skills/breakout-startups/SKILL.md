@@ -9,7 +9,7 @@ description: Rank a user-supplied list of young startups (names, domains, profil
 
 Rank a bounded cohort of young companies and surface the ones whose growth is real, recent, and still accelerating.
 
-**Reduced scope on v3:** v3 has no filtered company search (sector, city, founding year, size, funding) and no employee lists or job search. The skill does not discover the cohort itself: the user supplies the companies (names, domains, profile URLs or a CSV/CRM export), or 1–5 seed startups whose `similarCompanies[]` become the candidates. Ranking, HQ/age/size filters, headcount growth, funding recency and open-job counts all still work. The recent-hire sample is not available.
+**Reduced scope on v3:** v3 has no filtered company search (sector, city, founding year, size, funding) and no job search, so the user supplies the cohort. The skill does not discover the cohort itself: the user supplies the companies (names, domains, profile URLs or a CSV/CRM export), or 1–5 seed startups whose `similarCompanies[]` become the candidates. Ranking, HQ/age/size filters, headcount growth, funding recency and open-job counts all still work. A recent-hire sample and a contractor/intern check are available on request (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -28,13 +28,14 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Params | Cost |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | Finds recent hires for the noise check when none are supplied (teasers only) | 0; each person returned uses one of the plan's free results |
 | `enrichlayer_company_search` | `q=<company name>` | 0 |
 | `enrichlayer_company_logo_search` | `q=<domain>` | 0 |
 | `enrichlayer_company_enrich` (seeds) | `url` | 1 (+9 if fetched live) |
 | `enrichlayer_company_enrich` (cohort) | `url`, `funding="include"`, `activities="include"` | 1 base + 1 when `funding` returns data; `activities` 0 (+9 if fetched live) |
 | `enrichlayer_results_more` | `cursor` | Same as the profile call that produced it; only when `employeeCountOverTime` or `funding.rounds` was left out and the score needs it |
 
-**Estimate (default cohort 15):** resolution 0 + 15 profiles × (1 base + 1 funding) = **~30 credits** on stored copies (15 when no company has funding on file). Worst case if every profile has to be fetched live: +9 each, **~165**. With seeds instead of a list: +1 per seed (3 seeds → ~33 total, worst case ~195). There is no balance check: quote the estimate, wait for confirmation, and report the actual total from the summed `creditCost`.
+**Estimate (default cohort 15):** resolution 0 + 15 profiles × (1 base + 1 funding) = **~30 credits** on stored copies (15 when no company has funding on file). Worst case if every profile has to be fetched live: +9 each, **~165**. With seeds instead of a list: +1 per seed (3 seeds → ~33 total, worst case ~195). `enrichlayer_credits_check` reads the remaining balance for free; quote the estimate, wait for confirmation, and report the actual total from the summed `creditCost`.
 
 ## Workflow
 
@@ -53,11 +54,24 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
    - *Sparse history*: the "then" point is more than 60 days from today − 182 days.
    - *Mismatch*: headcount up > 30% but `jobs.count` is 0 (say the company may recruit elsewhere).
    - *Rebrand/merge suspicion*: growth > 150% in 6m — verify with the user before ranking.
-   - The contractor/intern skew and recent-hire checks need an employee list, which v3 does not have yet: they are not run.
+   - The contractor/intern skew and recent-hire checks run only on request, for the top-ranked companies (see [Finding people](#finding-people)). Otherwise say they were not run.
 8. **Breakout score (0–100), identical for every company:** 6m headcount growth (80, linear from 0% → 0 to +100% → 80, capped) + a funding round dated in the last 18 months from `funding.summary.lastRoundDate` or `funding.rounds[].announcedDate` (20). Subtract 15 per noise flag. Show `jobs.count`, `funding.summary.totalFundingAmountUsd` and the latest `activities.posts[].publishedDate` beside the score as evidence.
 9. Header line: **"Ranked N of M supplied companies"** (or "of M candidates from K seeds"), plus "D dropped: <reason>" per filter.
 
 Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the point's own date.
+
+### Finding people
+
+Use this only when the user asks for the contractor/intern skew or recent-hire check, on the top-ranked companies. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).**
+   - Recent hires: `enrichlayer_people_search(filters={"currentRole": {"startDate": {"after": "<date 6 months ago>"}, "company": {"name": "<company name>"}}}, pageSize=10)`
+   - Contractors and interns (count only): `enrichlayer_people_search(filters={"currentRole": {"title": "intern OR contractor OR freelance", "company": {"name": "<company name>"}}}, pageSize=0)`
+   - Everyone (count only): `enrichlayer_people_search(filters={"currentRole": {"company": {"name": "<company name>"}}}, pageSize=0)`
+   `pageSize=0` returns only `totalCount`; each such search uses one free result. Company `name` can match other firms, so treat counts as approximate and check `currentRoles[].company.domain` on the hires returned. The teasers are enough for this check; look up a profile only if the user asks. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

@@ -25,7 +25,7 @@ Add your company, reason and specific ask to get copy-ready notes; without them 
 
 ## On v3
 
-Overlap checks, scoring, customer routes, the power map and work email all work. Finding the people does not yet: leader search, team-wide past-employer search and ex-employee search at customers are not on v3, so you supply the profile URLs.
+Overlap checks, scoring, customer routes, the power map and work email all work. Leaders, teammates and ex-employees at customers come from profile URLs you supply or from people search.
 
 ## Output preview
 

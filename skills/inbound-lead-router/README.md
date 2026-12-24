@@ -35,6 +35,6 @@ Behaviors handled by the router:
 - On HTTP 403 (out of credits) the batch returns the rows already paid for and marks the rest `enrichment_error`.
 - Pass a persisted round-robin cursor for fair rotation across serverless instances.
 
-**On v3:** routing, funding checks and person identification by email all work. Finding other people at a lead's company (person search, role lookup) is not available yet; supply their profile URLs instead. There is no credit-balance check, so the skill quotes an estimate instead.
+**On v3:** routing, funding checks and person identification by email all work. On request, it also finds other people at a lead's company with people search. `enrichlayer_credits_check` reads the remaining balance for free, so the skill quotes an estimate instead.
 
 Rules: `snippets/rules.json` (editable).

@@ -12,7 +12,7 @@ Writes one short cold email anchored in a real, dated signal about your prospect
 
 Hooks are posts dated by `publishedDate` (or a free activity-ID decode when it is missing) that fall inside `signal_window_days`. Person posts rank first, then company posts, a new role, a funding round, and articles; undated posts rank last and are never called recent. The profile `about` text is never quoted.
 
-**On v3:** person posts, company posts, role changes, funding and work emails all work. Job-listing hooks are not available yet (only an open-posting count, shown as context); a prospect given by name needs a company domain and is resolved only through a valid work email, otherwise supply the profile URL.
+**On v3:** person posts, company posts, role changes, funding and work emails all work. Job-listing hooks are not available yet (only an open-posting count, shown as context); a prospect given by name and company is found with people search or through a valid work email, otherwise supply the profile URL.
 
 ## Output preview
 

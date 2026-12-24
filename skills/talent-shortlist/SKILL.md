@@ -1,6 +1,6 @@
 ---
 name: talent-shortlist
-description: Rank a user-supplied list of candidate profile URLs (or a CSV/ATS export) against a job description or role brief, verifying career progression, tenure, skills, school and feeder-company history with Enrich Layer profile enrichment, with an Advisory / Fractional preset for ex-operators of a feeder company. Candidate discovery by search is not available on v3 yet. Use when asked to "rank these candidates", "build a shortlist from this list", "which of these engineers/designers/PMs fit this role", "verify these alumni", or "which of these are fractional CFO / advisor candidates from feeder company X".
+description: Rank candidates (a supplied list or CSV/ATS export, or people found by search) against a job description or role brief, verifying career progression, tenure, skills, school and feeder-company history with Enrich Layer profile enrichment, with an Advisory / Fractional preset for ex-operators of a feeder company. Use when asked to "rank these candidates", "build a shortlist from this list", "which of these engineers/designers/PMs fit this role", "verify these alumni", or "which of these are fractional CFO / advisor candidates from feeder company X".
 ---
 
 # Talent Shortlist
@@ -9,14 +9,14 @@ description: Rank a user-supplied list of candidate profile URLs (or a CSV/ATS e
 
 Convert a role brief plus a candidate list into a capped, credit-budgeted shortlist ranked by verified career progression, tenure, and skills, with a CSV tracker and opt-in outreach. The same chain covers alumni verification (school match from `education[]`) and the Advisory / Fractional preset (ex-operators of a feeder company who now hold active advisory or board roles).
 
-**Reduced scope on v3:** v3 has no person search, employee list, or school profile tool, so this skill cannot discover candidates. The user supplies the candidate pool (profile URLs or usernames, a CSV/ATS export, referrals); the skill enriches, verifies, and ranks it. Optional expansion uses `relatedProfiles[]` from the enriched profiles as unverified suggestions.
+The candidate pool comes from the user (profile URLs or usernames, a CSV/ATS export, referrals) or from `enrichlayer_people_search` (see [Finding people](#finding-people)); the skill enriches, verifies, and ranks it. Optional expansion uses `relatedProfiles[]` from the enriched profiles as unverified suggestions.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `role_brief` | Yes | — | Job description, role title, or free-text brief |
-| `candidates` | Yes | — | Profile URLs or usernames, or a CSV/ATS/CRM export with a profile URL column. Replaces search, which v3 does not have |
+| `candidates` | No | — | Profile URLs or usernames, or a CSV/ATS/CRM export with a profile URL column. When left out, the skill searches (see [Finding people](#finding-people)) |
 | `country` / `state` / `city` | No | none | Checked locally against `location.country` / `location.state` (code or full name) / `location.city`; not a search filter. Say whether it is a hard requirement (filter) or a preference (tie-breaker); "prefer"/"ideally" = preference |
 | `must_have_skills` | No | parsed from brief | Up to 5 skills matched against `careerInsight.skills` |
 | `target_companies` | No | none | Company profile URLs or domains; matched against `experience[].company.url` |
@@ -36,6 +36,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds candidates for the brief when none are supplied (teasers only) |
 | `enrichlayer_people_profile_enrich` | 1 base, +1 `careerInsight` (skills, tenure), `activities` 0; +9 per profile fetched live | Enrich every candidate in the capped list |
 | `enrichlayer_company_logo_search` | 0 | Resolve a feeder or target company domain to its profile URL |
 | `enrichlayer_company_search` | 0 | Resolve a feeder or target company given by name |
@@ -46,7 +47,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 Estimate (defaults, `shortlist_size=10`): 10 profiles × (1 base + 1 `careerInsight`) = **20 credits** from stored copies. Worst case if every profile must be fetched live: +9 each → **110 credits**. Paging, quoted as a separate line: long profiles (executives, 20+ roles) often leave `experience[]` out of the 24,000-byte answer; budget 1 credit per page (1 page per profile, up to 2 for executive briefs), upper bound 2 per page. Page `experience[]` only; never page `activities` or `relatedProfiles`. Say in the estimate that Activities will usually be `n/s` for long profiles (and always for VP+/C-level briefs, step 5). Company resolution is free. `expand_related`: +2 per suggestion verified (+9 each if live). Work-email opt-in: up to +1 per confirmed candidate. Personal-email opt-in: 1 + 1 per email returned per candidate.
 
 Rules:
-- There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for explicit confirmation before more than five paid calls or above 20 credits.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the stored-copy estimate and the live-fetch worst case, and wait for explicit confirmation before more than five paid calls or above 20 credits.
 - Use the default `maxAgeSeconds` (30 days); lower it only if the user asks for fresh data.
 - A pre-approved credit cap counts as confirmation up to that cap. Still print the estimate first, state in both the estimate and the footer whether the live worst case including paging exceeds the cap, and stop and ask before any call that would cross it.
 - Sum `creditCost` from every answer and report the actual total next to the estimate, including the observed `enrichlayer_results_more` charge per page.
@@ -55,13 +56,13 @@ Rules:
 ## Workflow
 
 1. **Parse the brief** into: target title variants, seniority, `must_have_skills`, location, and optional company/school/degree constraints. Show the parsed criteria to the user.
-2. **Load the candidate pool** from `candidates`. Normalize URLs (lowercase, strip protocol, `www.`, query, trailing slash), dedupe, and cap at `shortlist_size` in the user's order. If no list is supplied, say plainly: "v3 has no person search yet, so this skill cannot find candidates. Paste profile URLs or a CSV/ATS export." Do not guess names or URLs.
+2. **Load the candidate pool** from `candidates`. Normalize URLs (lowercase, strip protocol, `www.`, query, trailing slash), dedupe, and cap at `shortlist_size` in the user's order. If no list is supplied, find candidates from the brief (see [Finding people](#finding-people)). Do not guess names or URLs.
 3. **Resolve companies (free)**: for a feeder or target company given as a domain, `enrichlayer_company_logo_search(q="acme.example")`. Several rows can share `domain.resolved`; among them pick the row whose `companyName` equals the domain's brand label (microsoft.com → "Microsoft") and whose `linkedinUrl` slug matches it. If still tied take the higher `employeeCount`; if none matches by name, ask the user. Do not rely on result order or `domain.original`. By name, `enrichlayer_company_search(q="Acme")` and say when several match. Use the chosen `linkedinUrl` for `company.url` comparisons, and print the resolved company URLs with the parsed criteria.
 4. **Quote the estimate** (stored copy, live worst case, paging line) and wait for confirmation.
 5. **Enrich**: for each URL, `enrichlayer_people_profile_enrich(profile="<url>", careerInsight="include", activities="include")`; for VP+/C-level briefs pass `activities="exclude"` so `experience[]` is more likely to fit, and mark Activities `n/s` up front. Record `meta.updatedAt` as the data date. If `experience[]` was left out, page it with `enrichlayer_results_more` (see budget). If `meta.experienceRestrictedOn` is set, mark the work history as hidden. Check `location` against `country` / `state` / `city`: `match`, `unconfirmed` (not on file), or `outside`. A hard location requirement drops `outside` rows (listed in the footer); a preference only affects tie-breaks (step 7). A location on the primary current `experience[]` entry, when returned, may be cited as a labelled hint ("role location") but never changes `unconfirmed` to `match`.
    - **Primary current role:** the ongoing (no `endDate`) `experience[]` entry whose title and company match top-level `jobTitle` and `currentCompanies[0]`. If that does not resolve it, prefer ongoing entries whose title is not board / advisor / investor / trustee, then the most recent `startDate`. Never assume `experience[0]` is current. Report the count of other ongoing roles separately. If the only ongoing roles are board or investor roles, say so and score Role match on that basis.
    - **Founder / hybrid titles:** Founder/Co-Founder with an executive title (CEO, CTO, President) is operating. Founder combined only with Board/Chair, or Partner/LP/Investment Committee at an investment firm, is board/investor. Say which reading was applied in the Role cell.
-   - **School match:** v3 has no school profiles or alumni lists. Mark `VERIFIED` when `education[].school.url` matches the supplied school URL (or `school.name` matches a supplied name, labelled "by name"), and `education_degree_name` matches `degreeName` if given; otherwise `UNCONFIRMED`.
+   - **School match:** v3 has no school profiles, but a search can filter by `education.school` (see [Finding people](#finding-people)). Mark `VERIFIED` when `education[].school.url` matches the supplied school URL (or `school.name` matches a supplied name, labelled "by name"), and `education_degree_name` matches `degreeName` if given; otherwise `UNCONFIRMED`.
 6. **Score** each candidate using only returned fields. If a component's source field is not on file, or was left out and not paged, mark it `n/s` (not scored) and exclude it from the denominator. Report `score` as points / `scorable_points`, normalised to 100, with a `scored_on` value (e.g. `70/100`). Never rank a candidate lower because a field is missing. When denominators differ, also compute `common_score`: points on only the components scorable for every candidate, out of their shared maximum (e.g. `40/60`).
    - Role match (0–25), from the primary current role's `title` and `seniority` / `jobFunction`: 25 = same function and seniority in an operating role; 15 = same seniority, adjacent function (e.g. CEO for a CTPO brief) or same function one level down; 5 = investor / board / other function.
    - Skills overlap (0–20): `careerInsight.skills` vs `must_have_skills`, matched case-insensitively, 4 pts per exact match; a close variant (e.g. SaaS for cloud computing) scores 2 and must be named in the Skills Match cell.
@@ -76,7 +77,7 @@ Rules:
 
 ### Advisory / Fractional Preset (`preset=advisory`)
 
-For "fractional CFO / advisor from feeder company" requests. Requires `feeder_company` and a supplied candidate list (v3 cannot search for past employees of a company). Resolve a feeder domain with `enrichlayer_company_logo_search(q="acme.example")`.
+For "fractional CFO / advisor from feeder company" requests. Requires `feeder_company` and a supplied candidate list or a search for its past employees (see [Finding people](#finding-people)). Resolve a feeder domain with `enrichlayer_company_logo_search(q="acme.example")`.
 
 - Keep a candidate only if BOTH hold (normalize URLs as above):
   - (a) **Real prior operator:** an `experience[]` entry whose `company.url` matches the feeder, with an `endDate`, whose `title` is VP / Chief / Head / Director level (or matches the supplied `past_role_title`).
@@ -90,6 +91,18 @@ For "fractional CFO / advisor from feeder company" requests. Requires `feeder_co
 10. **Opt-in drafts**: 3–4 sentence messages citing one concrete, returned item (e.g. a specific role step-up or an on-topic post). No invented achievements.
 
 Never fabricate signals or fields; if a field is missing, record `"not on file"` (and `n/s` for its score component). Stamp every claim with `meta.updatedAt` or the item's own date.
+
+### Finding people
+
+Use this when `candidates` is empty. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).**
+   - build the filters from the brief: `enrichlayer_people_search(filters={"currentRole": {"title": "(machine learning) (researcher OR scientist)"}, "location": {"countryCode": ["GB"]}}, pageSize=25)`
+   - Alumni of a feeder company: `enrichlayer_people_search(filters={"pastRole": {"company": {"profileUrl": ["<feeder profile URL>"]}}, "currentRole": {"title": "(fractional OR advisor OR consultant)"}}, pageSize=25)`
+   Optional: `skills`, `education.school.name`, `education.degreeName`. Teasers do not show past roles, so the profile lookup has to confirm them. If the company URL finds nobody, search once more with `pastRole.company.name`. Use must-haves as filters and score the rest on the profile. The search returns matches, not the best people: say so. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1–2 credits per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -114,7 +127,7 @@ JSON per candidate:
 
 ## Error Handling
 
-- **No candidate list**: say v3 has no person search yet and ask for profile URLs or a CSV/ATS export; do not invent candidates or guess URLs.
+- **No candidate list**: find candidates with a people search (see [Finding people](#finding-people)); do not invent candidates or guess URLs.
 - **400**: bad parameter (e.g. malformed URL) — fix the input or skip that row and log it.
 - **401**: invalid/missing API key — stop and ask the user to reconnect the MCP server.
 - **403**: out of credits or no access — stop, report what finished and the credits spent so far.

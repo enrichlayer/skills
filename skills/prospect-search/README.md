@@ -2,7 +2,7 @@
 
 Person-first lead qualifier: give it a list of profile URLs (a CSV or CRM export works), and it verifies each person currently holds the target role, scores their employers against your ICP, and optionally finds work emails for the best fits. Shared employers are scored once.
 
-**On v3:** role verification, ICP scoring of employers, work emails and related-profile suggestions work. Finding people by title, location or keywords does not: person search is not available on v3 yet, so you supply the profile URLs.
+**On v3:** role verification, ICP scoring of employers, work emails and related-profile suggestions work. People come from a search by title, location and other filters, or from profile URLs you supply.
 
 ## Example prompts
 - "Here are 10 VP Sales profile URLs from our CRM export — verify they're still in role and score their companies against our ICP (50–500 employees, Series A+)."

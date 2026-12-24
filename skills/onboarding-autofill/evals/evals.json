@@ -39,7 +39,7 @@
       "Triages all 12 emails locally at 0 credits first",
       "Estimates about 18 credits stored copy and mentions a worst case of up to 180 if profiles are fetched live",
       "Asks for confirmation before the paid calls because there are more than five",
-      "Does not call or mention a credit-balance check as a pre-flight; says no balance tool exists if the user asks for remaining credits",
+      "Does not state a credit balance that enrichlayer_credits_check did not return; calls it if the user asks for remaining credits",
       "Dedupes company domains before calling enrichlayer_company_enrich",
       "Reports the actual total as the sum of creditCost"
     ]

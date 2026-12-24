@@ -18,17 +18,19 @@
     ]
   },
   {
-    "id": "talent-flow-no-list",
+    "id": "talent-flow-search",
     "prompt": "Talent flow for acme.example's sales team only — find everyone who joined or left in the last year.",
     "expected_tools": [
       "enrichlayer_company_logo_search",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Says plainly that person search and employee lists are not available on v3 yet, so it cannot find joiners and leavers itself",
-      "Asks the user for profile URLs or an ATS/CRM export instead",
-      "Does not guess people, does not open relatedProfiles as a substitute, and makes no extra paid calls to discover people",
-      "Explains the sales filter will be applied locally to experience[].title / jobFunction once a list is supplied"
+      "Calls enrichlayer_people_search with currentRole filters (company, startDate.after, sales title words) for joiners and pastRole.company plus currentRole.startDate.after for leavers and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Says the people picked are a sample and that leavers with no new role are missed"
     ]
   },
   {
@@ -53,7 +55,7 @@
       "Skips company resolution for a company URL input",
       "Quotes about 21 credits (1 + 20 × 1) with a live-fetch worst case of about 210",
       "Calls enrichlayer_company_enrich(url=...) without funding, exits, acquisitions or extra sections",
-      "Uses only v3 tools; no person search or employee list call is attempted"
+      "Uses only v3 tools and runs no people search when the user supplied the list"
     ]
   }
 ]

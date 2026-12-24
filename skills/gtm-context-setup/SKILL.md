@@ -31,7 +31,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 - Size baseline comes from `companySize` on the seller's company profile; no separate call.
 - Typical budget (stored copies): **2–4 credits (person seed)** = person 1 + `enrichlayer_results_more` 0–1 + company 1–2; company seed 1–2; **+1 per resolved customer**. Worst case: +9 for every profile fetched live (not looked up in the last 30 days), and the `enrichlayer_results_more` page costs +9 too when the person was fetched live; person seed + 3 customers → up to +54.
-- Quote the stored-copy estimate and the live-fetch worst case before the first paid call and wait for confirmation. If the user pre-approved a budget that covers the live-fetch worst case, state the estimate and proceed without waiting. There is no credit-balance tool; never claim to know the remaining balance.
+- Quote the stored-copy estimate and the live-fetch worst case before the first paid call and wait for confirmation. If the user pre-approved a budget that covers the live-fetch worst case, state the estimate and proceed without waiting. `enrichlayer_credits_check` reads the remaining balance for free; never state a balance you have not read with it.
 - Dedupe `customer_domains` and skip free-mail domains (gmail.com, outlook.com, …) before any lookup. A customer whose domain does not resolve costs nothing; list it as unresolved and do not guess a company URL.
 - Report the actual total from the summed `creditCost` of every answer next to the estimate.
 

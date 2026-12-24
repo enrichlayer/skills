@@ -2,7 +2,7 @@
 
 Get a partner-meeting-ready brief on one company in a single run. It pulls the verified funding history with a cleaned investor list, the headcount trend over the last 12 months, the backgrounds of the founders and leaders you point it to, how many open postings the company lists, its recent posts, and how it compares to three similar companies (not curated comps) on size and funding. Turn on founder diligence (`deep_founders`) to also check each leader's prior employers for scale and exits — an exit is shown only as verified or not on file, never as disproven. It never invents ARR, multiples, growth numbers, leaders or job titles the data does not support.
 
-**On v3:** funding, investors, headcount curve, posts, open-posting count, peers and founder diligence work. Finding the leaders needs their profile URLs from you (leader search is not available on v3 yet), and job titles or descriptions are not available — hiring is shown as a count only.
+**On v3:** funding, investors, headcount curve, posts, open-posting count, peers and founder diligence work. Leaders come from profile URLs you supply or from people search. Job titles or descriptions are not available — hiring is shown as a count only.
 
 ## Example prompts
 - "Build an IC memo for acme.example."

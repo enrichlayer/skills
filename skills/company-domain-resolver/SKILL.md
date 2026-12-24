@@ -30,7 +30,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | Optional verify | `enrichlayer_company_enrich(url=<linkedinUrl>, maxAgeSeconds=2592000)` | 1 (stored copy); +9 if fetched live; 404 free |
 
 - **Typical cost:** 0 credits per resolve. With `verify=true`: 1 credit per resolved company from the stored copy, worst case 10 when the profile must be fetched live.
-- **Batch example:** 200-row CRM import → 0 credits to resolve. Verifying the ~150 resolved rows costs ~150 credits (stored copies), worst case 1,500 if every profile is fetched live. Quote this and wait for confirmation before any verify batch above 20 credits or five calls. There is no balance tool; report the actual total from the summed `creditCost`.
+- **Batch example:** 200-row CRM import → 0 credits to resolve. Verifying the ~150 resolved rows costs ~150 credits (stored copies), worst case 1,500 if every profile is fetched live. Quote this and wait for confirmation before any verify batch above 20 credits or five calls. `enrichlayer_credits_check` reads the remaining balance for free; report the actual total from the summed `creditCost`.
 - **Never call on unthrottled keystrokes.** Free calls still count against rate limits (429) and add latency. Trigger only on `blur` or `submit`, require ≥ 3 characters, and serve repeats from a server-side cache.
 - **Country filter is not available on v3 yet.** `enrichlayer_company_search` takes a name only and returns at most 10 matches. The skill applies `country` locally as a scoring signal; it does not run extra searches with guessed name variants to find a company outside those 10.
 

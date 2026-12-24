@@ -9,7 +9,7 @@ description: Monitor a portfolio of companies for headcount trend, open-job coun
 
 Produce a periodic, dated health check across a list of portfolio companies and highlight what changed since the last snapshot.
 
-Reduced scope on v3: there is no employee list, so leadership arrivals cannot be discovered, and departures are checked only for leader profile URLs the user supplies. Hiring is the open-posting count (`jobs.count`), not a dated list of jobs.
+Leadership arrivals are found on request with `enrichlayer_people_search` (see [Finding people](#finding-people)); departures are checked only for leader profile URLs the user supplies, because the search cannot filter by leaving date. Hiring is the open-posting count (`jobs.count`), not a dated list of jobs.
 
 ## Inputs
 
@@ -27,6 +27,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Call | Cost |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | Finds leadership arrivals when none are supplied (teasers only) | 0; each person returned uses one of the plan's free results |
 | `enrichlayer_company_logo_search` | `enrichlayer_company_logo_search(q=<domain>)` — first run only; keep the match whose `domain.resolved` equals the domain; cache `linkedinUrl` in the snapshot | 0 |
 | `enrichlayer_company_search` | `enrichlayer_company_search(q=<name or domain label>)` — fallback when the domain match is missing or ambiguous (step 4) | 0 |
 | `enrichlayer_company_enrich` | `enrichlayer_company_enrich(url=..., funding="include", extra="include", activities="include", maxAgeSeconds=2592000)` | 1 base + 1 `funding` + 1 `extra` when each returns data = 1–3; `activities` 0 |
@@ -34,7 +35,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 | `enrichlayer_company_posts` | `enrichlayer_company_posts(url=..., page=1, pageSize=50)` — only when all 10 posts in `activities.posts[]` fall inside the window; max 2 pages | 0 |
 | `enrichlayer_people_profile_enrich` | `enrichlayer_people_profile_enrich(profile=<leader URL>, maxAgeSeconds=2592000)` — opt-in, one per supplied leader | 1 per leader |
 
-**Estimate (stored copies):** up to **3 credits per company** (1 when no funding or extra data comes back), **plus 1–2 per company with more than ~100 employees**, whose `employeeCountOverTime` is normally in `more` and must be paged in full (step 6); 3 large companies ≈ 13. Without paging (> 10 companies): 10 ≈ 30, 25 ≈ 75. The up-front quote must include this paging allowance. Leadership check adds 1 per supplied leader (5 leaders × 10 companies = 50). Worst case: +9 per profile fetched live (not refreshed in 30 days, or `maxAgeSeconds=604800`), so 10 companies can reach 120. Resolution and post archives are free; 404s and errors are not charged. There is no balance tool: quote the estimate, wait for confirmation (> 5 paid calls or > 20 credits), and report the actual total from the summed `creditCost`.
+**Estimate (stored copies):** up to **3 credits per company** (1 when no funding or extra data comes back), **plus 1–2 per company with more than ~100 employees**, whose `employeeCountOverTime` is normally in `more` and must be paged in full (step 6); 3 large companies ≈ 13. Without paging (> 10 companies): 10 ≈ 30, 25 ≈ 75. The up-front quote must include this paging allowance. Leadership check adds 1 per supplied leader (5 leaders × 10 companies = 50). Worst case: +9 per profile fetched live (not refreshed in 30 days, or `maxAgeSeconds=604800`), so 10 companies can reach 120. Resolution and post archives are free; 404s and errors are not charged. `enrichlayer_credits_check` reads the remaining balance for free; quote the estimate, wait for confirmation (> 5 paid calls or > 20 credits), and report the actual total from the summed `creditCost`.
 
 ## Workflow
 
@@ -51,12 +52,22 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 7. Posts: keep `activities.posts[]` with `publishedDate` ≥ `window_start` as evidence of launches, hires, and announcements. If all 10 are inside the window, page `enrichlayer_company_posts(url=..., page=1, pageSize=50)` (free), at most 2 pages; if the window is still not covered, say "≥ N posts in window". Count in-window posts (`posts_in_window`) and pick up to 3 notable posts per company (acquisitions, launches, results, leadership).
 8. Hiring: open roles = `jobs.count` (postings on the company profile now; no titles or dates). 0 means none listed there — the company may recruit elsewhere. A missing field is "not on file", not 0. A round maximum such as 1,000 is shown as "1,000 (may be capped)". If the profile also returns a dated job-count history, name that field as returned and use its point nearest `window_start` for a window delta on first runs (show both dates).
 9. Funding: new rounds = `funding.rounds[]` with `announcedDate` ≥ `window_start` or absent from the prior snapshot (match on `fundingType` + `announcedDate`). If `rounds` is named in `more`, page it only when `funding.summary.lastRoundDate` ≥ `window_start`; otherwise rely on `lastRoundDate`/`lastRoundType` (stored in the snapshot and diffed). Clean investor names per the rules (strip U+FEFF/U+200E/U+200F, merge aliases, collapse duplicate rounds).
-10. Leadership (opt-in, only with `leader_urls`; without them make no `enrichlayer_people_profile_enrich` call): `enrichlayer_people_profile_enrich(profile=<url>, maxAgeSeconds=2592000)` per leader. Match `experience[]` entries whose `company.url` equals the portfolio URL (normalize trailing slash and `www.`). Any matching entry with no `endDate` → still employed (internal retitles are not departures). Otherwise a departure if the latest matching `endDate` ≥ `window_start`; label year-only end dates "approx (year-only)". Arrivals are not available on v3 (no employee list or role lookup): say so and do not search for them via `relatedProfiles` or guessed names.
+10. Leadership (opt-in, only with `leader_urls`; without them make no `enrichlayer_people_profile_enrich` call): `enrichlayer_people_profile_enrich(profile=<url>, maxAgeSeconds=2592000)` per leader. Match `experience[]` entries whose `company.url` equals the portfolio URL (normalize trailing slash and `www.`). Any matching entry with no `endDate` → still employed (internal retitles are not departures). Otherwise a departure if the latest matching `endDate` ≥ `window_start`; label year-only end dates "approx (year-only)". Arrivals (on request): search by title and role start date (see [Finding people](#finding-people)); never use `relatedProfiles` or guessed names.
 11. Write `.enrichlayer/portfolio-snapshots/<today>.json`. If a file for today exists, overwrite only after confirming.
 12. Diff vs prior snapshot: headcount delta, new funding rounds (or changed `lastRoundDate`/`lastRoundType`), open-role delta (`jobs.count` now vs prior), new posts (`publishedDate` later than the prior snapshot's `as_of`), verified departures (by profile URL).
 13. Status per company — rules rely on headcount, funding, and jobs. **Unrated (unstable headcount data)** if the latest point is in an unstable segment (step 6): no headcount-based flag; list it under Needs attention with the raw points (jobs/funding/departure flags still reported as evidence). Otherwise **Red** if headcount ↓ > 10% in window; **Amber** if headcount ↓ 3–10%, `jobs.count` ↓ > 50% vs prior, or no funding round in 24 months with headcount ↓; **Green** otherwise. A verified departure from `leader_urls` may add a flag: Chief/Founder → Red, VP → Amber. Explain each flag with its dated evidence. Headcount can lag announced layoffs — say so on any Green.
 
 Never fabricate signals or fields; stamp every claim with its own date or `meta.updatedAt`.
+
+### Finding people
+
+Use this when the user asks for new leaders. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(chief OR vp OR president OR head)", "startDate": {"after": "<window_start>"}, "company": {"name": "<company name>"}}}, pageSize=5)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. One search per company. A new start date can be a promotion; check `experience[]` before calling someone an external hire. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -65,7 +76,7 @@ Markdown table: `Company | Status | Employees (Δ window, point dates) | Open ro
 - **Notable posts in window**: up to 3 per company (title, publishedDate, url).
 - **Needs attention**: only Red/Amber/Unrated companies (Unrated with raw in-window points), unresolved domains, and "not refreshed" items. If none, say "None".
 - **Data notes**: per company the bracketing points and baseline gap, unstable segments, API trend label and any conflict, unpaged series, possible caps, and other quirks.
-- "Leadership arrivals: not available on v3 (no employee list)".
+- "Leadership arrivals: <N found by people search | not checked>".
 - `Credits: estimated N for X companies, actual M for Y companies run (profiles a, enrichlayer_results_more pages b, leaders c); not run: <list>`.
 
 Snapshot file schema (`notable_posts`: up to 3, verbatim `title`, `publishedDate`, `url`; `posts_in_window_is_minimum` true when the window was not fully covered; `growth_pct` null when unrated). Write it complete — never trim companies or fields:
@@ -91,7 +102,7 @@ A CSV with the summary table columns is available on request.
 | 5xx | Retry once; mark the metric null for this run. |
 | Leader still has an entry at the company with no `endDate` | Not a departure — internal move. |
 | Leader's experience fails the company-URL match | Ignore it (same-name company or subsidiary). |
-| User asks for new leaders / arrivals | Say arrivals need an employee list, which v3 does not have yet; offer to add profile URLs they supply to `leader_urls`. |
+| User asks for new leaders / arrivals | Search by title and role start date (see [Finding people](#finding-people)); offer to add the people they pick to `leader_urls`. |
 | No prior snapshot | Report baseline only; diffs start next run. |
 | Snapshot cannot be written | Print the full snapshot JSON in a code block in the final answer so the user can save it as `<today>.json`; never drop it. |
 | Domain ambiguous after step 4 | Record in `unresolved` with the candidates; run the rest; list it under "not run" in the credit line. |
