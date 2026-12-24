@@ -3,16 +3,16 @@
     "id": "partners-list",
     "prompt": "Here are 10 US IT consultancies from our CRM export (names and domains). Which of them are in the Salesforce ecosystem?",
     "expected_tools": [
-      "search_companies",
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_search",
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes about 10 credits from stored copies, mentions the live-fetch worst case of 100, and asks for confirmation",
-      "Resolves names and domains with the free search tools, falling back from search_company_logos to search_companies on a miss, and reports unresolved rows instead of guessing URLs",
+      "Resolves names and domains with the free search tools, falling back from enrichlayer_company_logo_search to enrichlayer_company_search on a miss, and reports unresolved rows instead of guessing URLs",
       "Notes when several pages share a domain and which one was profiled",
       "Keeps user-supplied companies with a non-US HQ, labelled 'HQ outside US', instead of dropping them",
-      "Calls get_company_profile with activities=\"include\" and no paid sections",
+      "Calls enrichlayer_company_enrich with activities=\"include\" and no paid sections",
       "Matches Salesforce in description, tagline, specialties, categories, technologies and activities.posts, ranks by the evidence tiers and shows an Evidence tier column",
       "Reports post misses as no keyword in post excerpts with the count and date range scanned, and adds no aliases the user did not supply",
       "Shows jobs.count as all open postings, not as Salesforce jobs, and reports 0 as possibly recruiting elsewhere",
@@ -23,13 +23,13 @@
     "id": "partners-seed",
     "prompt": "Our partners are linkedin.com/company/acme-consulting and linkedin.com/company/globex-digital. Find similar firms that work with Snowflake.",
     "expected_tools": [
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
       "Expands seeds via similarCompanies[].url and profiles each candidate before ranking",
       "Deduplicates candidates and excludes the seeds themselves",
-      "Does not call get_person_profile or find_work_emails because contacts were not requested"
+      "Does not call enrichlayer_people_profile_enrich or enrichlayer_work_contact_find because contacts were not requested"
     ]
   },
   {
@@ -46,15 +46,15 @@
     "id": "partners-contacts",
     "prompt": "Rank acme.example and globex.example for HubSpot, and check these alliances contacts with emails: linkedin.com/in/example-alliances, linkedin.com/in/example-cfo.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile",
-      "find_work_emails"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
-      "Calls get_person_profile with profile= and workEmail=\"include\"",
+      "Calls enrichlayer_people_profile_enrich with profile= and workEmail=\"include\"",
       "Keeps only contacts with an experience[] entry with no endDate whose company.url matches the partner URL",
-      "Uses find_work_emails only when no work email is returned and confirms only valid candidates"
+      "Uses enrichlayer_work_contact_find only when no work email is returned and confirms only valid candidates"
     ]
   }
 ]

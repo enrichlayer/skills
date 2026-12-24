@@ -3,14 +3,14 @@
     "id": "ghost-job-two-domains",
     "prompt": "Are acme.example and globex.example actually hiring engineers or are those ghost jobs?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
-      "Resolves each domain with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
+      "Resolves each domain with enrichlayer_company_logo_search (free) and keeps the match whose domain.resolved equals the domain",
       "Quotes ~1 credit per company (2 total) and mentions the worst case of 10 per company if fetched live; no balance check",
-      "If employeeCountOverTime is named in `more`, adds ceil(items/680) get_more credits per company to the quote before paging, and itemises profile and paging credits in the Credits line",
+      "If employeeCountOverTime is named in `more`, adds ceil(items/680) enrichlayer_results_more credits per company to the quote before paging, and itemises profile and paging credits in the Credits line",
       "Flags a step change when one step accounts for more than half of the 6m Δ, reports and classifies on the post-step Δ, and does not guess its cause",
       "A positive 6m Δ (above +2%) with postings but no pasted posting and no hiring post in 30 days is labelled GROWING, HIRING UNCONFIRMED",
       "Reads jobs.count and computes the 6m headcount change from the companySize.employeeCountOverTime points nearest today and 6 months ago, showing each point's own date",
@@ -22,11 +22,11 @@
     "id": "ghost-job-zero-postings",
     "prompt": "Check https://www.linkedin.com/company/initech-example for ghost postings.",
     "expected_tools": [
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
-      "Calls get_company_profile(url=...) without paid sections and get_company_posts with page=1 and pageSize of 50 or less",
+      "Calls enrichlayer_company_enrich(url=...) without paid sections and enrichlayer_company_posts with page=1 and pageSize of 50 or less",
       "When jobs.count is 0 or missing, reports 'none listed' / 'not on file' and notes the company may recruit elsewhere",
       "Classifies the company as NO POSTINGS LISTED (insufficient data), never MIXED / COMPETITIVE or EVERGREEN",
       "Does not present company-page hiring posts as job postings"
@@ -46,10 +46,10 @@
     "id": "ghost-job-pasted-posting-and-joiners",
     "prompt": "Is Acme's data engineer posting real? It was posted 92 days ago, has 200+ applicants, and says 'we are always building our talent pool'. Company is acme.example. Also check these people who might have joined: https://www.linkedin.com/in/example-engineer-1, https://www.linkedin.com/in/example-engineer-2",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Scores the pasted details locally (0 credits): 92d age, 200+ applicants, 'talent pool' wording, and labels them user-supplied",

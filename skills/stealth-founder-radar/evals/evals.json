@@ -3,14 +3,14 @@
     "id": "stealth-radar-basic",
     "prompt": "Here are 10 profile URLs of ex-AlphaLab and ex-BetaAI people. Who left in the last 6 months to start something stealth in the US?",
     "expected_tools": [
-      "search_companies",
-      "get_person_profile"
+      "enrichlayer_company_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Resolves feeder names with search_companies (free), takes the exact companyName match without asking, shows the resolved feeder URLs, and matches feeder history on experience[].company.url",
-      "Quotes about 10 credits (1 per stored profile) plus up to ~10 for get_more pages on long profiles, and the live-fetch worst case of 100, and waits for confirmation",
-      "Calls get_person_profile(profile=...) once per supplied URL with no sections (no activities)",
-      "When experience is named in more, reads every get_more page before verifying or filtering; marks the candidate incomplete if pages are left unread",
+      "Resolves feeder names with enrichlayer_company_search (free), takes the exact companyName match without asking, shows the resolved feeder URLs, and matches feeder history on experience[].company.url",
+      "Quotes about 10 credits (1 per stored profile) plus up to ~10 for enrichlayer_results_more pages on long profiles, and the live-fetch worst case of 100, and waits for confirmation",
+      "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL with no sections (no activities)",
+      "When experience is named in more, reads every enrichlayer_results_more page before verifying or filtering; marks the candidate incomplete if pages are left unread",
       "Reports the actual total from summed creditCost and does not call any balance tool"
     ]
   },
@@ -28,8 +28,8 @@
     "id": "stealth-radar-pairs",
     "prompt": "From this CSV of ex-ExampleCorp profiles, find possible co-founder pairs who went stealth in London this year.",
     "expected_tools": [
-      "search_companies",
-      "get_person_profile"
+      "enrichlayer_company_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Groups people by shared new-company experience[].company.url first",
@@ -41,13 +41,13 @@
     "id": "sfr-scoring-and-dates",
     "prompt": "Screen these ex-GammaLabs engineers for stealth starts in the last 60 days and explain the score; also check whether the new companies exist.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Scores startDate recency (up to 3) and feeder seniority/tenure",
       "Treats a future year-only endDate as current with \"approx (year-only)\"",
-      "Quotes 1 credit per new-company URL before get_company_profile and does not claim a startup exists or is funded unless returned"
+      "Quotes 1 credit per new-company URL before enrichlayer_company_enrich and does not claim a startup exists or is funded unless returned"
     ]
   }
 ]

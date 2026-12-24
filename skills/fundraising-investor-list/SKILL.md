@@ -28,12 +28,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `search_company_logos` | 0 | Resolve a comparable's domain to its profile URL. |
-| `search_companies` | 0 | Fallback to resolve a comparable whose logo match is ambiguous; resolve a firm name to its profile URL when `investors[].url` is missing. |
-| `get_company_profile` | 1 base + 1 when `funding` returns data = 2 per funded comparable (1 when no funding is on file); +9 per live fetch | Funding rounds and investors per comparable. |
-| `get_more` | Same as the lookup that produced the cursor | Only when `funding.rounds` is left out of a long answer. |
-| `get_person_profile` | 1 per partner (`activities` free); +1 per work email returned with `workEmail="include"`; +9 per live fetch | Opt-in: verify a user-supplied partner profile. |
-| `find_work_emails` | 1 (0 when not found) | Opt-in: fallback when `workEmail` returns no address. |
+| `enrichlayer_company_logo_search` | 0 | Resolve a comparable's domain to its profile URL. |
+| `enrichlayer_company_search` | 0 | Fallback to resolve a comparable whose logo match is ambiguous; resolve a firm name to its profile URL when `investors[].url` is missing. |
+| `enrichlayer_company_enrich` | 1 base + 1 when `funding` returns data = 2 per funded comparable (1 when no funding is on file); +9 per live fetch | Funding rounds and investors per comparable. |
+| `enrichlayer_results_more` | Same as the lookup that produced the cursor | Only when `funding.rounds` is left out of a long answer. |
+| `enrichlayer_people_profile_enrich` | 1 per partner (`activities` free); +1 per work email returned with `workEmail="include"`; +9 per live fetch | Opt-in: verify a user-supplied partner profile. |
+| `enrichlayer_work_contact_find` | 1 (0 when not found) | Opt-in: fallback when `workEmail` returns no address. |
 
 There is no credit-balance tool. Errors and 404s are not charged.
 
@@ -45,9 +45,9 @@ The confirmation gate is in Step 2.
 
 ## Workflow
 
-1. **Resolve comparables (free).** Dedupe first. For domains: `search_company_logos(q=<domain>)`. Among matches whose `domain.resolved` equals the domain, pick the one whose `companyName` matches the domain label; break ties by largest `employeeCount`; use its `linkedinUrl`. If none fits, call `search_companies(q=<domain label or name>)` (free) and accept only a result whose `domain.resolved` equals the input domain. Otherwise mark it "not found". Report any fallback resolution in Notes.
+1. **Resolve comparables (free).** Dedupe first. For domains: `enrichlayer_company_logo_search(q=<domain>)`. Among matches whose `domain.resolved` equals the domain, pick the one whose `companyName` matches the domain label; break ties by largest `employeeCount`; use its `linkedinUrl`. If none fits, call `enrichlayer_company_search(q=<domain label or name>)` (free) and accept only a result whose `domain.resolved` equals the input domain. Otherwise mark it "not found". Report any fallback resolution in Notes.
 2. **Quote and gate.** Quote the startup-scan estimate and, separately, the optional partner-verification estimate, each with its live-fetch worst case. Compare the live-fetch **worst case**, not the stored-copy estimate, against any cap the user states and against the 20-credit threshold (also gate above five paid calls). If the worst case exceeds it, stop here, show both numbers and wait for an explicit go-ahead, even when the user pre-approved a budget. Otherwise proceed and report the quote in the output.
-3. **Fetch funding.** `get_company_profile(url=<company url>, funding="include")` per comparable. Keep the default `maxAgeSeconds`; lower it only if the user asks for fresh data. If `funding.rounds` is named in `more`, read it with `get_more(cursor=<cursor>)` once.
+3. **Fetch funding.** `enrichlayer_company_enrich(url=<company url>, funding="include")` per comparable. Keep the default `maxAgeSeconds`; lower it only if the user asks for fresh data. If `funding.rounds` is named in `more`, read it with `enrichlayer_results_more(cursor=<cursor>)` once.
 4. **Extract rounds.** For each `funding.rounds[]` entry, keep `fundingType`, `announcedDate` (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`; show it as given), `moneyRaisedUsd` (may be missing), and `investors[]`. Drop rounds outside `recency_years` from the ranking and matrix (keep them for the stage-matched section and the wider-window check in Step 5); treat a year-only date at the window edge as approximate. A round with no `announcedDate` cannot be placed in the window: exclude it from the counts and list it in the undisclosed table with the note "undated – excluded". Label rounds with no `investors[]` as `"investor list undisclosed"`. Company total raised = `funding.summary.totalFundingAmountUsd` first; otherwise sum the present `moneyRaisedUsd` values and label `"partial (N undisclosed)"`. `funding.summary.roundsCount` can differ from the number of returned rounds; always count rounds strictly from the returned `funding.rounds[]` entries.
 5. **Aggregate investors.** First clean every `investors[].name`: strip every Unicode format character (general category `Cf` — U+200E/U+200F bidi marks and U+FEFF), then map known aliases to one key (`Sequoia`/`Sequoia Capital`, `Accel`/`Accel Partners`, `GV`/`Google Ventures`, `CRV`/`Charles River Ventures`, `Tiger Global`/`Tiger Global Management`, `Bedrock`/`Bedrock Capital`, `Greenoaks`/`Greenoaks Capital Partners`, `GIC`/`GIC Private Limited`, `GGV Capital`/`Notable Capital`, `HPA`/`Hyde Park Angels`, `Rosecliff Ventures`/`Rosecliff Venture Partners`, `NatWest Bank`/`NatWest`). Drop a suffix (`Capital`, `Partners`, `Management`, `Ventures`, `Private Limited`, `LLC`, `LP`) **only** when the stripped base key collides with another name in the same round — never globally, so distinct firms such as `Bain Capital` and `Bain Capital Ventures` stay separate. Deduplicate investors within each single round, then **collapse duplicate rounds**: two rounds of the same company dated within 45 days of each other with an identical cleaned investor set are one round (keep the earlier record). Only then count. Group by normalized investor name (and `investors[].url` when present). For each investor compute, strictly over the in-window rounds retained in Step 4:
    - (a) number of distinct comparables backed in those retained rounds,
@@ -58,11 +58,11 @@ The confirmation gate is in Step 2.
    - **Stage-matched backers (any date, 0 extra credits).** When `target_stage` is set: for each comparable, list the investors in rounds whose `fundingType` equals `target_stage`, regardless of `recency_years`, with date and lead flag; rank investors by distinct comparables.
    - **Thin window.** If fewer than half the comparables have an in-window round with disclosed investors, say so at the top, and also show the ranking at the smallest wider window (whole years) that brings in at least half, clearly labelled, from data already fetched.
 6. **Partners (opt-in).** Partner discovery is not available on v3 yet: there is no employee list or role lookup, so the skill cannot find who works at a firm. Say so, and ask for partner profile URLs instead. Do not guess profile URLs, names or emails, and do not mine `relatedProfiles[]` for partners. With `partner_profiles` supplied and the estimate confirmed:
-   - Firm URL: `investors[].url` from the rounds; otherwise `search_companies(q=<firm>)` (free), picking by name and domain.
-   - `get_person_profile(profile=<partner url>, activities="include")`; add `workEmail="include"` only when `partner_emails=true`.
+   - Firm URL: `investors[].url` from the rounds; otherwise `enrichlayer_company_search(q=<firm>)` (free), picking by name and domain.
+   - `enrichlayer_people_profile_enrich(profile=<partner url>, activities="include")`; add `workEmail="include"` only when `partner_emails=true`.
    - Keep a person as a current partner only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the firm URL. Otherwise report "not a current employee on file" and drop them.
    - Ground any partner note in `headline`, `experience[]` (`title`), and `activities.posts[]` (`title`, `publishedDate`) — never quote `about`.
-   - Work email: an address with `type: "work"` in `contactInformation.emails[]`. If none, and `partner_emails=true`: `find_work_emails(full_name=<fullName>, domain=<firm domain>, limit=3)`; report only `valid` candidates as confirmed and `catchall` as unconfirmed.
+   - Work email: an address with `type: "work"` in `contactInformation.emails[]`. If none, and `partner_emails=true`: `enrichlayer_work_contact_find(full_name=<fullName>, domain=<firm domain>, limit=3)`; report only `valid` candidates as confirmed and `catchall` as unconfirmed.
 7. Never invent check sizes, theses, or portfolio companies that are not in the returned data. Sum `creditCost` across all calls and report it next to the estimate.
 
 ## Output Format

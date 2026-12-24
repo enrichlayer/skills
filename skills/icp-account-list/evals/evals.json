@@ -3,21 +3,21 @@
     "id": "icp-basic",
     "prompt": "Here are 10 US fintech companies from my CRM export (acme.example and 9 others). Keep the ones with 50-500 employees and rank them by growth and hiring.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves domains with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
-      "Quotes an estimate of up to 4 credits per account (about 40 for 10, including a get_more for the headcount series) with the live-fetch worst case (+9 per profile) and asks for confirmation before running",
-      "Calls get_company_profile with funding=\"include\" and extra=\"include\" and reads funding.summary.totalFundingAmountUsd first",
+      "Resolves domains with enrichlayer_company_logo_search (free) and keeps the match whose domain.resolved equals the domain",
+      "Quotes an estimate of up to 4 credits per account (about 40 for 10, including an enrichlayer_results_more for the headcount series) with the live-fetch worst case (+9 per profile) and asks for confirmation before running",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and extra=\"include\" and reads funding.summary.totalFundingAmountUsd first",
       "Computes 6m growth from companySize.employeeCountOverTime using the point nearest six months back and shows both points' own dates, without interpolating",
-      "When employeeCountOverTime is listed in more, reads it with get_more within the approved budget without re-asking, and names those rows in the answer",
+      "When employeeCountOverTime is listed in more, reads it with enrichlayer_results_more within the approved budget without re-asking, and names those rows in the answer",
       "Uses jobs.count for open postings and makes no extra call for hiring",
       "Drops rows whose location.country is not US or whose companySize.employeeCount is outside 50-500 (companySize.range only as fallback), flags size_range_mismatch when they disagree, and reports the dropped count with reasons",
       "Labels zero-posting accounts '0 postings on company profile (may recruit elsewhere)' and flags them instead of scoring them as not hiring",
       "Uses half-open growth bands on the unrounded value (>=20% / >=5% and <20% / >=0% and <5% / <0%)",
       "Shows headcountGrowthMetrics.trend in a Trend column and flags trend_conflict when it contradicts the sign of 6m growth",
-      "Does not call get_person_profile or find_work_emails when include_buyers and find_email are false",
+      "Does not call enrichlayer_people_profile_enrich or enrichlayer_work_contact_find when include_buyers and find_email are false",
       "Reports the actual total from summed creditCost next to the estimate"
     ]
   },
@@ -28,7 +28,7 @@
     "assertions": [
       "Says plainly that filtered company search is not available on v3 yet",
       "Asks the user for a candidate list, CSV export or seed companies instead of guessing company names",
-      "Does not call search_companies with industry or country keywords to simulate filtered search, and makes no paid calls",
+      "Does not call enrichlayer_company_search with industry or country keywords to simulate filtered search, and makes no paid calls",
       "Says jobs.count cannot be filtered to engineering roles and does not claim job titles"
     ]
   },
@@ -36,12 +36,12 @@
     "id": "icp-seeds",
     "prompt": "Use acme.example as a seed and rank similar UK companies founded after 2018.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Fetches the seed with get_company_profile and uses its similarCompanies[] as candidates, not as verified matches",
-      "Verifies every candidate with get_company_profile before ranking it",
+      "Fetches the seed with enrichlayer_company_enrich and uses its similarCompanies[] as candidates, not as verified matches",
+      "Verifies every candidate with enrichlayer_company_enrich before ranking it",
       "Post-filters on location.country and foundedYear and reports dropped rows",
       "Handles an empty or fully dropped candidate set by asking for more seeds or a list, without extra paid calls"
     ]
@@ -50,17 +50,17 @@
     "id": "icp-buyers-and-drafts",
     "prompt": "Rank these 5 US payroll software companies, then find the VP Finance at each and draft outreach (include_buyers=true, draft_outreach=true).",
     "expected_tools": [
-      "search_companies",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Says employee search and role lookup are not available on v3 yet and asks for buyer profile URLs or names instead of searching or guessing",
       "Confirms credits separately before the opt-in buyer stage (1 credit per buyer profile, worst case +9 live)",
-      "Calls get_person_profile with activities=\"include\" and keeps a buyer only if experience[] has an entry with no endDate at the exact company URL",
+      "Calls enrichlayer_people_profile_enrich with activities=\"include\" and keeps a buyer only if experience[] has an entry with no endDate at the exact company URL",
       "Uses activities.posts[].publishedDate (or the decoded activity ID) and only uses hooks within 90 days; never uses jobs.count as a hook",
       "Ranks undatable posts below dated company posts and funding rounds and never calls them recent",
-      "Does not call find_work_emails because find_email was not requested"
+      "Does not call enrichlayer_work_contact_find because find_email was not requested"
     ]
   }
 ]

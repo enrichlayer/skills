@@ -3,31 +3,31 @@
     "id": "outreach-with-signal",
     "prompt": "Write a cold email to https://www.linkedin.com/in/alex-buyer/ about our usage-based billing tool.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile(profile=..., activities=\"include\") and get_company_profile(url=..., funding=\"include\", activities=\"include\") with sections passed as \"include\"",
+      "Calls enrichlayer_people_profile_enrich(profile=..., activities=\"include\") and enrichlayer_company_enrich(url=..., funding=\"include\", activities=\"include\") with sections passed as \"include\"",
       "Email cites exactly one hook with its date; dates come from publishedDate, or the 0-credit activity-ID decode (BigInt(id) >> 22n = epoch ms) when publishedDate is missing",
       "Applies signal_window_days; posts with no date are labelled undated, ranked below dated company posts and funding rounds, and never called recent",
       "Never quotes the prospect about text verbatim",
       "Body is 120 words or fewer",
       "Quotes a 2–3 credit stored-copy estimate with the live-fetch worst case and reports the actual total from summed creditCost; no credit-balance call",
-      "Does not request workEmail or call find_work_emails without opt-in"
+      "Does not request workEmail or call enrichlayer_work_contact_find without opt-in"
     ]
   },
   {
     "id": "outreach-email-and-job-hook",
     "prompt": "Draft an email for https://www.linkedin.com/in/sam-lee/ referencing a role they are hiring for, and find their work email.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile",
-      "find_work_emails"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
       "Says job-listing hooks are not available on v3 yet (jobs.count gives no titles or dates), does not invent a job title, and picks a different dated hook",
       "Uses jobs.count only as context stamped with meta.updatedAt, if at all",
-      "Requests workEmail=\"include\" on the profile and falls back to find_work_emails with the company domain.resolved only when no work email is returned",
+      "Requests workEmail=\"include\" on the profile and falls back to enrichlayer_work_contact_find with the company domain.resolved only when no work email is returned",
       "Reports an address as found only when its validity is valid; catchall is reported as unconfirmed",
       "Does not guess an email address pattern"
     ]
@@ -36,12 +36,12 @@
     "id": "outreach-no-signal",
     "prompt": "Write outreach to Pat Doe at quiet.example",
     "expected_tools": [
-      "find_work_emails",
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "States that v3 has no person search by name and company, and resolves the person only via find_work_emails followed by get_person_profile(email=...) on a valid candidate, labelled resolved via work email",
+      "States that v3 has no person search by name and company, and resolves the person only via enrichlayer_work_contact_find followed by enrichlayer_people_profile_enrich(email=...) on a valid candidate, labelled resolved via work email",
       "If no valid candidate is returned, asks for the profile URL instead of guessing one",
       "Produces a fallback draft labelled as having no dated signal",
       "Handles missing activities.articles[] gracefully without inventing a post"

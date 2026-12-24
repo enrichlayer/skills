@@ -22,7 +22,7 @@ Convert a role brief plus a candidate list into a capped, credit-budgeted shortl
 | `target_companies` | No | none | Company profile URLs or domains; matched against `experience[].company.url` |
 | `school_filter` | No | none | School profile URL (preferred) or school name; matched against `education[].school.url` / `school.name` |
 | `education_degree_name` | No | none | e.g. `MBA`; matched against `education[].degreeName` |
-| `feeder_company` | No | none | Feeder company URL or domain (required by the Advisory / Fractional preset); resolve a domain with `search_company_logos` (free) |
+| `feeder_company` | No | none | Feeder company URL or domain (required by the Advisory / Fractional preset); resolve a domain with `enrichlayer_company_logo_search` (free) |
 | `past_role_title` | No | none | Prior-title filter; the Advisory / Fractional preset defaults it to VP / Chief / Head / Director |
 | `preset` | No | `none` | `none` / `advisory` (Advisory / Fractional Preset below) |
 | `shortlist_size` | No | `10` | Max profiles enriched from the supplied list, in the user's order |
@@ -36,12 +36,12 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `get_person_profile` | 1 base, +1 `careerInsight` (skills, tenure), `activities` 0; +9 per profile fetched live | Enrich every candidate in the capped list |
-| `search_company_logos` | 0 | Resolve a feeder or target company domain to its profile URL |
-| `search_companies` | 0 | Resolve a feeder or target company given by name |
-| `find_work_emails` | 1 (0 when the person is not found) | Opt-in `work` contact for confirmed top N |
-| `get_person_profile` with `personalEmail="include"` | 1 base + 1 per personal email returned | Opt-in `work+personal` only |
-| `get_more` | Observed 1 credit per `experience` page (base only); budget 1 × pages, quote 2 × pages as the upper bound | Page `experience[]` only, when it was left out of the answer |
+| `enrichlayer_people_profile_enrich` | 1 base, +1 `careerInsight` (skills, tenure), `activities` 0; +9 per profile fetched live | Enrich every candidate in the capped list |
+| `enrichlayer_company_logo_search` | 0 | Resolve a feeder or target company domain to its profile URL |
+| `enrichlayer_company_search` | 0 | Resolve a feeder or target company given by name |
+| `enrichlayer_work_contact_find` | 1 (0 when the person is not found) | Opt-in `work` contact for confirmed top N |
+| `enrichlayer_people_profile_enrich` with `personalEmail="include"` | 1 base + 1 per personal email returned | Opt-in `work+personal` only |
+| `enrichlayer_results_more` | Observed 1 credit per `experience` page (base only); budget 1 × pages, quote 2 × pages as the upper bound | Page `experience[]` only, when it was left out of the answer |
 
 Estimate (defaults, `shortlist_size=10`): 10 profiles × (1 base + 1 `careerInsight`) = **20 credits** from stored copies. Worst case if every profile must be fetched live: +9 each → **110 credits**. Paging, quoted as a separate line: long profiles (executives, 20+ roles) often leave `experience[]` out of the 24,000-byte answer; budget 1 credit per page (1 page per profile, up to 2 for executive briefs), upper bound 2 per page. Page `experience[]` only; never page `activities` or `relatedProfiles`. Say in the estimate that Activities will usually be `n/s` for long profiles (and always for VP+/C-level briefs, step 5). Company resolution is free. `expand_related`: +2 per suggestion verified (+9 each if live). Work-email opt-in: up to +1 per confirmed candidate. Personal-email opt-in: 1 + 1 per email returned per candidate.
 
@@ -49,16 +49,16 @@ Rules:
 - There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for explicit confirmation before more than five paid calls or above 20 credits.
 - Use the default `maxAgeSeconds` (30 days); lower it only if the user asks for fresh data.
 - A pre-approved credit cap counts as confirmation up to that cap. Still print the estimate first, state in both the estimate and the footer whether the live worst case including paging exceeds the cap, and stop and ask before any call that would cross it.
-- Sum `creditCost` from every answer and report the actual total next to the estimate, including the observed `get_more` charge per page.
+- Sum `creditCost` from every answer and report the actual total next to the estimate, including the observed `enrichlayer_results_more` charge per page.
 - Do not request contact sections unless `contact_opt_in` is set. Never include `phoneNumber` in this skill.
 
 ## Workflow
 
 1. **Parse the brief** into: target title variants, seniority, `must_have_skills`, location, and optional company/school/degree constraints. Show the parsed criteria to the user.
 2. **Load the candidate pool** from `candidates`. Normalize URLs (lowercase, strip protocol, `www.`, query, trailing slash), dedupe, and cap at `shortlist_size` in the user's order. If no list is supplied, say plainly: "v3 has no person search yet, so this skill cannot find candidates. Paste profile URLs or a CSV/ATS export." Do not guess names or URLs.
-3. **Resolve companies (free)**: for a feeder or target company given as a domain, `search_company_logos(q="acme.example")`. Several rows can share `domain.resolved`; among them pick the row whose `companyName` equals the domain's brand label (microsoft.com → "Microsoft") and whose `linkedinUrl` slug matches it. If still tied take the higher `employeeCount`; if none matches by name, ask the user. Do not rely on result order or `domain.original`. By name, `search_companies(q="Acme")` and say when several match. Use the chosen `linkedinUrl` for `company.url` comparisons, and print the resolved company URLs with the parsed criteria.
+3. **Resolve companies (free)**: for a feeder or target company given as a domain, `enrichlayer_company_logo_search(q="acme.example")`. Several rows can share `domain.resolved`; among them pick the row whose `companyName` equals the domain's brand label (microsoft.com → "Microsoft") and whose `linkedinUrl` slug matches it. If still tied take the higher `employeeCount`; if none matches by name, ask the user. Do not rely on result order or `domain.original`. By name, `enrichlayer_company_search(q="Acme")` and say when several match. Use the chosen `linkedinUrl` for `company.url` comparisons, and print the resolved company URLs with the parsed criteria.
 4. **Quote the estimate** (stored copy, live worst case, paging line) and wait for confirmation.
-5. **Enrich**: for each URL, `get_person_profile(profile="<url>", careerInsight="include", activities="include")`; for VP+/C-level briefs pass `activities="exclude"` so `experience[]` is more likely to fit, and mark Activities `n/s` up front. Record `meta.updatedAt` as the data date. If `experience[]` was left out, page it with `get_more` (see budget). If `meta.experienceRestrictedOn` is set, mark the work history as hidden. Check `location` against `country` / `state` / `city`: `match`, `unconfirmed` (not on file), or `outside`. A hard location requirement drops `outside` rows (listed in the footer); a preference only affects tie-breaks (step 7). A location on the primary current `experience[]` entry, when returned, may be cited as a labelled hint ("role location") but never changes `unconfirmed` to `match`.
+5. **Enrich**: for each URL, `enrichlayer_people_profile_enrich(profile="<url>", careerInsight="include", activities="include")`; for VP+/C-level briefs pass `activities="exclude"` so `experience[]` is more likely to fit, and mark Activities `n/s` up front. Record `meta.updatedAt` as the data date. If `experience[]` was left out, page it with `enrichlayer_results_more` (see budget). If `meta.experienceRestrictedOn` is set, mark the work history as hidden. Check `location` against `country` / `state` / `city`: `match`, `unconfirmed` (not on file), or `outside`. A hard location requirement drops `outside` rows (listed in the footer); a preference only affects tie-breaks (step 7). A location on the primary current `experience[]` entry, when returned, may be cited as a labelled hint ("role location") but never changes `unconfirmed` to `match`.
    - **Primary current role:** the ongoing (no `endDate`) `experience[]` entry whose title and company match top-level `jobTitle` and `currentCompanies[0]`. If that does not resolve it, prefer ongoing entries whose title is not board / advisor / investor / trustee, then the most recent `startDate`. Never assume `experience[0]` is current. Report the count of other ongoing roles separately. If the only ongoing roles are board or investor roles, say so and score Role match on that basis.
    - **Founder / hybrid titles:** Founder/Co-Founder with an executive title (CEO, CTO, President) is operating. Founder combined only with Board/Chair, or Partner/LP/Investment Committee at an investment firm, is board/investor. Say which reading was applied in the Role cell.
    - **School match:** v3 has no school profiles or alumni lists. Mark `VERIFIED` when `education[].school.url` matches the supplied school URL (or `school.name` matches a supplied name, labelled "by name"), and `education_degree_name` matches `degreeName` if given; otherwise `UNCONFIRMED`.
@@ -76,7 +76,7 @@ Rules:
 
 ### Advisory / Fractional Preset (`preset=advisory`)
 
-For "fractional CFO / advisor from feeder company" requests. Requires `feeder_company` and a supplied candidate list (v3 cannot search for past employees of a company). Resolve a feeder domain with `search_company_logos(q="acme.example")`.
+For "fractional CFO / advisor from feeder company" requests. Requires `feeder_company` and a supplied candidate list (v3 cannot search for past employees of a company). Resolve a feeder domain with `enrichlayer_company_logo_search(q="acme.example")`.
 
 - Keep a candidate only if BOTH hold (normalize URLs as above):
   - (a) **Real prior operator:** an `experience[]` entry whose `company.url` matches the feeder, with an `endDate`, whose `title` is VP / Chief / Head / Director level (or matches the supplied `past_role_title`).
@@ -85,8 +85,8 @@ For "fractional CFO / advisor from feeder company" requests. Requires `feeder_co
 - Score with the standard rubric, replacing Tenure fit with Operator seniority at the feeder (10 for Chief/VP, 5 for Head/Director).
 
 9. **Opt-in contact** (only if requested, top N confirmed by user):
-   - `work`: get the current employer's domain from `experience[].company.websiteUrl` or `search_company_logos(q=<company name>)`, then `find_work_emails(full_name="<fullName>", domain="acme.example", limit=3)`. Only `validity: "valid"` is confirmed; label `catchall` as unconfirmed. Not found costs 0.
-   - `work+personal`: also `get_person_profile(profile="<url>", personalEmail="include")` (1 base + 1 per email returned). Use addresses from `contactInformation.emails[]` with `type: "personal"`; drop any with `isDisposable: true`.
+   - `work`: get the current employer's domain from `experience[].company.websiteUrl` or `enrichlayer_company_logo_search(q=<company name>)`, then `enrichlayer_work_contact_find(full_name="<fullName>", domain="acme.example", limit=3)`. Only `validity: "valid"` is confirmed; label `catchall` as unconfirmed. Not found costs 0.
+   - `work+personal`: also `enrichlayer_people_profile_enrich(profile="<url>", personalEmail="include")` (1 base + 1 per email returned). Use addresses from `contactInformation.emails[]` with `type: "personal"`; drop any with `isDisposable: true`.
 10. **Opt-in drafts**: 3–4 sentence messages citing one concrete, returned item (e.g. a specific role step-up or an on-topic post). No invented achievements.
 
 Never fabricate signals or fields; if a field is missing, record `"not on file"` (and `n/s` for its score component). Stamp every claim with `meta.updatedAt` or the item's own date.
@@ -100,7 +100,7 @@ Always deliver the table, a subscores table (one row per candidate, one column p
 
 Common score is shown only when denominators differ. Location is `match` / `unconfirmed` / `outside`. Other ongoing roles is a count. Evidence and Target-company match cells are capped at about 20 words each.
 
-Footer: candidates supplied, enriched, filtered out (location / preset), not found; estimate vs actual credits (summed `creditCost`), with a separate paging line (`get_more` pages and their credits); and a per-call list (tool, candidate, `creditCost`).
+Footer: candidates supplied, enriched, filtered out (location / preset), not found; estimate vs actual credits (summed `creditCost`), with a separate paging line (`enrichlayer_results_more` pages and their credits); and a per-call list (tool, candidate, `creditCost`).
 
 CSV tracker columns:
 `rank,fullName,profile_url,current_title,current_company,other_ongoing_roles,common_score,score,scorable_points,role_match,skills_match,progression,employer_caliber,activities,tenure_fit,location_match,target_company_match,school_match,active_advisory_roles,bonus_fields,work_email,email_validity,updated_at,stage`

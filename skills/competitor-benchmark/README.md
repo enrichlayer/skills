@@ -10,7 +10,7 @@ Side-by-side comparison of your company vs 3–5 competitors: funding, 6- and 12
 
 ## Credit estimate
 
-Default core matrix: at most **3 credits per company** from stored copies (1 profile + 1 funding + 1 extra, each section charged only when it returns data), or up to 6 if a long answer leaves the headcount series out and it must be read with a paid `get_more`. Domain resolution and the latest post (`get_company_posts`) are free. A 5-company benchmark is **≤ 15–30 credits** (≤ 25–50 with M&A/exit data). Worst case, with live fetches: ≤ 24 per company (≤ 28 with M&A). The opt-in senior-hire check costs 1 per supplied profile URL. The skill quotes the estimate, waits for confirmation, and reports the actual total from `creditCost`.
+Default core matrix: at most **3 credits per company** from stored copies (1 profile + 1 funding + 1 extra, each section charged only when it returns data), or up to 6 if a long answer leaves the headcount series out and it must be read with a paid `enrichlayer_results_more`. Domain resolution and the latest post (`enrichlayer_company_posts`) are free. A 5-company benchmark is **≤ 15–30 credits** (≤ 25–50 with M&A/exit data). Worst case, with live fetches: ≤ 24 per company (≤ 28 with M&A). The opt-in senior-hire check costs 1 per supplied profile URL. The skill quotes the estimate, waits for confirmation, and reports the actual total from `creditCost`.
 
 ## On v3
 

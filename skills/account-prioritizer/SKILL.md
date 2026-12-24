@@ -27,12 +27,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | Per account |
 |---|---|---|
-| `search_company_logos(q=<domain>)` | 0 | 0 |
-| `search_companies(q=<domain label>)` | 0 | 0 (fallback in step 3) |
-| `get_company_profile(url=<url>, funding="include")` | 1 base + 1 when `funding` comes back non-empty; +9 if fetched live | 1–2 (worst case 11) |
-| `get_more(cursor=<employeeCountOverTime cursor>)` | Same as the profile lookup, per page | ≈ 2 when the series is paged |
+| `enrichlayer_company_logo_search(q=<domain>)` | 0 | 0 |
+| `enrichlayer_company_search(q=<domain label>)` | 0 | 0 (fallback in step 3) |
+| `enrichlayer_company_enrich(url=<url>, funding="include")` | 1 base + 1 when `funding` comes back non-empty; +9 if fetched live | 1–2 (worst case 11) |
+| `enrichlayer_results_more(cursor=<employeeCountOverTime cursor>)` | Same as the profile lookup, per page | ≈ 2 when the series is paged |
 
-- `jobs.count` and `headcountGrowthMetrics` come in the base profile. Long headcount series (large or old companies) are left out of `data` and listed in `more`; reading them takes paid `get_more` pages, each charged like the lookup, and pages run oldest first, so the recent points are on the last page.
+- `jobs.count` and `headcountGrowthMetrics` come in the base profile. Long headcount series (large or old companies) are left out of `data` and listed in `more`; reading them takes paid `enrichlayer_results_more` pages, each charged like the lookup, and pages run oldest first, so the recent points are on the last page.
 - Estimate ≈ **2 credits per account, plus about 2 per account whose series is paged** (25 accounts: 50 stored, up to 100 if every series is paged). Worst case +9 per account that must be fetched live. Quote the estimate and wait for confirmation before any batch over 20 credits or more than five paid calls.
 - No credit-balance tool exists: never claim to know the remaining balance. Sum `creditCost` from every answer and report the actual total next to the estimate.
 - Domain resolution, misses and 404s are free. Still dedupe and validate domains first and skip free-mail domains (gmail.com etc.).
@@ -41,12 +41,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 1. Parse domains, normalise (lowercase, strip protocol/`www.`/path), dedupe; report removed duplicates and invalid entries. Skip free-mail domains without any call.
 2. Show `2 × count` credits (stored copies), plus about 2 per account whose headcount series is paged (up to `4 × count`), and the live worst case +9 per account; wait for confirmation if over 20 credits; split into batches of `max_accounts`.
-3. `search_company_logos(q=<domain>)` → keep the match whose `domain.resolved` equals the domain; take its `linkedinUrl`.
+3. `enrichlayer_company_logo_search(q=<domain>)` → keep the match whose `domain.resolved` equals the domain; take its `linkedinUrl`.
    - Several exact matches of the same brand (parent plus showcase or program pages) → take the one with the highest `employeeCount`. Ask only when the names are different brands.
-   - Every exact match is an unrelated company (a shared host such as notion.so, a link shortener or a site builder), or no match → run `search_companies(q=<domain label>)` (free). If exactly one result's name equals the label and it is clearly the largest, profile it when it fits the approved budget, show its resolved domain, and flag `resolved_by_name`. Otherwise mark it Unresolved (0 credits), list the top candidates, and ask.
-4. `get_company_profile(url=<linkedinUrl>, funding="include")` → `name`, `industries[]` (primary), `companySize.range`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count`, `funding.summary` (`lastRoundType`, `lastRoundDate`), `funding.rounds[]` (`fundingType`, `moneyRaisedUsd`, `announcedDate`), `companyType`, `meta.updatedAt`.
+   - Every exact match is an unrelated company (a shared host such as notion.so, a link shortener or a site builder), or no match → run `enrichlayer_company_search(q=<domain label>)` (free). If exactly one result's name equals the label and it is clearly the largest, profile it when it fits the approved budget, show its resolved domain, and flag `resolved_by_name`. Otherwise mark it Unresolved (0 credits), list the top candidates, and ask.
+4. `enrichlayer_company_enrich(url=<linkedinUrl>, funding="include")` → `name`, `industries[]` (primary), `companySize.range`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count`, `funding.summary` (`lastRoundType`, `lastRoundDate`), `funding.rounds[]` (`fundingType`, `moneyRaisedUsd`, `announcedDate`), `companyType`, `meta.updatedAt`.
 5. Headcount delta: from `employeeCountOverTime[]`, take the latest point as "now" and the point nearest today minus 6 months as "then". Show both points' own dates; never interpolate. Delta % = `(now − then)/then × 100`.
-   - Series in `more` (not `data`): page it with `get_more` within the approved budget. If paging would exceed it, do not page: score headcount 0, flag `headcount_history_not_fetched`, and show `headcountGrowthMetrics` (`quarterlyGrowthRate`, `annualGrowthRate`, `trend`, `lastComputedAt`) as context.
+   - Series in `more` (not `data`): page it with `enrichlayer_results_more` within the approved budget. If paging would exceed it, do not page: score headcount 0, flag `headcount_history_not_fetched`, and show `headcountGrowthMetrics` (`quarterlyGrowthRate`, `annualGrowthRate`, `trend`, `lastComputedAt`) as context.
    - Series missing, one point, or "then" more than 2 months from the target date → score 0, flag `headcount_history_insufficient`, show `headcountGrowthMetrics.trend` (with `lastComputedAt`) as context only.
    - 6-month delta and `headcountGrowthMetrics.annualGrowthRate` or `trend` point in different directions → keep the score from the series, flag `headcount_signals_conflict`, and show both figures with their dates in the Why column.
 6. Hiring: `jobs.count` = open postings listed on the company profile now. 0 → `"0 postings on profile (may recruit elsewhere)"` with flag `off_profile_hiring_possible`; never present it as "not hiring". Missing → "not on file", score 0, flag. Show postings per 100 employees (`jobs.count` / latest headcount) beside the raw count and use it as the tie-break within a tier. If `jobs.count` is a round ceiling value such as 1000, print it as "1,000+ (possibly capped)" and flag `postings_possibly_capped`.
@@ -81,6 +81,6 @@ JSON:
 | 409 | Fresh copy unavailable — retry later, or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the data with its age. Not charged. |
 | 429 | Back off 2s/4s/8s, max 3 retries. |
 | 5xx | Retry once; then flag the account `unavailable`. |
-| No domain match / shared host | Try `search_companies` per step 3; else Tier "Unresolved" (0 credits), list candidates, suggest supplying the company URL. |
+| No domain match / shared host | Try `enrichlayer_company_search` per step 3; else Tier "Unresolved" (0 credits), list candidates, suggest supplying the company URL. |
 | No `funding` / no `jobs.count` / thin headcount history | Score 0 for that signal and flag; never infer. |
 | `job_keyword` requested | Say v3 has no job search yet; use total `jobs.count` and do not estimate a per-function count. |

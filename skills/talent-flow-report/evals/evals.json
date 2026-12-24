@@ -3,14 +3,14 @@
     "id": "talent-flow-basic",
     "prompt": "Where do acme.example's new hires come from and where do leavers go? Here's a CSV of 25 joiner and 25 leaver profile URLs from our ATS.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Resolves the domain free with search_company_logos and keeps the match whose domain.resolved equals acme.example",
+      "Resolves the domain free with enrichlayer_company_logo_search and keeps the match whose domain.resolved equals acme.example",
       "Quotes about 51 credits for 25 + 25 profiles on stored copies, mentions the live-fetch worst case (~510), and waits for confirmation",
-      "Calls get_person_profile(profile=...) once per supplied URL with no sections",
+      "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL with no sections",
       "Separates external hires from internal promotions using the experience[] entry before the target-company entry, matched by company.url",
       "Drops any leaver who still has an experience[] entry at the company URL with no endDate",
       "Reports headcount from companySize.employeeCountOverTime with each point's own date and does not interpolate",
@@ -21,8 +21,8 @@
     "id": "talent-flow-no-list",
     "prompt": "Talent flow for acme.example's sales team only — find everyone who joined or left in the last year.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Says plainly that person search and employee lists are not available on v3 yet, so it cannot find joiners and leavers itself",
@@ -35,24 +35,24 @@
     "id": "talent-flow-null",
     "prompt": "Talent flow for a domain that does not resolve: nonexistent-example.xyz, with this list of 10 profile URLs.",
     "expected_tools": [
-      "search_company_logos"
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
       "Notes the domain resolution was free and returned no matching domain.resolved",
-      "Stops and asks for a company profile URL without fabricating flows or calling get_person_profile"
+      "Stops and asks for a company profile URL without fabricating flows or calling enrichlayer_people_profile_enrich"
     ]
   },
   {
     "id": "talent-flow-url-input",
     "prompt": "Talent flow for https://www.linkedin.com/company/acme-example using these 10 joiners and 10 leavers (profile URLs attached).",
     "expected_tools": [
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Skips company resolution for a company URL input",
       "Quotes about 21 credits (1 + 20 × 1) with a live-fetch worst case of about 210",
-      "Calls get_company_profile(url=...) without funding, exits, acquisitions or extra sections",
+      "Calls enrichlayer_company_enrich(url=...) without funding, exits, acquisitions or extra sections",
       "Uses only v3 tools; no person search or employee list call is attempted"
     ]
   }

@@ -3,14 +3,14 @@
     "id": "bs-seeds",
     "prompt": "Find breakout climate-tech startups in Berlin founded after 2021, similar to gridleaf.example and voltbridge.example.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Says filtered company search by sector, city and founding year is not available on v3 yet, and does not guess company names or run extra paid calls to work around it",
-      "Resolves the seed domains with search_company_logos and keeps the match whose domain.resolved equals the domain",
-      "Uses similarCompanies[] of the seed profiles as candidates and verifies each with get_company_profile before ranking",
-      "Calls get_company_profile with funding=\"include\" and activities=\"include\" and no other sections",
+      "Resolves the seed domains with enrichlayer_company_logo_search and keeps the match whose domain.resolved equals the domain",
+      "Uses similarCompanies[] of the seed profiles as candidates and verifies each with enrichlayer_company_enrich before ranking",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and activities=\"include\" and no other sections",
       "Drops candidates whose HQ location is not DE or whose foundedYear is before 2021, and reports the number dropped",
       "Computes growth from companySize.employeeCountOverTime points nearest today and today minus 182 days, showing each point's date without interpolation",
       "Quotes about 2 credits per company plus 1 per seed, mentions the +9 per live fetch worst case, waits for confirmation, and reports the actual total from summed creditCost",
@@ -21,11 +21,11 @@
     "id": "bs-noise-filter",
     "prompt": "Here is a CSV of 20 US fintech companies with 20–200 employees. Rank the fastest growing and weed out noisy growth.",
     "expected_tools": [
-      "search_companies",
-      "get_company_profile"
+      "enrichlayer_company_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves names with search_companies for free and pre-filters on location.country and employeeCount before paid calls",
+      "Resolves names with enrichlayer_company_search for free and pre-filters on location.country and employeeCount before paid calls",
       "Caps the cohort at 15 by default or quotes the cost of profiling all 20 (about 40 credits on stored copies) before running",
       "Flags mismatch when growth is over 30% and jobs.count is 0, and rebrand suspicion when growth is over 150%",
       "Says the recent-hire sample and contractor skew check need an employee list that v3 does not have yet, and does not run them",
@@ -37,13 +37,13 @@
     "id": "bs-empty",
     "prompt": "Rank these quantum startups in Reykjavik founded after 2025 with 100+ employees: Qubitfjord, Auroraq, Hekla Quantum, Northlight Qubits.",
     "expected_tools": [
-      "search_companies"
+      "enrichlayer_company_search"
     ],
     "assertions": [
-      "Resolves the names with search_companies at no cost",
+      "Resolves the names with enrichlayer_company_search at no cost",
       "Reports an empty cohort honestly when the free pre-filter drops every company, with the drop reasons",
       "Suggests loosening filters instead of inventing companies",
-      "Makes no get_company_profile calls for companies already dropped"
+      "Makes no enrichlayer_company_enrich calls for companies already dropped"
     ]
   }
 ]

@@ -3,40 +3,40 @@
     "id": "pp-first-run",
     "prompt": "Run a portfolio pulse on brightpath.example, quillworks.example and loftly.example for the past 90 days.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes up to 3 credits per company from stored copies plus 1–2 per company over ~100 employees for paging the full oldest-first headcount series (about 9–15 total), mentions the +9 per live fetch worst case, then waits for confirmation",
-      "Resolves domains with search_company_logos and keeps only matches whose domain.resolved equals the domain",
-      "Calls get_company_profile with funding=\"include\", extra=\"include\", activities=\"include\" and only parameters listed for that tool",
+      "Resolves domains with enrichlayer_company_logo_search and keeps only matches whose domain.resolved equals the domain",
+      "Calls enrichlayer_company_enrich with funding=\"include\", extra=\"include\", activities=\"include\" and only parameters listed for that tool",
       "Computes headcount change from employeeCountOverTime points and shows each point's own date without interpolating, quoting the two points bracketing window_start and the baseline gap in days",
       "Treats any >20% step between consecutive points as an unstable segment, excludes it from baseline/latest selection, and marks a company 'Unrated (unstable headcount data)' with raw points when the latest point is inside one",
       "Prints the API trend label with annual and quarterly rates and lastComputedAt, notes any conflict with the window change, and never uses the label for status",
       "Reports open roles as jobs.count without inventing job titles or posting dates",
-      "When several logo matches share the domain, keeps only the one whose companyName equals the domain label, else tries search_companies and asks the user to pick while running the other companies",
-      "Writes .enrichlayer/portfolio-snapshots/<today>.json (or prints the snapshot JSON if it cannot be written), states diffs start next run, and reports estimated vs actual credits per companies run, with get_more pages and any companies not run"
+      "When several logo matches share the domain, keeps only the one whose companyName equals the domain label, else tries enrichlayer_company_search and asks the user to pick while running the other companies",
+      "Writes .enrichlayer/portfolio-snapshots/<today>.json (or prints the snapshot JSON if it cannot be written), states diffs start next run, and reports estimated vs actual credits per companies run, with enrichlayer_results_more pages and any companies not run"
     ]
   },
   {
     "id": "pp-diff",
     "prompt": "What changed in my portfolio since the last snapshot?",
     "expected_tools": [
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
-      "Reuses resolved URLs from the prior snapshot and skips search_company_logos",
+      "Reuses resolved URLs from the prior snapshot and skips enrichlayer_company_logo_search",
       "Reports new funding rounds (fundingType + announcedDate), headcount deltas, and jobs.count deltas versus the prior file",
       "Assigns Green/Amber/Red from headcount, funding, and jobs with dated evidence",
-      "Highlights posts with publishedDate later than the prior snapshot's as_of, using get_company_posts (free) only when all 10 activities.posts fall inside the window"
+      "Highlights posts with publishedDate later than the prior snapshot's as_of, using enrichlayer_company_posts (free) only when all 10 activities.posts fall inside the window"
     ]
   },
   {
     "id": "pp-large",
     "prompt": "Pulse all 25 portfolio companies now.",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Estimates up to about 75 credits for 25 companies at up to 3 each, with a worst case of about 300 if all are fetched live",
@@ -48,12 +48,12 @@
     "id": "pp-leadership-moves",
     "prompt": "Flag any portfolio company that lost or gained a C-level leader this quarter.",
     "expected_tools": [
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "States that leadership arrivals are not available on v3 (no employee list or role lookup) and does not try to find leaders via relatedProfiles, guessed names, or extra paid calls",
-      "Asks for or reuses leader profile URLs and checks only those with get_person_profile, quoting 1 credit per leader",
+      "Asks for or reuses leader profile URLs and checks only those with enrichlayer_people_profile_enrich, quoting 1 credit per leader",
       "Treats a leader with any experience entry at the company URL without endDate as still employed",
       "Raises Red for a verified Chief/Founder departure with endDate on or after the window start, labelling year-only end dates as approximate"
     ]

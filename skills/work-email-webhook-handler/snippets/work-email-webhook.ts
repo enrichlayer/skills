@@ -41,7 +41,7 @@ export interface WorkEmailJob {
   profileUrl: string; // canonical profile URL (the store key)
   status: WorkEmailStatus;
   email: string | null; // set for "found", and for "unconfirmed" as the best unconfirmed candidate
-  source: "profile" | "find_work_emails" | null;
+  source: "profile" | "enrichlayer_work_contact_find" | null;
   validity: string | null;
   isDomainCatchall: boolean | null;
   validatedAt: string | null;
@@ -322,12 +322,12 @@ async function lookUp(
     job.reason = "no work email found";
     return finish();
   }
-  pick(job, "find_work_emails");
+  pick(job, "enrichlayer_work_contact_find");
   return finish();
 }
 
 // "found" only for a "valid" candidate; otherwise the best other candidate is kept as "unconfirmed".
-function pick(job: WorkEmailJob, source: "profile" | "find_work_emails"): void {
+function pick(job: WorkEmailJob, source: "profile" | "enrichlayer_work_contact_find"): void {
   const best = job.candidates.find((c) => c.validity === "valid")
     ?? job.candidates.find((c) => c.validity === "catchall")
     ?? job.candidates.find((c) => c.validity !== "invalid" && c.validity !== "malformed");

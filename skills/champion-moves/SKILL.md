@@ -25,15 +25,15 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `search_company_logos` | 0 | Resolve the customer from a domain; keep the match whose `domain.resolved` equals the domain. |
-| `search_companies` | 0 | Resolve the customer from a name; say when several match. |
-| `get_person_profile` | 1 (no sections); 404 free; +9 if fetched live | Each supplied person: `experience[]` at the customer and the current role. |
-| `get_company_profile` | 1 + 1 when `funding` returns data; 404 free; +9 if fetched live | Each unique destination company: industry, size, HQ, funding. |
-| `get_more` | Same as the lookup that produced the cursor | Only when `experience[]` or `funding.rounds[]` is left out of `data` and the step needs it. |
+| `enrichlayer_company_logo_search` | 0 | Resolve the customer from a domain; keep the match whose `domain.resolved` equals the domain. |
+| `enrichlayer_company_search` | 0 | Resolve the customer from a name; say when several match. |
+| `enrichlayer_people_profile_enrich` | 1 (no sections); 404 free; +9 if fetched live | Each supplied person: `experience[]` at the customer and the current role. |
+| `enrichlayer_company_enrich` | 1 + 1 when `funding` returns data; 404 free; +9 if fetched live | Each unique destination company: industry, size, HQ, funding. |
+| `enrichlayer_results_more` | Same as the lookup that produced the cursor | Only when `experience[]` or `funding.rounds[]` is left out of `data` and the step needs it. |
 
-Long work histories are left out of `data`: add 1 credit per `get_more` page (plan +1–2 per senior or executive profile; pages after a live lookup cost the live price).
+Long work histories are left out of `data`: add 1 credit per `enrichlayer_results_more` page (plan +1–2 per senior or executive profile; pages after a live lookup cost the live price).
 
-Budget example (stored copies): 20 supplied people × 1 = 20 + 6 `get_more` pages (4 executive profiles) = 6 + 7 unique destinations × 2 (base + `funding`) = 14 → **~40 credits**. Worst case, every profile and page fetched live: +9 × 33 = 297 → **~337 credits**. A person not found (404) costs 0, and name/domain resolution is free.
+Budget example (stored copies): 20 supplied people × 1 = 20 + 6 `enrichlayer_results_more` pages (4 executive profiles) = 6 + 7 unique destinations × 2 (base + `funding`) = 14 → **~40 credits**. Worst case, every profile and page fetched live: +9 × 33 = 297 → **~337 credits**. A person not found (404) costs 0, and name/domain resolution is free.
 
 Guardrails:
 - No credit-balance tool exists. Quote the estimate (stored copy and live worst case) and wait for confirmation before more than five paid calls or above 20 credits.
@@ -45,9 +45,9 @@ Guardrails:
 ## Workflow
 
 1. **Inputs check.** If the user gives only a company and no people, say plainly: "Listing a company's past employees is not available on v3 yet." Ask for a list of profile URLs or a CRM/CSV export of contacts at the customer. Do not guess names, do not use `relatedProfiles[]` or `similarNames[]` as alumni, and do not make extra paid calls to find people.
-2. **Resolve the customer (free).** If no URL: `search_company_logos(q="acme.example")` and keep the match whose `domain.resolved` equals the domain, or `search_companies(q="Acme")`. Use its `linkedinUrl` as the customer URL. If several match, ask.
-3. **Estimate and confirm.** Count people, expected `get_more` pages (+1–2 per senior or executive profile) and an upper bound of destinations (one per person). Quote stored-copy and live worst-case totals; wait for confirmation.
-4. **Check each person.** `get_person_profile(profile="https://www.linkedin.com/in/example-cfo", maxAgeSeconds=2592000)`. For an email in the list: `get_person_profile(email="jane@acme.example", maxAgeSeconds=2592000)`. If `experience[]` is in `more`, page it with `get_more` only until a customer entry is found and no further page is needed to confirm that no customer entry is ongoing; then stop.
+2. **Resolve the customer (free).** If no URL: `enrichlayer_company_logo_search(q="acme.example")` and keep the match whose `domain.resolved` equals the domain, or `enrichlayer_company_search(q="Acme")`. Use its `linkedinUrl` as the customer URL. If several match, ask.
+3. **Estimate and confirm.** Count people, expected `enrichlayer_results_more` pages (+1–2 per senior or executive profile) and an upper bound of destinations (one per person). Quote stored-copy and live worst-case totals; wait for confirmation.
+4. **Check each person.** `enrichlayer_people_profile_enrich(profile="https://www.linkedin.com/in/example-cfo", maxAgeSeconds=2592000)`. For an email in the list: `enrichlayer_people_profile_enrich(email="jane@acme.example", maxAgeSeconds=2592000)`. If `experience[]` is in `more`, page it with `enrichlayer_results_more` only until a customer entry is found and no further page is needed to confirm that no customer entry is ongoing; then stop.
    - **Customer entries:** `experience[]` entries whose normalized `company.url` equals the customer URL (strip trailing slash and `www.`). Same-name companies are a different company. None → list under "No customer entry", no further calls.
    - **Leaver filter:** a person is a leaver only if no customer entry is ongoing (every one has an `endDate`). Any ongoing customer entry → "Still at customer", no further calls.
    - `meta.experienceRestrictedOn` set → work history hidden; mark `HISTORY_HIDDEN`, no further calls.
@@ -55,7 +55,7 @@ Guardrails:
    - **Recency:** keep leavers whose `endDate` falls within `lookback_months` of the run date; others go under "Left outside window" with their `endDate`. Show `endDate` as given; a year-only `endDate` is approximate: keep it if that year overlaps the window and label it `approx (year-only)`. Sort leavers by `endDate`, newest first.
    - **Role filter:** if `role_filter` is set, match it against that entry's `title` locally; non-matches go under "Role filtered out".
    - **Destination:** ongoing `experience[]` entries (no `endDate`) at a different `company.url`. Pick the one with the earliest `startDate` on or after the customer `endDate` → `move_type: NEW_MOVE`. If every ongoing entry started before the customer `endDate` → `move_type: CONCURRENT_ROLE` ("not a new move"): score it but list it under "Pre-existing roles" and write no new-role angle. When several qualify equally, take the one whose `title` equals `jobTitle` and whose company is first in `currentCompanies[]`; list the rest as "other current roles" without profiling them. None → "No current role on file", skip.
-5. **Destination fit.** For each unique destination URL: `get_company_profile(url=<destination>, funding="include", maxAgeSeconds=2592000)`. Score 0–100:
+5. **Destination fit.** For each unique destination URL: `enrichlayer_company_enrich(url=<destination>, funding="include", maxAgeSeconds=2592000)`. Score 0–100:
    - Industry (`industries[]`, `primary: true` first) in ICP: 30
    - `companySize.range` overlaps ICP employee range: 25
    - HQ country (`location.country`, `type: "hq"`) in ICP: 15

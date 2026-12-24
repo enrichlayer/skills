@@ -7,7 +7,7 @@ description: Reduced scope on v3 (no job search or job posting data) - compare a
 
 > **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
-**Reduced scope on v3.** v3 has no job search or job posting lookup, so the skill cannot list a company's postings, read their dates, applicant counts or descriptions, or open a job URL. It compares the number of open postings on the company profile (`jobs.count`, no titles or dates) with the dated 6-month headcount change (`companySize.employeeCountOverTime`, `headcountGrowthMetrics`) and recent hiring posts on the company page (`get_company_posts`, free). Posting age, applicant counts and description wording are scored only when the user pastes them.
+**Reduced scope on v3.** v3 has no job search or job posting lookup, so the skill cannot list a company's postings, read their dates, applicant counts or descriptions, or open a job URL. It compares the number of open postings on the company profile (`jobs.count`, no titles or dates) with the dated 6-month headcount change (`companySize.employeeCountOverTime`, `headcountGrowthMetrics`) and recent hiring posts on the company page (`enrichlayer_company_posts`, free). Posting age, applicant counts and description wording are scored only when the user pastes them.
 
 Every classification is an **evidence-based likelihood, never proof**: a stale posting can still be a real backfill, and companies may recruit elsewhere.
 
@@ -28,15 +28,15 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `search_company_logos` | 0 | Domain → company profile URL (`linkedinUrl`, match on `domain.resolved`) |
-| `search_companies` | 0 | Name → company profile URL when only a name is given |
-| `get_company_profile` | 1 base (no paid sections asked); +9 if fetched live | `jobs.count`, `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `meta.updatedAt` |
-| `get_more` | 1 per page of `employeeCountOverTime`; 0 for posts pages | Read the headcount series when it is left out of the profile answer and named in `more` |
-| `get_company_posts` | 0 | Recent company-page posts with `publishedDate`, scanned for hiring wording |
-| `get_person_profile` | 1 base; +9 if fetched live | Opt-in only: verify user-supplied joiner profiles via `experience[]` |
+| `enrichlayer_company_logo_search` | 0 | Domain → company profile URL (`linkedinUrl`, match on `domain.resolved`) |
+| `enrichlayer_company_search` | 0 | Name → company profile URL when only a name is given |
+| `enrichlayer_company_enrich` | 1 base (no paid sections asked); +9 if fetched live | `jobs.count`, `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `meta.updatedAt` |
+| `enrichlayer_results_more` | 1 per page of `employeeCountOverTime`; 0 for posts pages | Read the headcount series when it is left out of the profile answer and named in `more` |
+| `enrichlayer_company_posts` | 0 | Recent company-page posts with `publishedDate`, scanned for hiring wording |
+| `enrichlayer_people_profile_enrich` | 1 base; +9 if fetched live | Opt-in only: verify user-supplied joiner profiles via `experience[]` |
 
 Estimate (stored copies):
-- Per company: **1 credit**; **2–3** for large companies whose headcount series must be paged with `get_more` (domain resolution and posts are free). Worst case +9 if the profile has to be fetched live.
+- Per company: **1 credit**; **2–3** for large companies whose headcount series must be paged with `enrichlayer_results_more` (domain resolution and posts are free). Worst case +9 if the profile has to be fetched live.
 - 10 companies by domain: **10–30 credits**, worst case 100 if all fetched live, plus paging.
 - Opt-in joiner check: **1 per supplied profile**, so up to 5 per company; worst case 50.
 - Pasted posting details are scored locally: 0 credits.
@@ -45,29 +45,29 @@ Rules:
 - No credit-balance tool exists. Quote the estimate (stored copy and live worst case) and wait for confirmation before more than five paid calls or above 20 credits; confirm the joiner check separately.
 - Ask for no paid sections: `funding`, `exits`, `acquisitions` and `extra` are not used.
 - Keep the default `maxAgeSeconds` (30 days) unless the user asks for fresh data; a small value forces a live fetch (+9, up to 5 minutes).
-- Sum `creditCost` from every answer and report the actual total next to the estimate, itemising profile credits and `get_more` paging credits separately.
+- Sum `creditCost` from every answer and report the actual total next to the estimate, itemising profile credits and `enrichlayer_results_more` paging credits separately.
 
 ## Workflow
 
 1. **Say what v3 cannot do.** A one-sentence verdict may come first; directly after it (or first, if there is no verdict) put: "v3 has no job search or job posting lookup; posting age, applicants and wording come only from details you paste." If the user gave only a job URL, ask for the company URL or domain (and optionally the posting details) and stop until they reply.
 2. **Quote and confirm.** Show the estimate (1/company, 2–3 for large companies needing headcount paging, worst case +9/company live; +1 per joiner profile) and wait for confirmation when the thresholds above are crossed.
 3. **Resolve companies (free).**
-   - Domain: `search_company_logos(q="acme.example")`; keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`.
-   - Name: `search_companies(q="Acme")`; pick by domain, location and size, and say when several match.
+   - Domain: `enrichlayer_company_logo_search(q="acme.example")`; keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`.
+   - Name: `enrichlayer_company_search(q="Acme")`; pick by domain, location and size, and say when several match.
    - No match: report `company not resolved` (0 credits) and skip it.
-4. **Profile.** `get_company_profile(url="<company_url>")` and read:
+4. **Profile.** `enrichlayer_company_enrich(url="<company_url>")` and read:
    - `jobs.count`: open postings on the company profile, a single undated number. v3 has no dated job-count history: never cite earlier counts or a posting trend. No titles, locations, dates or descriptions. Missing means "not on file"; 0 means none listed there. Exactly 1,000 may be a cap: render it "1,000 (possibly capped)" and compute no ratios from it.
-   - `companySize.employeeCountOverTime[]`: if it is named in `more` instead of `data` (large companies), each `get_more(cursor=...)` page costs 1 credit, the list is oldest-first, and the latest points are on the last page (about 680 points per page). Add ceil(items/680) credits per company to the quote before paging. If that pushes the run over the confirmed budget, skip paging and use `headcountGrowthMetrics`, labelled as such.
+   - `companySize.employeeCountOverTime[]`: if it is named in `more` instead of `data` (large companies), each `enrichlayer_results_more(cursor=...)` page costs 1 credit, the list is oldest-first, and the latest points are on the last page (about 680 points per page). Add ceil(items/680) credits per company to the quote before paging. If that pushes the run over the confirmed budget, skip paging and use `headcountGrowthMetrics`, labelled as such.
    - Take the latest point and the point nearest 6 months before it. Show both points' own dates. Never interpolate. If no point lies within about 45 days of the 6-month mark, mark the 6m Δ `not on file` and show `headcountGrowthMetrics.quarterlyGrowthRate` / `annualGrowthRate` / `trend` instead, labelled as such.
    - **Step changes:** scan the points inside the 6-month window. If one step between consecutive points accounts for more than half of the Δ, flag a "step change" (dates and values), also report the Δ from the first point after the step to the latest point, and classify on that post-step Δ. Do not guess the cause of the step.
    - `companySize.employeeCount` for scale, and `meta.updatedAt` as the record date (shown per company in the output).
-5. **Hiring posts (free).** `get_company_posts(url="<company_url>", page=1, pageSize=50)`. If the oldest `publishedDate` on the page is newer than 90 days ago, fetch the next page (free), up to 4 pages, until 90 days are covered. Always state the date span scanned. Scan `posts[].title` for "hiring", "join our team", "open roles", or `role_keyword`; report the count and the newest matching `publishedDate`. These are company-page posts, not job postings; never present them as postings.
+5. **Hiring posts (free).** `enrichlayer_company_posts(url="<company_url>", page=1, pageSize=50)`. If the oldest `publishedDate` on the page is newer than 90 days ago, fetch the next page (free), up to 4 pages, until 90 days are covered. Always state the date span scanned. Scan `posts[].title` for "hiring", "join our team", "open roles", or `role_keyword`; report the count and the newest matching `publishedDate`. These are company-page posts, not job postings; never present them as postings.
 6. **Score pasted posting details (free, only if supplied).**
    - Age in days from the posted date the user gave.
    - Applicants: render 200 or more as `"200+"`.
    - Description: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings), then look for "evergreen", "pipeline", "talent pool" or "future opportunities" wording.
    - Mark these columns "user-supplied". Without pasted details show `—`, never a guessed value.
-7. **Opt-in joiner check** (only when the user supplies `joiner_profiles` and confirms the cost): `get_person_profile(profile="<profile_url>")` per URL, up to 5. Keep only profiles with an `experience[]` entry with no `endDate` whose `company.url` matches the company URL (normalize trailing slashes and `www.`); report its `title` and `startDate` as evidence of real hiring. Same-name companies do not count. v3 cannot find recent joiners on its own; do not guess profile URLs.
+7. **Opt-in joiner check** (only when the user supplies `joiner_profiles` and confirms the cost): `enrichlayer_people_profile_enrich(profile="<profile_url>")` per URL, up to 5. Keep only profiles with an `experience[]` entry with no `endDate` whose `company.url` matches the company URL (normalize trailing slashes and `www.`); report its `title` and `startDate` as evidence of real hiring. Same-name companies do not count. v3 cannot find recent joiners on its own; do not guess profile URLs.
 8. **Classify** (likelihood, not proof). 6m Δ (post-step Δ when a step change was flagged) is positive above +2%, flat within ±2%, negative below −2%.
    - **LIKELY ACTIVE HIRING**: `jobs.count` > 0 AND positive 6m headcount Δ, with any pasted posting ≤ 14 days old or a hiring post in the last 30 days.
    - **GROWING, HIRING UNCONFIRMED**: `jobs.count` > 0 AND positive 6m Δ, with no pasted posting and no hiring post in the last 30 days. Say the signal rests on posting count and headcount only.

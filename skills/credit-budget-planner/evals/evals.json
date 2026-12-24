@@ -6,20 +6,20 @@
     "assertions": [
       "States that person search is not available on v3 yet and asks for a list of profile URLs (CSV or CRM export), or full names + company domains for emails only, instead",
       "Does not invent a search step, guess profile URLs, or add paid calls to replace person search",
-      "Prices get_person_profile with workEmail=\"include\" at 1 base + 1 per work email returned, uncapped: 100 best, 160 expected, 600 stored worst for 100 people (assuming up to 5 per person)",
+      "Prices enrichlayer_people_profile_enrich with workEmail=\"include\" at 1 base + 1 per work email returned, uncapped: 100 best, 160 expected, 600 stored worst for 100 people (assuming up to 5 per person)",
       "States the live-fetch worst case separately (+9 per profile, 1,500 total)",
-      "Prices find_work_emails at 1 per call and 0 when the person is not found, and offers find_work_emails(limit=1) alone from names + domains (0–1 per person, no live surcharge) first, and base profile + find_work_emails(limit=1) as the capped route (2 stored / 11 live per person)",
+      "Prices enrichlayer_work_contact_find at 1 per call and 0 when the person is not found, and offers enrichlayer_work_contact_find(limit=1) alone from names + domains (0–1 per person, no live surcharge) first, and base profile + enrichlayer_work_contact_find(limit=1) as the capped route (2 stored / 11 live per person)",
       "Does not execute any paid tool"
     ]
   },
   {
     "id": "planner-optimize",
-    "prompt": "We plan to run get_person_profile with phoneNumber, personalEmail, workEmail and careerInsight on 500 records with maxAgeSeconds=3600, then validate_email on every find_work_emails candidate. Can we reduce cost?",
+    "prompt": "We plan to run enrichlayer_people_profile_enrich with phoneNumber, personalEmail, workEmail and careerInsight on 500 records with maxAgeSeconds=3600, then enrichlayer_contact_validate on every enrichlayer_work_contact_find candidate. Can we reduce cost?",
     "expected_tools": [],
     "assertions": [
       "Recommends keeping the default maxAgeSeconds (30 days) and quantifies the saving as up to 9 per profile (4,500 for 500 records)",
       "Recommends dropping sections the output does not use and prices each as +1 (careerInsight) or +1 per item returned (contact sections)",
-      "Recommends skipping validate_email on find_work_emails candidates because they already carry validity, saving 1 per candidate",
+      "Recommends skipping enrichlayer_contact_validate on enrichlayer_work_contact_find candidates because they already carry validity, saving 1 per candidate",
       "Recommends classifying free and disposable domains locally before paid email calls",
       "Quantifies savings in credits"
     ]
@@ -29,7 +29,7 @@
     "prompt": "I have 600 credits. Can I enrich 400 companies with funding data?",
     "expected_tools": [],
     "assertions": [
-      "Prices get_company_profile with funding=\"include\" at 1 base + 1 only when funding returns data: 400 best, 640 expected, 800 stored worst",
+      "Prices enrichlayer_company_enrich with funding=\"include\" at 1 base + 1 only when funding returns data: 400 best, 640 expected, 800 stored worst",
       "States the live-fetch worst case separately (+9 per company, 4,400 total)",
       "Uses the user-stated 600 as the budget, says the balance cannot be read on v3, and gives the verdict \"does not fit\" at the worst case, and proposes about 300 companies as affordable stored / about 54 live",
       "Notes that extra=\"include\" alone gives funding.summary.totalFundingAmountUsd when only total funding is needed"
@@ -63,7 +63,7 @@
     "assertions": [
       "States that school profiles and student lists are not available on v3 yet",
       "Does not invent an alternative tool or price a workaround",
-      "Offers to price get_person_profile calls on profile URLs the user supplies"
+      "Offers to price enrichlayer_people_profile_enrich calls on profile URLs the user supplies"
     ]
   },
   {
@@ -72,10 +72,10 @@
     "expected_tools": [],
     "assertions": [
       "Calls no Enrich Layer tool; the sample URLs are counted, not fetched",
-      "Prices the target plan as its own rows (4 profile calls + up to 4 find_work_emails, noted as requiring user-supplied profile URLs) and runs the 40-credit budget check on it",
+      "Prices the target plan as its own rows (4 profile calls + up to 4 enrichlayer_work_contact_find, noted as requiring user-supplied profile URLs) and runs the 40-credit budget check on it",
       "Does not double-count gap fill: worst per person is max(1 + 5, 2) = 6, so 24 stored / 60 live, with a 40-credit all-live minimum",
       "Treats live as plausible for the new user-supplied profiles and gives a three-state verdict (fits only if served from storage), quoting each route as stored / live (e.g. capped 8 / 44)",
-      "Offers find_work_emails(limit=1) alone from names + company domains (at most 4, no live surcharge) as the cheapest route",
+      "Offers enrichlayer_work_contact_find(limit=1) alone from names + company domains (at most 4, no live surcharge) as the cheapest route",
       "Prices the 3 sample URLs as a separate labelled scenario",
       "Ends with the estimate and asks for confirmation before anything runs"
     ]

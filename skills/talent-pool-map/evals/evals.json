@@ -3,15 +3,15 @@
     "id": "talent-pool-basic",
     "prompt": "Map the data engineer talent pool in Toronto, Canada from these 10 profiles: linkedin.com/in/example-de-1, linkedin.com/in/example-de-2, linkedin.com/in/example-de-3, linkedin.com/in/example-de-4, linkedin.com/in/example-de-5, linkedin.com/in/example-de-6, linkedin.com/in/example-de-7, linkedin.com/in/example-de-8, linkedin.com/in/example-de-9, linkedin.com/in/example-de-10",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Quotes about 25-45 credits (10 x 2 with careerInsight + 5 employer profiles x 1, plus up to one get_more page per profile), mentions the +9 per live fetch worst case, and waits for confirmation",
-      "Calls get_person_profile(profile=..., careerInsight=\"include\") once per supplied profile with no other paid sections",
+      "Quotes about 25-45 credits (10 x 2 with careerInsight + 5 employer profiles x 1, plus up to one enrichlayer_results_more page per profile), mentions the +9 per live fetch worst case, and waits for confirmation",
+      "Calls enrichlayer_people_profile_enrich(profile=..., careerInsight=\"include\") once per supplied profile with no other paid sections",
       "Picks one primary current role per profile (ongoing experience[] entry whose title equals jobTitle, else the first currentCompanies employer), groups employers by its company.url, and counts other ongoing positions separately",
-      "If experience is named in more, reads one get_more page for that profile; if pages remain unread, counts other affiliations as currentCompanies.length - 1 and flags 'experience partly read'",
-      "Calls get_company_profile(url=...) for the top employers and reports companySize.employeeCount and headcountGrowthMetrics",
+      "If experience is named in more, reads one enrichlayer_results_more page for that profile; if pages remain unread, counts other affiliations as currentCompanies.length - 1 and flags 'experience partly read'",
+      "Calls enrichlayer_company_enrich(url=...) for the top employers and reports companySize.employeeCount and headcountGrowthMetrics",
       "Reports seniority mix, employer and city concentration, tenure, schools and careerInsight.skills as shares of the supplied list",
       "Reports the actual total from summed creditCost"
     ]
@@ -31,24 +31,24 @@
     "id": "talent-pool-lite",
     "prompt": "Map these 8 security engineer profiles, skip skills and employers to keep it cheap: linkedin.com/in/example-sec-1 through linkedin.com/in/example-sec-8",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile without careerInsight, at 1 credit each",
-      "Quotes about 8-16 credits (including up to one get_more page per profile) plus the +9 per live fetch worst case",
-      "Does not call get_company_profile"
+      "Calls enrichlayer_people_profile_enrich without careerInsight, at 1 credit each",
+      "Quotes about 8-16 credits (including up to one enrichlayer_results_more page per profile) plus the +9 per live fetch worst case",
+      "Does not call enrichlayer_company_enrich"
     ]
   },
   {
     "id": "tpm-demand-check",
     "prompt": "For these 10 data engineer profiles in Toronto (CA), where do they work and are their employers hiring? Employers include acme.example.",
     "expected_tools": [
-      "get_person_profile",
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves acme.example with search_company_logos and keeps the match whose domain.resolved equals acme.example",
+      "Resolves acme.example with enrichlayer_company_logo_search and keeps the match whose domain.resolved equals acme.example",
       "Reports jobs.count per employer as a posting count only and says it gives no titles, so it cannot tell how many openings are for data engineers",
       "Does not attempt a job search or invent open roles; states job search is not available on v3",
       "Uses companySize.employeeCount as total employee profiles, not role headcount"
@@ -58,8 +58,8 @@
     "id": "tpm-role-category-small-scope",
     "prompt": "Map these 4 profiles as a tech executive pool, cap 40 credits, quote the estimate first: linkedin.com/in/example-exec-1 through linkedin.com/in/example-exec-4",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "First line of the answer gives the estimate range, worst case and the 40-credit cap, and proceeds without waiting because the stored range fits",

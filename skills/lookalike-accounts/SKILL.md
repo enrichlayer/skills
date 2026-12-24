@@ -25,9 +25,9 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | Per run (S seeds, F finalists) |
 |---|---|---|
-| `search_company_logos(q=<domain>)` | 0 | S + excluded domains + domains in `candidate_list` |
-| `search_companies(q=<name>)` | 0 | names in `candidate_list` only |
-| `get_company_profile(url=...)` (no sections) | 1 base; +9 when fetched live; 404 free | S + F |
+| `enrichlayer_company_logo_search(q=<domain>)` | 0 | S + excluded domains + domains in `candidate_list` |
+| `enrichlayer_company_search(q=<name>)` | 0 | names in `candidate_list` only |
+| `enrichlayer_company_enrich(url=...)` (no sections) | 1 base; +9 when fetched live; 404 free | S + F |
 
 - Estimate (stored copies): `S + F`. Default 5 seeds + 15 finalists = 20 credits; 3 seeds + 10 finalists = 13. Worst case if every profile has to be fetched live: +9 each (5 + 15 → 200).
 - No sections are requested: `industries[]`, `specialties[]`, `categories[]`, `companySize`, `location` and `similarCompanies[]` come with the base profile. Do not add `funding`, `extra`, `exits` or `acquisitions`; the score does not use them.
@@ -38,17 +38,17 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 ## Workflow
 
 1. Normalise seed domains (lowercase, strip `www.`, protocol, paths) and deduplicate. Accept 1–5 and never ask for more seeds before running; with one seed, say once that more seeds sharpen the ranking. A seed given as a company name is resolved the same way as a domain in step 2, keeping the match with that exact name (highest `employeeCount` when several share it).
-2. Resolve each seed: `search_company_logos(q="acme.example")` → keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. If several matches share the exact domain, take the one with the highest `employeeCount` and note the alternative in one line. No exact match → mark "unresolved" and continue. Resolve `exclude_domains` the same way (free) so they can be dropped before any paid call.
+2. Resolve each seed: `enrichlayer_company_logo_search(q="acme.example")` → keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. If several matches share the exact domain, take the one with the highest `employeeCount` and note the alternative in one line. No exact match → mark "unresolved" and continue. Resolve `exclude_domains` the same way (free) so they can be dropped before any paid call.
 3. Quote the estimate (`S + max_results` credits, stored-copy price, plus the live-fetch worst case) and wait for confirmation (or apply the pre-approved cap rule).
-4. For each resolved seed: `get_company_profile(url=<linkedinUrl>)`. Capture the primary entry of `industries[]`, `specialties[]`, `categories[].name`, `description`, `companySize.range`, `location.country`, `similarCompanies[]`, `meta.updatedAt`. Continue if at least one seed resolved. With one resolved seed, every candidate has frequency 1/1, the seed's own specialties count as the shared specialties, and its `location.country` is the seed country.
+4. For each resolved seed: `enrichlayer_company_enrich(url=<linkedinUrl>)`. Capture the primary entry of `industries[]`, `specialties[]`, `categories[].name`, `description`, `companySize.range`, `location.country`, `similarCompanies[]`, `meta.updatedAt`. Continue if at least one seed resolved. With one resolved seed, every candidate has frequency 1/1, the seed's own specialties count as the shared specialties, and its `location.country` is the seed country.
 5. **Primary engine — similar-company graph.** Collect every `similarCompanies[]` entry across seeds; key by normalized `url` (strip trailing slash and `www.`); count how many seeds list each (multi-seed frequency) and keep its `name`, `industries[]` and `location.rawLocationString` as returned. Drop seeds and excluded URLs. Rank by frequency (desc). Companies listed by ≥ 2 seeds are **strong graph lookalikes**.
 6. Shared traits:
    - Seed industry: most common primary industry.
    - Shared specialties: specialties on ≥ 2 seeds. Compare after normalising: lowercase and strip everything except letters and digits (`E-commerce` = `ecommerce`). No synonym or semantic matching beyond that.
    - Seed size band: lowest `companySize.range[0]` to highest `companySize.range[1]`. A missing or null `range[1]` means open-ended (10,001+); the band then has no upper limit.
    - Seed country: `country` if given; else the `location.country` shared by the most seeds, if ≥ 2 seeds share it and no other country ties. Otherwise there is no seed country: award 0 country points to every row, say so in one line, and offer to re-score with a `country` input. Never break the tie by seed order.
-7. **Thin graph.** If the graph yields fewer than `max_results` candidates, say: "Filtered company search is not available on v3 yet, so I can't search by industry, size or country." Offer two options and wait: (a) the user supplies a `candidate_list`; resolve it free with `search_company_logos` (domains) or `search_companies` (names; pick by domain, location and size, and say when several match) and add each as `source: "user list"`; or (b) return the graph lookalikes only. Do not build a search from guessed company names.
-8. **Verify finalists.** `similarCompanies[]` entries are suggestions, not verified matches. Take the top F = min(`max_results`, candidates) and call `get_company_profile(url=<url>)` for each (quoted in step 3). Use the returned `industries[]`, `specialties[]`, `companySize.range`, `location.country`, `domain.resolved`. Drop any finalist whose `domain.resolved` is in `exclude_domains`. A 404 drops the candidate (free).
+7. **Thin graph.** If the graph yields fewer than `max_results` candidates, say: "Filtered company search is not available on v3 yet, so I can't search by industry, size or country." Offer two options and wait: (a) the user supplies a `candidate_list`; resolve it free with `enrichlayer_company_logo_search` (domains) or `enrichlayer_company_search` (names; pick by domain, location and size, and say when several match) and add each as `source: "user list"`; or (b) return the graph lookalikes only. Do not build a search from guessed company names.
+8. **Verify finalists.** `similarCompanies[]` entries are suggestions, not verified matches. Take the top F = min(`max_results`, candidates) and call `enrichlayer_company_enrich(url=<url>)` for each (quoted in step 3). Use the returned `industries[]`, `specialties[]`, `companySize.range`, `location.country`, `domain.resolved`. Drop any finalist whose `domain.resolved` is in `exclude_domains`. A 404 drops the candidate (free).
 9. Score 0–100:
    - Graph frequency: `round(60 × listing seeds / resolved seeds)` (listed by all seeds = 60; user-list rows = 0).
    - Industry: 15 if the candidate's primary industry equals the seed industry; 8 if the seed industry appears anywhere in its `industries[]` (reason: "seed industry listed as secondary").

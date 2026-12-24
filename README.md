@@ -12,7 +12,7 @@
 
 | Version | Branch | MCP server | Tools | Skill status |
 |---|---|---|---|---|
-| **v3 (current)** | `main` (this branch) | `https://mcp.enrichlayer.com/mcp` | 8: person and company profiles, company posts, company and logo search, work-email finder, email validation, `get_more` paging | 59 skills; some ask you for inputs v3 cannot look up yet (see [v3 Status](#v3-status)) |
+| **v3 (current)** | `main` (this branch) | `https://mcp.enrichlayer.com/mcp` | 8: person and company profiles, company posts, company and logo search, work-email finder, email validation, `enrichlayer_results_more` paging | 59 skills; some ask you for inputs v3 cannot look up yet (see [v3 Status](#v3-status)) |
 | **v2 (legacy)** | [`v2`](https://github.com/enrichlayer/skills/tree/v2) | `https://mcp.enrichlayer.com/v2/mcp` | 25, including person, employee, job and filtered company search, school profiles and credit balance | 59 skills |
 
 **main is v3.** It is the default and what new installs should use. v3 has per-section credit prices, free post archives and company search, and headcount history included with the company profile. It does not yet have person search, employee lists, role lookup, job search, school profiles, reverse phone, filtered company search or a credit balance, so skills that relied on those ask you for that input instead.
@@ -39,7 +39,7 @@ Estimates assume stored copies; any profile that has to be fetched live adds 9 c
 
 ## v3 Status
 
-The v3 server has 8 tools: `get_person_profile` (by profile URL, email, X, Facebook or GitHub, with opt-in contact, career and activity sections), `get_company_profile` (with funding, exits, acquisitions, extra and activities sections, the employee-count history, `jobs.count`, technologies and similar companies), `get_company_posts`, `search_companies`, `search_company_logos`, `find_work_emails`, `validate_email`, and `get_more` for long lists. It does not have person search, employee lists, role lookup, job search or job profiles, school profiles, reverse phone lookup, filtered company search (by location, industry, size, founding year or funding), or a credit balance. Skills that relied on those now work from inputs you supply (profile URLs, company lists, CSV/CRM exports, seed companies, pasted job descriptions) and say plainly which step v3 cannot do yet.
+The v3 server has 8 tools: `enrichlayer_people_profile_enrich` (by profile URL, email, X, Facebook or GitHub, with opt-in contact, career and activity sections), `enrichlayer_company_enrich` (with funding, exits, acquisitions, extra and activities sections, the employee-count history, `jobs.count`, technologies and similar companies), `enrichlayer_company_posts`, `enrichlayer_company_search`, `enrichlayer_company_logo_search`, `enrichlayer_work_contact_find`, `enrichlayer_contact_validate`, and `enrichlayer_results_more` for long lists. It does not have person search, employee lists, role lookup, job search or job profiles, school profiles, reverse phone lookup, filtered company search (by location, industry, size, founding year or funding), or a credit balance. Skills that relied on those now work from inputs you supply (profile URLs, company lists, CSV/CRM exports, seed companies, pasted job descriptions) and say plainly which step v3 cannot do yet.
 
 | Skill | What you provide, or what v3 does not have yet |
 |---|---|
@@ -394,10 +394,10 @@ New accounts get free starter credits at [enrichlayer.com/auth/register](https:/
 
 These cost **0 credits** on v3:
 
-- `search_companies` — company name search (up to 10 matches)
-- `search_company_logos` — company match by name or domain, with logo, domain and profile URL
-- `get_company_posts` — a company's post archive, page by page
-- `activities` sections on `get_person_profile` and `get_company_profile` — recent posts and articles at no extra charge
+- `enrichlayer_company_search` — company name search (up to 10 matches)
+- `enrichlayer_company_logo_search` — company match by name or domain, with logo, domain and profile URL
+- `enrichlayer_company_posts` — a company's post archive, page by page
+- `activities` sections on `enrichlayer_people_profile_enrich` and `enrichlayer_company_enrich` — recent posts and articles at no extra charge
 
 Errors are never charged, and a 404 on a lookup is free, so a miss costs nothing.
 
@@ -407,7 +407,7 @@ Every skill follows the same credit guards:
 - **Report the actual total.** Every answer carries `creditCost`; skills add these up and report the actual total next to the estimate.
 - **Live fetch adds 9 credits.** Profiles are served from a stored copy (default up to 30 days old) at the base price; a profile that has to be fetched live costs 9 more and takes longer.
 - **Ask only for sections the output uses.** Paid sections (`funding`, `exits`, `acquisitions`, `extra`, contact and career sections) are charged only when requested, and company sections only when they return data.
-- **Filter emails locally first.** Well-known free and disposable domains are classified locally before `validate_email` (1 credit).
+- **Filter emails locally first.** Well-known free and disposable domains are classified locally before `enrichlayer_contact_validate` (1 credit).
 
 ---
 

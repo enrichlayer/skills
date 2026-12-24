@@ -13,14 +13,14 @@ const EXPECTED_SKILL_COUNT = 59;
 // Exact MCP parameter schema of the 8 v3 tools on https://mcp.enrichlayer.com/mcp (enrichlayer/mcp, v3 API 0.5.0).
 const SECTION = ["include", "exclude"];
 const TOOL_PARAMS = {
-  get_person_profile: ["profile", "email", "twitter", "facebook", "github", "socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "maxAgeSeconds"],
-  get_company_profile: ["url", "funding", "exits", "acquisitions", "extra", "activities", "maxAgeSeconds"],
-  get_company_posts: ["url", "page", "pageSize"],
-  search_companies: ["q"],
-  search_company_logos: ["q"],
-  find_work_emails: ["full_name", "first_name", "last_name", "domain", "limit"],
-  validate_email: ["email"],
-  get_more: ["cursor"],
+  enrichlayer_people_profile_enrich: ["profile", "email", "twitter", "facebook", "github", "socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "maxAgeSeconds"],
+  enrichlayer_company_enrich: ["url", "funding", "exits", "acquisitions", "extra", "activities", "maxAgeSeconds"],
+  enrichlayer_company_posts: ["url", "page", "pageSize"],
+  enrichlayer_company_search: ["q"],
+  enrichlayer_company_logo_search: ["q"],
+  enrichlayer_work_contact_find: ["full_name", "first_name", "last_name", "domain", "limit"],
+  enrichlayer_contact_validate: ["email"],
+  enrichlayer_results_more: ["cursor"],
 };
 // Parameters that take "include" or "exclude".
 const SECTION_PARAMS = new Set(["socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "funding", "exits", "acquisitions", "extra"]);
@@ -142,8 +142,8 @@ for (const file of scanFiles) {
       }
     }
     const identifiers = ["profile", "email", "twitter", "facebook", "github"].filter((p) => params.includes(p));
-    if (m[1] === "get_person_profile" && identifiers.length > 1) fail(`${rel(file)}: get_person_profile() takes exactly one identifier, got ${identifiers.join(", ")}`);
-    if (m[1] === "get_company_posts" && /pageSize\s*=\s*(\d+)/.test(raw) && Number(raw.match(/pageSize\s*=\s*(\d+)/)[1]) > 100) fail(`${rel(file)}: get_company_posts() pageSize must be 1-100`);
+    if (m[1] === "enrichlayer_people_profile_enrich" && identifiers.length > 1) fail(`${rel(file)}: enrichlayer_people_profile_enrich() takes exactly one identifier, got ${identifiers.join(", ")}`);
+    if (m[1] === "enrichlayer_company_posts" && /pageSize\s*=\s*(\d+)/.test(raw) && Number(raw.match(/pageSize\s*=\s*(\d+)/)[1]) > 100) fail(`${rel(file)}: enrichlayer_company_posts() pageSize must be 1-100`);
   }
 }
 

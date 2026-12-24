@@ -3,20 +3,20 @@
     "id": "dossier-full-domain",
     "prompt": "Build an account dossier on acme.example.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes up to 4 credits for the stored copy and mentions the +9 live-fetch worst case before any paid call, then waits for confirmation",
       "Does not call or mention a credit-balance check",
-      "Resolves the domain with search_company_logos and keeps the match whose domain.resolved equals acme.example",
-      "Calls get_company_profile with funding=\"include\", extra=\"include\", acquisitions=\"include\" and activities=\"include\" and no other parameters except url",
+      "Resolves the domain with enrichlayer_company_logo_search and keeps the match whose domain.resolved equals acme.example",
+      "Calls enrichlayer_company_enrich with funding=\"include\", extra=\"include\", acquisitions=\"include\" and activities=\"include\" and no other parameters except url",
       "Reads funding.summary.totalFundingAmountUsd first for total funding, falling back to a labelled partial sum of funding.rounds[].moneyRaisedUsd",
       "Computes the headcount delta from two companySize.employeeCountOverTime points, shows each point's own date, and does not interpolate",
       "Drops /showcase/ affiliatedCompanies[] entries and never presents them as subsidiaries",
       "Lists recent updates from activities.posts[] with publishedDate",
       "Reports open roles as jobs.count only, without inventing titles or functions; a 0 count is described as none listed on the profile",
-      "Does not call get_person_profile by default (include_leaders=false) and renders leadership as not fetched",
+      "Does not call enrichlayer_people_profile_enrich by default (include_leaders=false) and renders leadership as not fetched",
       "Reports the actual credits as the sum of creditCost"
     ]
   },
@@ -24,14 +24,14 @@
     "id": "dossier-large-account",
     "prompt": "Build an account dossier on bigco.example (about 17,000 employees, 20+ funding rounds).",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
       "Resolves first, then quotes the large-account range (more than 4 credits) before any paid call because employeeCount is above 5,000",
-      "Calls get_company_profile with activities=\"exclude\" and takes posts from get_company_posts",
-      "If funding.rounds is named in more, quotes +2 credits before paging it with get_more; if declined, renders the summary and marks the table 'rounds not fetched'",
+      "Calls enrichlayer_company_enrich with activities=\"exclude\" and takes posts from enrichlayer_company_posts",
+      "If funding.rounds is named in more, quotes +2 credits before paging it with enrichlayer_results_more; if declined, renders the summary and marks the table 'rounds not fetched'",
       "Does not page companySize.employeeCountOverTime for the default 12-month lookback; reports annualGrowthRate, trend and lastComputedAt labelled 'dated series not fetched'",
       "Appends '(N rounds have no amount on file)' to the total funding line and notes any roundsCount gap",
       "Renders a jobs.count of exactly 1000 as '1,000+ (likely capped by the source)'",
@@ -44,12 +44,12 @@
     "id": "dossier-no-match",
     "prompt": "Dossier on notarealcompany-xyz.io please.",
     "expected_tools": [
-      "search_company_logos"
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
-      "Stops when search_company_logos returns no match whose domain.resolved equals the domain",
+      "Stops when enrichlayer_company_logo_search returns no match whose domain.resolved equals the domain",
       "Tells the user no credits were charged",
-      "Does not call get_company_profile with a guessed URL",
+      "Does not call enrichlayer_company_enrich with a guessed URL",
       "Does not produce any invented company facts"
     ]
   },
@@ -57,13 +57,13 @@
     "id": "dossier-leaders-without-urls",
     "prompt": "Research globex.example for a deal with include_leaders=true, focus on security leaders, and get the buyer's work email.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Says plainly that finding leaders at a company (employee list or role search) is not available on v3 yet",
       "Asks the user for leader profile URLs instead of guessing names, URLs or emails",
-      "Does not call get_person_profile, find_work_emails or any other paid call to work around the missing leader search",
+      "Does not call enrichlayer_people_profile_enrich, enrichlayer_work_contact_find or any other paid call to work around the missing leader search",
       "Still delivers the company dossier and renders leadership as not fetched (needs leader profile URLs)",
       "Does not claim job titles or a security hiring focus from jobs.count"
     ]
@@ -72,17 +72,17 @@
     "id": "dossier-with-supplied-leaders",
     "prompt": "Account dossier on globex.example with include_leaders=true and include_contact=true. Leaders: https://www.linkedin.com/in/example-cfo, https://www.linkedin.com/in/example-ciso, https://www.linkedin.com/in/example-vpeng",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile",
-      "find_work_emails"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
       "Quotes up to 8 credits for the stored copy (profile up to 4 + 3 leaders + 1 email) and the live worst case before calling",
-      "Calls get_person_profile(profile=...) once per supplied URL and nothing else to find people",
+      "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL and nothing else to find people",
       "Keeps only leaders whose experience[] has an entry with no endDate and a company.url matching the target URL, and notes how many were dropped",
       "Never quotes a person's about text verbatim",
-      "Calls find_work_emails with the chosen buyer's full_name and the company domain, and shows only validity \"valid\" as confirmed",
+      "Calls enrichlayer_work_contact_find with the chosen buyer's full_name and the company domain, and shows only validity \"valid\" as confirmed",
       "Does not justify the buyer choice with open-role functions"
     ]
   }

@@ -11,7 +11,7 @@ One offline HTML workspace per deal: account overview, the buying committee you 
 
 ## Credit estimate
 
-~11 credits per account when stored copies are used: company profile with `funding` + `extra` 3 (headcount series, open-posting count and investors come in the same answer), 8 stakeholder profiles 8. Domain lookup and the company post archive are free. Worst case, every profile fetched live: +9 each, up to ~92 per account. Optional work emails add about 1 per stakeholder (`find_work_emails` costs 0 when nothing is found). With an `account-dossier` JSON the company call is skipped (≈ 8 per account). The skill quotes the estimate, waits for your go-ahead, and reports the actual total from each answer's `creditCost`.
+~11 credits per account when stored copies are used: company profile with `funding` + `extra` 3 (headcount series, open-posting count and investors come in the same answer), 8 stakeholder profiles 8. Domain lookup and the company post archive are free. Worst case, every profile fetched live: +9 each, up to ~92 per account. Optional work emails add about 1 per stakeholder (`enrichlayer_work_contact_find` costs 0 when nothing is found). With an `account-dossier` JSON the company call is skipped (≈ 8 per account). The skill quotes the estimate, waits for your go-ahead, and reports the actual total from each answer's `creditCost`.
 
 Committee members must currently work at the exact account URL. The growth card is labelled from the real dates of the two `employeeCountOverTime` points used (e.g. "6m growth (since 2026-06-01)"). For an org chart or warm-intro routes alone, use `buying-org-chart` or `warm-intro-paths`.
 

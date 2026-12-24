@@ -26,11 +26,11 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `search_company_logos` | 0 | Domain → company profile URL (keep the match whose `domain.resolved` equals the domain) |
-| `search_companies` | 0 | Name → company profile URL when only a name is given |
-| `get_company_profile` | 1 (no sections needed) | `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count` for context |
-| `get_person_profile` | 1 per profile (no sections needed) | `experience[]` for feeder/destination and hire-type verification |
-| `get_more` | Same as the lookup that produced the cursor | Only if a profile's `experience[]` was left out of `data` |
+| `enrichlayer_company_logo_search` | 0 | Domain → company profile URL (keep the match whose `domain.resolved` equals the domain) |
+| `enrichlayer_company_search` | 0 | Name → company profile URL when only a name is given |
+| `enrichlayer_company_enrich` | 1 (no sections needed) | `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count` for context |
+| `enrichlayer_people_profile_enrich` | 1 per profile (no sections needed) | `experience[]` for feeder/destination and hire-type verification |
+| `enrichlayer_results_more` | Same as the lookup that produced the cursor | Only if a profile's `experience[]` was left out of `data` |
 
 Not available on v3 yet: **person search and employee lists**. The step that found joiners (current employees with a role start in the window) and leavers (past employees with a new role in the window) cannot run. The skill does not guess names, open `relatedProfiles[]` as a substitute, or call extra paid lookups to discover people; it only analyses the list the user supplies. 404s and errors are free.
 
@@ -39,9 +39,9 @@ Estimate (default 25 + 25 profiles, stored copies): company 1 + 50 profiles × 1
 ## Workflow
 
 1. Count the supplied profiles, dedupe them (normalize: lowercase, strip protocol, `www.`, query, trailing slash), cap at `sample_size` per direction, quote the estimate with the live-fetch worst case, and wait for confirmation. If no `people` list is given, say that v3 cannot find joiners and leavers yet and ask for one; do not continue with guessed people.
-2. If a company profile URL was given, use it. Otherwise `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; with only a name, `search_companies(q=<company_name>)` and say when several match. If nothing matches, stop (no credits spent) and ask for the company profile URL.
-3. `get_company_profile(url=<company_url>)` for context: `companySize.employeeCount`, the `employeeCountOverTime[]` points nearest `window_start` and today (show each point's own `date`; never interpolate), `headcountGrowthMetrics.annualGrowthRate` / `trend`, and `jobs.count` (posting count only, no titles).
-4. For each supplied profile: `get_person_profile(profile=<url>)`. Treat a year-only `endDate` as approximate and label it `"approx (year-only)"`; a year-only end in the current year counts as inside the window. Match the target by `experience[].company.url` (normalize trailing slashes and `www.`); same-name companies are a different company. If `meta.experienceRestrictedOn` is set, mark the person "work history hidden" and skip them.
+2. If a company profile URL was given, use it. Otherwise `enrichlayer_company_logo_search(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; with only a name, `enrichlayer_company_search(q=<company_name>)` and say when several match. If nothing matches, stop (no credits spent) and ask for the company profile URL.
+3. `enrichlayer_company_enrich(url=<company_url>)` for context: `companySize.employeeCount`, the `employeeCountOverTime[]` points nearest `window_start` and today (show each point's own `date`; never interpolate), `headcountGrowthMetrics.annualGrowthRate` / `trend`, and `jobs.count` (posting count only, no titles).
+4. For each supplied profile: `enrichlayer_people_profile_enrich(profile=<url>)`. Treat a year-only `endDate` as approximate and label it `"approx (year-only)"`; a year-only end in the current year counts as inside the window. Match the target by `experience[].company.url` (normalize trailing slashes and `www.`); same-name companies are a different company. If `meta.experienceRestrictedOn` is set, mark the person "work history hidden" and skip them.
    - **Joiners — external hire vs internal promotion:** keep only people with an ongoing entry (no `endDate`) at the target URL whose `startDate` ≥ `window_start`. If the entry immediately before it is also at the target URL, it is an **internal promotion**: count it separately and exclude it from feeders. Otherwise it is an **external hire** and that prior employer (`company.name`, `company.url`) is the feeder.
    - **Leavers — mandatory still-employed check:** drop anyone who still has ANY ongoing entry at the target URL (internal movers). Keep those whose latest target entry has `endDate` ≥ `window_start`; the entry starting on/after that `endDate` is the destination (or `unknown`).
    - Anyone else (moved outside the window, never at the company) is listed as "outside window / no match", not counted.

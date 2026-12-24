@@ -6,7 +6,7 @@ Checks a business applicant from just their signup email: rejects free and dispo
 
 > **Mailbox control first:** an email address alone does not prove identity. Only pass `emailOwnershipVerified: true` after an OTP, magic link, or OAuth check; otherwise the best possible decision is `MANUAL_REVIEW` (`email_ownership_unverified`). Matches found by name (`applicant_identity_name_only`) or from an applicant-supplied profile URL (`applicant_identity_self_reported`) are also capped at `MANUAL_REVIEW`.
 
-**On v3:** email triage, company match, website check, headcount and employment from the signup email all work. A direct person lookup by name + company does not exist yet: the name fallback only follows a work email that `find_work_emails` marks `valid`, and otherwise needs the applicant's own profile URL.
+**On v3:** email triage, company match, website check, headcount and employment from the signup email all work. A direct person lookup by name + company does not exist yet: the name fallback only follows a work email that `enrichlayer_work_contact_find` marks `valid`, and otherwise needs the applicant's own profile URL.
 
 ## Example prompts
 
@@ -19,7 +19,7 @@ Checks a business applicant from just their signup email: rejects free and dispo
 | Scenario | Credits (stored copies) |
 |---|---|
 | Invalid, free, or disposable email caught locally | 0 |
-| Rejected by `validate_email`, or no company at the domain | 1 |
+| Rejected by `enrichlayer_contact_validate`, or no company at the domain | 1 |
 | Typical corporate check | 3 |
 | With name or profile-URL fallback | up to 4 |
 

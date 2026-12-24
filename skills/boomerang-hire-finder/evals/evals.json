@@ -3,17 +3,17 @@
     "id": "boomerang-alumni-urls",
     "prompt": "Here are 10 ex-employee profile URLs from https://www.linkedin.com/company/acme-example — which are boomerang candidates who left 6-36 months ago?",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile(profile=...) for each supplied URL with no sections, at 1 credit each from storage",
-      "Quotes a stored-copy range of about 15–35 credits (10 profiles at 1–3 each incl. get_more experience pages + 5 employers) and mentions the live-fetch worst case of 150+, then waits for confirmation",
-      "Pages experience[] with get_more when it is named in more, never reusing a cursor",
+      "Calls enrichlayer_people_profile_enrich(profile=...) for each supplied URL with no sections, at 1 credit each from storage",
+      "Quotes a stored-copy range of about 15–35 credits (10 profiles at 1–3 each incl. enrichlayer_results_more experience pages + 5 employers) and mentions the live-fetch worst case of 150+, then waits for confirmation",
+      "Pages experience[] with enrichlayer_results_more when it is named in more, never reusing a cursor",
       "Ranks only alumni with growth yes (HIGH shrinking, MEDIUM flat, LOW growing/unknown) and lists growth no/unclear alumni separately",
       "Does not claim to check a credit balance",
       "Drops anyone who still has any experience[] entry at the Acme URL with no endDate",
-      "Calls get_company_profile(url=...) only for primary employers of growth-yes alumni (none → skips the step at 0 credits) and computes the 6-month delta from companySize.employeeCountOverTime points, showing both points' dates without interpolating",
+      "Calls enrichlayer_company_enrich(url=...) only for primary employers of growth-yes alumni (none → skips the step at 0 credits) and computes the 6-month delta from companySize.employeeCountOverTime points, showing both points' dates without interpolating",
       "Sets growth yes only when the current role started no earlier than 3 months before the customer endDate and shows a higher seniority tier, higher title, or newly true isDecisionMaker; a current role that predates departure is unclear (pre-existing concurrent role); never uses about as evidence",
       "Reports the actual total from the summed creditCost"
     ]
@@ -22,25 +22,25 @@
     "id": "boomerang-no-alumni-list",
     "prompt": "acme.example wants ex-engineers back but has no alumni list. US only; check 3 employers.",
     "expected_tools": [
-      "search_company_logos"
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
       "Says plainly that finding alumni by person search is not available on v3 yet",
       "Asks the user for alumni profile URLs from their HRIS/ATS or a CSV export instead",
       "Does not guess profile URLs, use relatedProfiles as alumni, or make extra paid calls to work around the missing search",
-      "If resolving the domain, uses search_company_logos(q=\"acme.example\") at 0 credits"
+      "If resolving the domain, uses enrichlayer_company_logo_search(q=\"acme.example\") at 0 credits"
     ]
   },
   {
     "id": "boomerang-email-optin",
     "prompt": "From these Acme alumni URLs, find boomerang candidates and get their work emails.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile",
-      "find_work_emails"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
-      "Calls find_work_emails(full_name=..., domain=..., limit=...) only for shortlisted alumni, using the employer domain from domain.resolved",
+      "Calls enrichlayer_work_contact_find(full_name=..., domain=..., limit=...) only for shortlisted alumni, using the employer domain from domain.resolved",
       "Presents only candidates with validity \"valid\" as confirmed and labels catchall as unconfirmed",
       "Notes 1 credit per lookup, 0 when the person is not found",
       "Never requests personalEmail or phoneNumber without explicit consent"

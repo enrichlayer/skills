@@ -3,16 +3,16 @@
     "id": "segments-revenue-churn",
     "prompt": "Which customer segments pay the most? Here's our CSV with email, name and spend.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Detects the spend column, states which columns were used, and does not ask for anything else",
       "Says churn is not in the file and ranks on spend alone; shows the work vs free email and account-size comparison at 0 credits before any paid call",
       "Quotes 50 credits for 50 accounts, names the live-fetch worst case of 500, and states the share of revenue they cover before spending; does not claim to know the credit balance",
-      "Resolves each domain with search_company_logos(q=<domain>) and keeps only a match whose domain.resolved equals the domain",
-      "Calls get_company_profile(url=...) once per resolved account, in order of revenue, with no sections requested",
-      "Does not call validate_email to triage domains",
+      "Resolves each domain with enrichlayer_company_logo_search(q=<domain>) and keeps only a match whose domain.resolved equals the domain",
+      "Calls enrichlayer_company_enrich(url=...) once per resolved account, in order of revenue, with no sections requested",
+      "Does not call enrichlayer_contact_validate to triage domains",
       "Reports accounts, share of revenue, average revenue, and an index against the overall average for each segment",
       "Ranks only segments with at least 5 accounts and marks those under 20 as small sample",
       "Keeps unresolved accounts in an unknown segment at 0 credits and never retries them",
@@ -24,16 +24,16 @@
     "id": "segments-icp-preview",
     "prompt": "What should our ICP be based on our top accounts? Include growth and funding, and show 5 new companies that match.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes up to 2 credits per account for growth depth plus the +9 live-fetch worst case, and quotes the 5-credit preview separately",
-      "Calls get_company_profile with funding=\"include\" and reads companySize.employeeCountOverTime for the 12-month change, showing the dates of the points used and never interpolating; falls back to headcountGrowthMetrics.annualGrowthRate or n/a",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and reads companySize.employeeCountOverTime for the 12-month change, showing the dates of the points used and never interpolating; falls back to headcountGrowthMetrics.annualGrowthRate or n/a",
       "Reads the latest round from funding.summary.lastRoundDate or funding.rounds[].announcedDate and says \"no funding on file\" when funding is absent",
       "Expresses the best segment as industry, employee range and country filters with 3-5 seed accounts",
       "Says filtered company search is not available on v3 yet, builds the preview from the seeds' similarCompanies[], and does not invent company names, URLs or search filters to work around it",
-      "Verifies each preview candidate with get_company_profile before listing it and drops candidates already in the customer list",
+      "Verifies each preview candidate with enrichlayer_company_enrich before listing it and drops candidates already in the customer list",
       "Offers lookalike-accounts with seed domains, or icp-account-list on a company list the user supplies"
     ]
   },
@@ -41,8 +41,8 @@
     "id": "segments-no-metric",
     "prompt": "Segment our customers. The file only has emails.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Does not stop or ask for a revenue, plan, or churn column",
@@ -54,8 +54,8 @@
     "id": "segments-reuse",
     "prompt": "We already ran the customer base profile with company rows. Use that data and tell me who our best customers are by plan.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Reuses the supplied company rows at 0 credits and only enriches accounts that are missing",
@@ -67,8 +67,8 @@
     "id": "segments-pasted",
     "prompt": "Which of these are our best kind of customer?\nacme.example 4,800\nglobex.example 950\nana@initech.example 12000\nbob@gmail.com 40",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Reads the pasted lines without asking for a file, headers, or column names",

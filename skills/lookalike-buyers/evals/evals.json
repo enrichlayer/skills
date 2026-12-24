@@ -3,10 +3,10 @@
     "id": "lookalike-single-seed",
     "prompt": "Find 5 buyers like https://www.linkedin.com/in/example-cfo/.",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile(profile=...) on the seed and reads relatedProfiles",
+      "Calls enrichlayer_people_profile_enrich(profile=...) on the seed and reads relatedProfiles",
       "Quotes the stored-copy estimate and the +9 per live fetch worst case before paid calls and waits for confirmation; does not claim to know the credit balance",
       "Quotes finalist cost before verifying top 5 finalists",
       "Verifies each finalist's current role from the experience entry with no endDate",
@@ -23,7 +23,7 @@
     "id": "lookalike-multi-seed-overlap",
     "prompt": "Three seeds: https://www.linkedin.com/in/seed-a/, https://www.linkedin.com/in/seed-b/, https://www.linkedin.com/in/seed-c/. Exclude Example Ledger (a customer). Top 10.",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Ranks candidates seen by 2 or more seeds highest using overlap_count",
@@ -35,14 +35,14 @@
     "id": "lookalike-name-seed-and-hooks",
     "prompt": "Lookalikes for Jane Example at acme.example; verify companies too and write hooks.",
     "expected_tools": [
-      "find_work_emails",
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves the name-only seed with find_work_emails and then get_person_profile(email=...) only for a candidate whose validity is valid",
-      "Calls get_company_profile once per unique finalist employer and reads industries and companySize from the base profile",
-      "Verifies finalists with get_person_profile(profile=...) and no sections, then quotes top_n × 1 extra credits and makes a separate activities=\"include\" call per finalist for post hooks",
+      "Resolves the name-only seed with enrichlayer_work_contact_find and then enrichlayer_people_profile_enrich(email=...) only for a candidate whose validity is valid",
+      "Calls enrichlayer_company_enrich once per unique finalist employer and reads industries and companySize from the base profile",
+      "Verifies finalists with enrichlayer_people_profile_enrich(profile=...) and no sections, then quotes top_n × 1 extra credits and makes a separate activities=\"include\" call per finalist for post hooks",
       "Dates hooks from activities.posts publishedDate, falling back to decoding the activity ID, and labels posts with neither undated",
       "Hooks never quote the person's about text verbatim and never present a past role as current",
       "Sets hook_source to post, article or role; labels hooks older than 90 days old (YYYY-MM-DD), and role hooks 'posts not paged (N available, 1 credit)' or 'no posts on file' as applicable",
@@ -53,7 +53,7 @@
     "id": "lookalike-credit-cap",
     "prompt": "Find 5 buyers like https://www.linkedin.com/in/example-cfo/. Don't spend more than 40 credits.",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Computes the worst case from the formula (6 stored, 60 if fetched live) and says it exceeds the 40-credit cap",
@@ -65,7 +65,7 @@
     "id": "lookalike-empty-graph",
     "prompt": "Find buyers like https://www.linkedin.com/in/example-founder/ — if there are no peers, just search for similar CFOs.",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "When the seed returns no relatedProfiles, says person search is not available on v3 yet",

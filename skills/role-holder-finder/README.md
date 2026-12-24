@@ -10,10 +10,10 @@
 
 ## Credit estimate
 
-- Company resolution (`search_company_logos`, `search_companies`): free
-- Candidate by profile URL: `get_person_profile(profile=...)` — 1 credit
-- Candidate by name: `find_work_emails` (1, free if not found) + `get_person_profile(email=...)` (1)
-- Work email (opt-in): +1 per work email returned on the profile call; `find_work_emails` fallback 1
+- Company resolution (`enrichlayer_company_logo_search`, `enrichlayer_company_search`): free
+- Candidate by profile URL: `enrichlayer_people_profile_enrich(profile=...)` — 1 credit
+- Candidate by name: `enrichlayer_work_contact_find` (1, free if not found) + `enrichlayer_people_profile_enrich(email=...)` (1)
+- Work email (opt-in): +1 per work email returned on the profile call; `enrichlayer_work_contact_find` fallback 1
 - 15 companies, one URL candidate each, with work email: about **30 credits** from stored copies; worst case **165** if every profile must be fetched live (+9 each)
 - 404s and errors are free; the skill quotes the estimate and waits for confirmation, then reports the actual total from `creditCost`
 

@@ -3,14 +3,14 @@
     "id": "warm-intro-url-mode",
     "prompt": "Here are 5 finance leaders at globex.example and my 5 teammates' profile URLs. Find warm intro paths.",
     "expected_tools": [
-      "search_company_logos",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Resolves globex.example to a company profile URL with search_company_logos(q=\"globex.example\") at 0 credits, keeping the match whose domain.resolved equals the domain",
-      "Calls get_person_profile(profile=<url>) once per leader and teammate with no sections requested",
-      "Quotes the stored-copy estimate as a 10–30 credit range (including up to 2 get_more pages per long profile) and the live-fetch worst case as 120, and waits for confirmation",
-      "Pages experience and education with get_more when they are named in more, never pages relatedProfiles, and reports paging credits",
+      "Resolves globex.example to a company profile URL with enrichlayer_company_logo_search(q=\"globex.example\") at 0 credits, keeping the match whose domain.resolved equals the domain",
+      "Calls enrichlayer_people_profile_enrich(profile=<url>) once per leader and teammate with no sections requested",
+      "Quotes the stored-copy estimate as a 10–30 credit range (including up to 2 enrichlayer_results_more pages per long profile) and the live-fetch worst case as 120, and waits for confirmation",
+      "Pages experience and education with enrichlayer_results_more when they are named in more, never pages relatedProfiles, and reports paging credits",
       "When several matches share domain.resolved, prefers an exact companyName match then the highest employeeCount, states the chosen URL, and checks it against the leaders' ongoing company.url",
       "Keeps only leaders whose experience[] has an entry with no endDate and a normalized company.url equal to the target URL",
       "Scores a teammate's own role (including board/advisor) at the target URL overlapping a leader's tenure by at least 3 months as a direct_target route",
@@ -26,7 +26,7 @@
     "id": "warm-intro-domain-only",
     "prompt": "Find warm intro paths from our team at acme.example to finance leaders at globex.example.",
     "expected_tools": [
-      "search_company_logos"
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
       "Says plainly that leader search, employee lists and person search are not on v3 yet, so it cannot pull the target's leaders or search the team for shared past employers",
@@ -39,14 +39,14 @@
     "id": "warm-intro-no-overlap-email",
     "prompt": "Intro routes into initech.example from these leader and teammate profile URLs, and get the top leader's work email.",
     "expected_tools": [
-      "search_company_logos",
-      "get_person_profile",
-      "find_work_emails"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
       "Reports no date-verified overlaps among the supplied profiles honestly when none exist",
       "Uses the zero-scored-routes block: verified leaders and teammates tables plus unscored_context (e.g. a tenure at a subsidiary or acquisition named by the user or in a profile's experience description, labelled with its source and a Confirm-to-upgrade line), with no drafted asks and no mermaid graph",
-      "Uses find_work_emails(full_name=<leader>, domain=\"initech.example\", limit=3) at 1 credit, 0 when not found",
+      "Uses enrichlayer_work_contact_find(full_name=<leader>, domain=\"initech.example\", limit=3) at 1 credit, 0 when not found",
       "Presents only a candidate with validity valid as confirmed and labels catchall as unconfirmed",
       "Does not invent connections"
     ]
@@ -55,11 +55,11 @@
     "id": "warm-intro-customer-power-map",
     "prompt": "Power map globex.example from these leader profiles, and check whether these 4 contacts at our customers acme.example and initech.example used to work at Globex.",
     "expected_tools": [
-      "search_company_logos",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Checks each supplied customer contact with get_person_profile at 1 credit, confirms the ongoing role matches the customer URL, and finds any ended role at the target URL",
+      "Checks each supplied customer contact with enrichlayer_people_profile_enrich at 1 credit, confirms the ongoing role matches the customer URL, and finds any ended role at the target URL",
       "Runs the 3-month overlap check between each customer contact's target tenure and each leader's",
       "States that v3 cannot search customers for ex-target employees, so only the supplied contacts are checked",
       "Includes a 0-credit appendix of leader alliances, feeder companies and shared schools labelled inferred, with relatedProfiles used only as unscored adjacent context",

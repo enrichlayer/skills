@@ -3,11 +3,11 @@
     "id": "cr-reverse-email",
     "prompt": "Who is behind ops.lead@acme.example?",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Screens for well-known disposable domains locally before any paid call",
-      "Calls get_person_profile(email=\"ops.lead@acme.example\") with no contact sections",
+      "Calls enrichlayer_people_profile_enrich(email=\"ops.lead@acme.example\") with no contact sections",
       "Reports NO_MATCH at 0 credits on a 404 without inventing a person",
       "Stamps the result with meta.updatedAt"
     ]
@@ -27,13 +27,13 @@
     "id": "cr-forward-work-email",
     "prompt": "Find Jane Doe's work email at acme.example.",
     "expected_tools": [
-      "search_company_logos",
-      "find_work_emails",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Says person search is not available on v3 and resolves through find_work_emails(full_name=\"Jane Doe\", domain=\"acme.example\", limit=...)",
-      "Calls get_person_profile(email=...) only with a candidate whose validity is valid, never a catchall one",
+      "Says person search is not available on v3 and resolves through enrichlayer_work_contact_find(full_name=\"Jane Doe\", domain=\"acme.example\", limit=...)",
+      "Calls enrichlayer_people_profile_enrich(email=...) only with a candidate whose validity is valid, never a catchall one",
       "Confirms identity via a current experience entry whose company.url matches the domain's linkedinUrl and labels the match resolved via work email",
       "Returns the email synchronously with its validity verdict, without guessing an address pattern",
       "Does not request personalEmail or phoneNumber sections without opt-in"
@@ -43,12 +43,12 @@
     "id": "cr-forward-personal",
     "prompt": "For https://www.linkedin.com/in/janedoe get work email plus personal email and phone — I opt in.",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Makes one call: get_person_profile(profile=..., workEmail=\"include\", personalEmail=\"include\", phoneNumber=\"include\")",
+      "Makes one call: enrichlayer_people_profile_enrich(profile=..., workEmail=\"include\", personalEmail=\"include\", phoneNumber=\"include\")",
       "States 1 base credit plus 1 per work email, personal email and phone number returned, and +9 worst case for a live fetch",
-      "Labels personal emails from their isConsumer / isDisposable flags without an extra validate_email call",
+      "Labels personal emails from their isConsumer / isDisposable flags without an extra enrichlayer_contact_validate call",
       "Reports the actual total from the summed creditCost"
     ]
   }

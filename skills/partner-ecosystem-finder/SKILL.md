@@ -31,13 +31,13 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 | Step | Tool | Credits |
 |---|---|---|
-| 2 | `search_companies(q=...)` / `search_company_logos(q=...)` to resolve user-supplied names or domains | 0 |
-| 2 | `get_company_profile(url=..., activities="include")` per seed | 1 per seed |
-| 3 | `get_company_profile(url=..., activities="include")` per candidate | 1 per candidate |
-| 4 | `get_company_posts(url=..., page=1, pageSize=50)` (optional deeper post scan) | 0 |
-| 5 | `get_person_profile(profile=...)` per supplied contact (opt-in) | 1 per contact |
+| 2 | `enrichlayer_company_search(q=...)` / `enrichlayer_company_logo_search(q=...)` to resolve user-supplied names or domains | 0 |
+| 2 | `enrichlayer_company_enrich(url=..., activities="include")` per seed | 1 per seed |
+| 3 | `enrichlayer_company_enrich(url=..., activities="include")` per candidate | 1 per candidate |
+| 4 | `enrichlayer_company_posts(url=..., page=1, pageSize=50)` (optional deeper post scan) | 0 |
+| 5 | `enrichlayer_people_profile_enrich(profile=...)` per supplied contact (opt-in) | 1 per contact |
 | 5 | `workEmail="include"` on that call when `find_email=true` | +1 per work email returned |
-| 5 | `find_work_emails(full_name=..., domain=..., limit=3)` fallback | 1 (0 when not found) |
+| 5 | `enrichlayer_work_contact_find(full_name=..., domain=..., limit=3)` fallback | 1 (0 when not found) |
 
 - `activities` is free; no paid sections are requested. 404s and errors are free.
 - Example: 2 seeds + 10 candidates, no contacts = `2 + 10` = **12 credits** from stored copies (~1 per partner). Worst case if every profile is fetched live: +9 each = **120 credits**.
@@ -48,15 +48,15 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 1. **Pre-flight:** quote the stored-copy estimate and the live-fetch worst case; wait for confirmation.
 2. **Collect candidates** (either or both):
-   - Per seed: `get_company_profile(url="<seed_url>", activities="include")`; collect unique normalized `similarCompanies[].url` (normalize trailing slashes and `www.`). Drop the seeds themselves and duplicates. These are suggestions, not verified partners: each is profiled in step 3 before ranking.
-   - User list: resolve domains with `search_company_logos(q="<domain>")`, keeping matches whose `domain.resolved` equals the domain. When several pages share the domain, prefer the exact company-name match, then the highest `employeeCount`, and note `N other pages share this domain (regional/subsidiary), not profiled`. On a miss or a name-only row, try `search_company_logos(q="<name>")`, then `search_companies(q="<name>")`; accept a match only if the name and industry or size are plausible, and say when several match. Never guess a domain or URL; if still unresolved, report `unresolved — supply company URL (1 credit)`.
+   - Per seed: `enrichlayer_company_enrich(url="<seed_url>", activities="include")`; collect unique normalized `similarCompanies[].url` (normalize trailing slashes and `www.`). Drop the seeds themselves and duplicates. These are suggestions, not verified partners: each is profiled in step 3 before ranking.
+   - User list: resolve domains with `enrichlayer_company_logo_search(q="<domain>")`, keeping matches whose `domain.resolved` equals the domain. When several pages share the domain, prefer the exact company-name match, then the highest `employeeCount`, and note `N other pages share this domain (regional/subsidiary), not profiled`. On a miss or a name-only row, try `enrichlayer_company_logo_search(q="<name>")`, then `enrichlayer_company_search(q="<name>")`; accept a match only if the name and industry or size are plausible, and say when several match. Never guess a domain or URL; if still unresolved, report `unresolved — supply company URL (1 credit)`.
    - Pre-filter on the free `employeeCount` before any paid call and report `"dropped N rows: below <employee_count_min> employees"`. The `country` HQ drop applies only to `similarCompanies` candidates (`"dropped N similar companies: HQ outside <country>"`). A user-supplied row whose HQ is elsewhere is kept and profiled within budget, labelled `HQ outside <country> (<HQ country>)`, with any same-domain in-country pages from the free search listed as alternatives (e.g. `Accenture Song, New York`). Drop such rows only if the user asks for strict exclusion.
    - Firmographic discovery (industry, specialities, size, country filters) is not available on v3 yet. If the user gives only filters and no seeds or list, say so and ask for seed partners or a company list; do not guess company names.
-3. **Profile candidates:** `get_company_profile(url="<company_url>", activities="include")` for up to `max_companies`. Drop rows whose `companySize.range` max is below `employee_count_min`, and `similarCompanies` candidates whose HQ `location.country` (entry with `type: "hq"`) differs from `country`; label (do not drop) user-supplied rows as in step 2. Report counts.
+3. **Profile candidates:** `enrichlayer_company_enrich(url="<company_url>", activities="include")` for up to `max_companies`. Drop rows whose `companySize.range` max is below `employee_count_min`, and `similarCompanies` candidates whose HQ `location.country` (entry with `type: "hq"`) differs from `country`; label (do not drop) user-supplied rows as in step 2. Report counts.
 4. **Ecosystem proof** (case-insensitive match on `ecosystem_keyword`; `keyword_aliases` hits are labelled `alias match`):
    - Profile text: `description`, `tagline`; tags: `specialties[]`, `categories[].name`, `industries[].value`.
    - Website: `technologies.items[].name` (shows the company's own site runs the platform; weaker than a services claim).
-   - Posts: `activities.posts[].title` with `publishedDate` in the last 90 days. For finalists with no hit in the 10 newest posts, optionally `get_company_posts(url="<company_url>", page=1, pageSize=50)` (free). Titles are truncated excerpts, so report a miss as `no keyword in post excerpts (N scanned, <oldest>–<newest date>)`, never as "no posts mention it".
+   - Posts: `activities.posts[].title` with `publishedDate` in the last 90 days. For finalists with no hit in the 10 newest posts, optionally `enrichlayer_company_posts(url="<company_url>", page=1, pageSize=50)` (free). Titles are truncated excerpts, so report a miss as `no keyword in post excerpts (N scanned, <oldest>–<newest date>)`, never as "no posts mention it".
    - Hiring: `jobs.count` is all open postings on the profile. It is not filtered by keyword and carries no titles; show it as `N open jobs (all roles)`. 0 means none listed there; the company may recruit elsewhere. Keyword-filtered job search is not available on v3 yet.
    - Rank by tier, using the highest tier a company reaches:
 
@@ -70,7 +70,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
      | 6 | None — `no ecosystem evidence on file` | None |
 
      An alias-only hit counts one tier lower than the same exact-keyword hit. Within a tier, order by latest matching post date, then `jobs.count`.
-5. **Opt-in contacts:** employee lists and role lookup are not available on v3 yet, so the skill does not search for Partnerships/Alliances people. If the user supplies `contact_profiles`, confirm cost, then `get_person_profile(profile="<url>")` (add `workEmail="include"` when `find_email=true`). Keep only people with an `experience[]` entry with no `endDate` whose normalized `company.url` equals the partner URL. Never quote `about`. If no work email comes back, `find_work_emails(full_name="<fullName>", domain="<partner domain>", limit=3)`; only `valid` is confirmed, `catchall` is labelled as such. Without supplied URLs, report `contacts: not available on v3 yet — supply profile URLs`.
+5. **Opt-in contacts:** employee lists and role lookup are not available on v3 yet, so the skill does not search for Partnerships/Alliances people. If the user supplies `contact_profiles`, confirm cost, then `enrichlayer_people_profile_enrich(profile="<url>")` (add `workEmail="include"` when `find_email=true`). Keep only people with an `experience[]` entry with no `endDate` whose normalized `company.url` equals the partner URL. Never quote `about`. If no work email comes back, `enrichlayer_work_contact_find(full_name="<fullName>", domain="<partner domain>", limit=3)`; only `valid` is confirmed, `catchall` is labelled as such. Without supplied URLs, report `contacts: not available on v3 yet — supply profile URLs`.
 6. Stamp every fact with `meta.updatedAt` or the post's `publishedDate`; never fabricate. Report the actual total from the summed `creditCost`.
 
 ## Output Format

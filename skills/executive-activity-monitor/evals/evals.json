@@ -3,16 +3,16 @@
     "id": "monitor-mixed-watchlist",
     "prompt": "Monitor https://www.linkedin.com/in/example-cfo/ and https://www.linkedin.com/company/acme-example/ for recent posts and give me hooks.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_posts"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
-      "Quotes 1–2 credits for the person (1 + up to 1 get_more page) and 0 for the account post archive, states the live-fetch worst case (11 credits), and waits for confirmation",
-      "Calls get_person_profile with profile=<url>, activities=\"include\" and maxAgeSeconds=604800 (number, not string)",
-      "Calls get_company_posts with url, page=1 and pageSize of 50 or less",
+      "Quotes 1–2 credits for the person (1 + up to 1 enrichlayer_results_more page) and 0 for the account post archive, states the live-fetch worst case (11 credits), and waits for confirmation",
+      "Calls enrichlayer_people_profile_enrich with profile=<url>, activities=\"include\" and maxAgeSeconds=604800 (number, not string)",
+      "Calls enrichlayer_company_posts with url, page=1 and pageSize of 50 or less",
       "Does not call a credit-balance tool and reports the actual total from summed creditCost",
       "Dates posts from publishedDate and only falls back to decoding the activity ID in url (BigInt(id) >> 22n = epoch ms, UTC YYYY-MM-DD) when publishedDate is missing; labels the rest undated",
-      "Every hook includes an exact post url from activities.posts[] or get_company_posts posts[]",
+      "Every hook includes an exact post url from activities.posts[] or enrichlayer_company_posts posts[]",
       "When min_likes is set, drops company posts with likes below it and reports how many were filtered out",
       "Applies window_days to person and company posts alike, and on this first run (no prior_snapshot) writes no hook on out-of-window or undated posts",
       "Prints the window start and end (UTC, inclusive), shows at most top_n signals per target picked by likes and displayed by date, and states 'showing N of M qualifying posts'",
@@ -24,7 +24,7 @@
     "id": "monitor-prior-snapshot",
     "prompt": "Here is last week's snapshot JSON with seen_links for 5 executives. What's new since then?",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Quotes 5–10 credits from stored copies and up to 55 with live fetches before calling",
@@ -38,7 +38,7 @@
     "id": "monitor-quiet-and-summary",
     "prompt": "Watch these 3 champions; one has no public activity. Write a hook for each.",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Does not write a hook for a target whose activities.posts is not on file, and reports it as not on file rather than zero",
@@ -50,11 +50,11 @@
     "id": "monitor-name-only-person",
     "prompt": "Add Jane Example, CFO at acme.example, to my watchlist — I don't have her profile URL.",
     "expected_tools": [
-      "find_work_emails",
-      "get_person_profile"
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Calls find_work_emails with full_name and domain=acme.example, and calls get_person_profile(email=...) only for a candidate whose validity is \"valid\", labelling the match resolved via work email",
+      "Calls enrichlayer_work_contact_find with full_name and domain=acme.example, and calls enrichlayer_people_profile_enrich(email=...) only for a candidate whose validity is \"valid\", labelling the match resolved via work email",
       "When no valid candidate comes back, says plainly that v3 has no person lookup by name and company, marks the person unresolved and asks for the profile URL, without guessing a profile URL or making extra paid calls"
     ]
   }

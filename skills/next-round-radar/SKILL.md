@@ -31,23 +31,23 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | Per run (N verified) |
 |---|---|---|
-| `search_company_logos(q=<domain>)` / `search_companies(q=<name>)` | 0 | resolve and pre-filter each input row |
-| `get_company_profile(url=<seed>)` | 1 base (+9 if fetched live) | 1 × seeds (opt-in) |
-| `get_company_profile(url=<url>, funding="include", extra="include")` | 1 base + 1 `funding` + 1 `extra` (each only when non-empty); +9 if fetched live | 3 × N |
-| `get_person_profile(profile=<founder url>)` | 1 base; +1 per work email returned with `workEmail="include"`; +9 if fetched live | opt-in |
-| `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` | 1 (0 when not found) | opt-in fallback |
+| `enrichlayer_company_logo_search(q=<domain>)` / `enrichlayer_company_search(q=<name>)` | 0 | resolve and pre-filter each input row |
+| `enrichlayer_company_enrich(url=<seed>)` | 1 base (+9 if fetched live) | 1 × seeds (opt-in) |
+| `enrichlayer_company_enrich(url=<url>, funding="include", extra="include")` | 1 base + 1 `funding` + 1 `extra` (each only when non-empty); +9 if fetched live | 3 × N |
+| `enrichlayer_people_profile_enrich(profile=<founder url>)` | 1 base; +1 per work email returned with `workEmail="include"`; +9 if fetched live | opt-in |
+| `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` | 1 (0 when not found) | opt-in fallback |
 
 - One company call returns everything scored: `funding.rounds[]`, `funding.summary`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `jobs.count`, `location`. No separate headcount or job calls.
 - **Estimate (10 candidates, no seeds, no founders):** 10 × 3 = **30 credits** from stored copies (~3 per company). Worst case if every profile must be fetched live: 10 × 12 = **120 credits**. Companies with no funding on file cost 1 and are dropped as `unverified`.
-- Seeds add 1 each (10 worst case). Founders add 1 per supplied profile (+1 per work email returned; `find_work_emails` fallback 1, free when not found).
+- Seeds add 1 each (10 worst case). Founders add 1 per supplied profile (+1 per work email returned; `enrichlayer_work_contact_find` fallback 1, free when not found).
 - There is no credit-balance tool: quote the estimate and wait for confirmation before any paid batch (> 5 paid calls or > 20 credits). Report the actual total from the summed `creditCost`.
 
 ## Workflow
 
 1. **Candidates.** If the user gave neither `companies` nor `seeds`, say plainly: "v3 cannot search companies by funding date, stage, country or industry yet; send a list of companies (names, domains, profile URLs or a CSV export) or 1–5 seed companies." Do not guess companies from memory and do not run any paid call.
-2. **Seeds (optional).** `get_company_profile(url=<seed>)` per seed; collect `similarCompanies[].url`, dedupe, and label them "similar to <seed>" (suggestions; they still go through Steps 3–5).
-3. **Resolve and pre-filter (free).** Domains: `search_company_logos(q=<domain>)`, keep the match whose `domain.resolved` equals the domain. Names: `search_companies(q=<name>)`, pick by domain, location and size; flag rows with several plausible matches as "ambiguous" and skip them. Drop rows whose `location.country` differs from `country` ("HQ outside <country>") or whose `employeeCount` is below `employee_count_min`, before any paid call. Profile URLs and `similarCompanies[]` rows have no free country check; they are filtered in Step 4. Cap at `max_companies`, show the estimate, and confirm.
-4. **Verify each candidate** with `get_company_profile(url=<url>, funding="include", extra="include")`:
+2. **Seeds (optional).** `enrichlayer_company_enrich(url=<seed>)` per seed; collect `similarCompanies[].url`, dedupe, and label them "similar to <seed>" (suggestions; they still go through Steps 3–5).
+3. **Resolve and pre-filter (free).** Domains: `enrichlayer_company_logo_search(q=<domain>)`, keep the match whose `domain.resolved` equals the domain. Names: `enrichlayer_company_search(q=<name>)`, pick by domain, location and size; flag rows with several plausible matches as "ambiguous" and skip them. Drop rows whose `location.country` differs from `country` ("HQ outside <country>") or whose `employeeCount` is below `employee_count_min`, before any paid call. Profile URLs and `similarCompanies[]` rows have no free country check; they are filtered in Step 4. Cap at `max_companies`, show the estimate, and confirm.
+4. **Verify each candidate** with `enrichlayer_company_enrich(url=<url>, funding="include", extra="include")`:
    - Drop if HQ `location.country` ≠ `country` (0 further spend). Flag `industries[]` mismatch with `industry`.
    - **Window:** `after` = today − `raised_months_ago_max` months; `before` = today − `raised_months_ago_min` months.
    - **Collapse duplicate rounds first:** two `funding.rounds[]` entries with `announcedDate` within 45 days of each other and an identical cleaned investor set are one round (keep the earlier).
@@ -63,7 +63,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
    - 6m headcount growth: < 0% or n/a → 0; 0–20% → 1; > 20% → 2.
    - Open postings (`jobs.count`): 0 or not on file → 0; 1–9 → 1; ≥ 10 → 2.
    Label 5–6 `high`, 3–4 `medium`, 0–2 `low`. Never invent ARR, burn, or runway months.
-8. **Opt-in founders.** Founder discovery is not available on v3 (no employee list or role lookup). Only for `founder_urls` the user supplied: `get_person_profile(profile=<url>)` (add `workEmail="include"` when `find_email=true`). Keep a founder only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the company URL; otherwise report "not current at <company>". Never quote `about`; summarize from `headline` and `experience[]`. If `find_email=true` and no `type: "work"` address is in `contactInformation.emails[]`, call `find_work_emails(full_name=<fullName>, domain=<domain.resolved>, limit=3)`; only `valid` is confirmed, `catchall` is labelled "unconfirmed (catch-all domain)". Never guess addresses.
+8. **Opt-in founders.** Founder discovery is not available on v3 (no employee list or role lookup). Only for `founder_urls` the user supplied: `enrichlayer_people_profile_enrich(profile=<url>)` (add `workEmail="include"` when `find_email=true`). Keep a founder only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the company URL; otherwise report "not current at <company>". Never quote `about`; summarize from `headline` and `experience[]`. If `find_email=true` and no `type: "work"` address is in `contactInformation.emails[]`, call `enrichlayer_work_contact_find(full_name=<fullName>, domain=<domain.resolved>, limit=3)`; only `valid` is confirmed, `catchall` is labelled "unconfirmed (catch-all domain)". Never guess addresses.
 9. Rank verified, HQ-matched, stage-matched companies by urgency desc. Header line: "Ranked N of M supplied candidates". Footnote excluded rows (ambiguous, HQ outside country, below size floor, stage mismatch, already raised, outside window, unverified, public). Stamp every row with `meta.updatedAt`. Report credits: estimate vs actual summed `creditCost`.
 
 ## Output Format

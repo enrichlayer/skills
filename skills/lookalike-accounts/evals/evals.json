@@ -3,15 +3,15 @@
     "id": "lookalike-basic",
     "prompt": "Find lookalike accounts for acme.example, ledgerly.example, and billpath.example.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves each seed with search_company_logos(q=<domain>) and keeps the match whose domain.resolved equals the domain",
-      "Quotes the estimate (1 credit per seed plus 1 per verified finalist, with the +9 live-fetch worst case) and waits for confirmation before the first get_company_profile call",
-      "Calls get_company_profile(url=...) without funding, extra, exits or acquisitions sections",
+      "Resolves each seed with enrichlayer_company_logo_search(q=<domain>) and keeps the match whose domain.resolved equals the domain",
+      "Quotes the estimate (1 credit per seed plus 1 per verified finalist, with the +9 live-fetch worst case) and waits for confirmation before the first enrichlayer_company_enrich call",
+      "Calls enrichlayer_company_enrich(url=...) without funding, extra, exits or acquisitions sections",
       "Uses similarCompanies[] as the primary engine and ranks candidates by multi-seed frequency",
-      "Verifies finalists with get_company_profile before scoring them; missing fields are shown as not on file and score 0",
+      "Verifies finalists with enrichlayer_company_enrich before scoring them; missing fields are shown as not on file and score 0",
       "Every lookalike has explicit match_reasons and an as_of date from meta.updatedAt",
       "Reports actual credits as the sum of creditCost",
       "Sorts by seed frequency, then score, then name, and shows a Seeds column (e.g. 3/3) before Score",
@@ -22,8 +22,8 @@
     "id": "lookalike-country-tie-and-cap",
     "prompt": "Lookalikes for stripe.com, adyen.com and wise.com. You're pre-approved for up to 40 credits.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Prints the estimate and the live-fetch worst case, says the worst case exceeds the 40-credit cap, and proceeds without waiting",
@@ -37,8 +37,8 @@
     "id": "lookalike-unresolved-seed",
     "prompt": "Lookalikes for acme.example, not-a-real-co-xyz.example, ledgerly.example, billpath.example",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Marks the seed with no exact domain match as unresolved and notes that no credits were spent on it",
@@ -50,13 +50,13 @@
     "id": "lookalike-thin-graph-no-search",
     "prompt": "Find 25 US fintech companies with 50-200 employees like acme.example, ledgerly.example and billpath.example.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "When similarCompanies[] yields fewer than 25 candidates, states that filtered company search is not available on v3 yet",
       "Asks the user for a candidate list (names, domains, profile URLs or a CRM export) or offers graph results only",
-      "Does not call search_companies with guessed company names or make extra paid calls to work around the missing search"
+      "Does not call enrichlayer_company_search with guessed company names or make extra paid calls to work around the missing search"
     ]
   },
   {
@@ -72,12 +72,12 @@
     "id": "lookalike-single-seed",
     "prompt": "Find me 10 companies like Stripe",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Runs with the single seed without asking for more seed companies first",
-      "Resolves the company name with search_company_logos and reads its similarCompanies[] from get_company_profile",
+      "Resolves the company name with enrichlayer_company_logo_search and reads its similarCompanies[] from enrichlayer_company_enrich",
       "Says once that more seeds would sharpen the ranking",
       "In Claude, puts the 10 companies in a Claude Sheet and gives only a short summary in chat"
     ]

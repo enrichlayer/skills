@@ -3,18 +3,18 @@
     "id": "base-profile-default",
     "prompt": "Profile my customer base from this CSV of 1,240 signup emails.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Dedupes and classifies emails as work, free, disposable, or invalid before any paid call",
       "Shows the email mix and the users-per-domain table at 0 credits",
       "Quotes at most 85 credits for 25 companies and 25 people, mentions the +9 per live fetch worst case, and states the share of work-email customers the selected domains cover, before spending",
       "Does not call a credit-balance tool or claim to know the remaining balance",
-      "Resolves each domain with search_company_logos(q=<domain>) and keeps only the match whose domain.resolved equals the domain",
-      "Calls get_company_profile(url=...) without funding or extra sections for depth basic, once per resolved domain",
-      "Calls get_person_profile(email=...) on a random sample and counts 404s as unmatched at 0 credits",
+      "Resolves each domain with enrichlayer_company_logo_search(q=<domain>) and keeps only the match whose domain.resolved equals the domain",
+      "Calls enrichlayer_company_enrich(url=...) without funding or extra sections for depth basic, once per resolved domain",
+      "Calls enrichlayer_people_profile_enrich(email=...) on a random sample and counts 404s as unmatched at 0 credits",
       "Reports aggregate counts and shares only, with groups below 5 shown as <5",
       "States the base for each table and calls the people shares estimates",
       "Reports spent credits as the sum of creditCost",
@@ -25,15 +25,15 @@
     "id": "base-profile-growth",
     "prompt": "What kinds of companies are our customers? Include growth and funding for the top 10 domains. Skip the people side.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes at most 30 credits for 10 companies on stored copies and mentions the live-fetch worst case; no plan tiers",
-      "Calls get_company_profile with funding=\"include\" and extra=\"include\"",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and extra=\"include\"",
       "Computes 12-month change from companySize.employeeCountOverTime using the point nearest 12 months back, shows that point's own date, and never interpolates",
       "Reads funding.summary.totalFundingAmountUsd and reports no funding on file instead of 0",
-      "Does not call get_person_profile",
+      "Does not call enrichlayer_people_profile_enrich",
       "Weights company tables both by companies and by customers"
     ]
   },
@@ -41,7 +41,7 @@
     "id": "base-profile-consumer",
     "prompt": "Our users are mostly on gmail. What's their income, age and which states are they in?",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Says income and age are not provided and never estimates them",
@@ -56,12 +56,12 @@
     "id": "base-profile-disposable",
     "prompt": "Profile these 40 emails; a lot of them look like throwaway addresses.",
     "expected_tools": [
-      "search_company_logos",
-      "validate_email"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_contact_validate"
     ],
     "assertions": [
       "Classifies known free and disposable domains locally before any paid call",
-      "Checks an unknown domain that did not resolve to a company with validate_email once per domain, at most 10 per run, caches the verdict, and includes those credits in the quote",
+      "Checks an unknown domain that did not resolve to a company with enrichlayer_contact_validate once per domain, at most 10 per run, caches the verdict, and includes those credits in the quote",
       "Counts disposable addresses in the email mix and spends no profile credits on them"
     ]
   },
@@ -69,15 +69,15 @@
     "id": "base-profile-csv-names-spend",
     "prompt": "Here's our customer CSV: email, name, total_spend. Tell me who our customers are.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile",
-      "find_work_emails"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
       "Detects the email, name and spend columns, states which were used, and does not ask the user for any other column",
       "Picks the domains to enrich in order of spend and adds share of spend to the company tables",
-      "When an email finds no person and the row has a name and a resolved work domain, calls find_work_emails(full_name=..., domain=..., limit=3) and looks up only a candidate whose validity is valid",
+      "When an email finds no person and the row has a name and a resolved work domain, calls enrichlayer_work_contact_find(full_name=..., domain=..., limit=3) and looks up only a candidate whose validity is valid",
       "Keeps a fallback profile only if its current experience entry (no endDate) is at that company, and labels it resolved via work email",
       "Says name-based person search is not available on v3 and leaves rows without a verified candidate unmatched instead of guessing a person or calling extra lookups",
       "Never shows names or person-level rows in the report"
@@ -87,9 +87,9 @@
     "id": "base-profile-pasted",
     "prompt": "who are these customers?\nAna Ruiz <ana@acme.example>\nbob@globex.example; carol@globex.example\nDan Lee\tdan@initech.example\t$1,200\nsam@gmail.com",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Reads the pasted text without asking for a file or a different format",

@@ -3,16 +3,16 @@
     "id": "cm-alumni-list",
     "prompt": "Here are 20 profile URLs of our contacts at https://www.linkedin.com/company/acme-example. Who left in sales leadership in the last 12 months, and are their new companies a fit?",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Quotes a stored-copy estimate (1 credit per person + 1-2 get_more pages per senior profile + up to 2 per unique destination) and the +9 per live fetch worst case, and waits for confirmation before calling",
+      "Quotes a stored-copy estimate (1 credit per person + 1-2 enrichlayer_results_more pages per senior profile + up to 2 per unique destination) and the +9 per live fetch worst case, and waits for confirmation before calling",
       "Does not call any credit-balance step",
       "Treats a person as a leaver only when no customer experience[] entry (normalized company.url) is ongoing, and uses the customer entry with the latest endDate for recency within lookback_months",
       "Applies the sales-leadership filter locally on experience[].title with no extra calls",
       "Labels each destination NEW_MOVE or CONCURRENT_ROLE by comparing its startDate to the customer endDate, and lists CONCURRENT_ROLE rows separately with no new-role angle",
-      "Calls get_company_profile(url=..., funding=\"include\") once per unique destination, scores funding 0 for PUBLIC_COMPANY, and caps the tier at C when companySize.range is outside the ICP employee range",
+      "Calls enrichlayer_company_enrich(url=..., funding=\"include\") once per unique destination, scores funding 0 for PUBLIC_COMPANY, and caps the tier at C when companySize.range is outside the ICP employee range",
       "Opens with a one-line verdict (N left in window; M destinations fit the ICP) and lists left_outside_window, role_filtered_out and no_customer_entry",
       "Reports the actual credit total from summed creditCost next to the estimate"
     ]
@@ -21,12 +21,12 @@
     "id": "cm-domain-resolve",
     "prompt": "Alumni of acme.example now at Series A or later startups. Here is a CSV of 15 former Acme users with profile URLs.",
     "expected_tools": [
-      "search_company_logos",
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves the customer for free with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example",
+      "Resolves the customer for free with enrichlayer_company_logo_search(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example",
       "Deduplicates destination companies before profiling",
       "Stamps each row with meta.updatedAt and labels year-only endDate values as approximate"
     ]

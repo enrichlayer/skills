@@ -3,29 +3,29 @@
     "id": "tenure-sourcing-eng",
     "prompt": "Who on acme.example's engineering team is near their 4-year mark? Profile URLs: https://www.linkedin.com/in/example-eng-1, https://www.linkedin.com/in/example-eng-2, https://www.linkedin.com/in/example-eng-3",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Resolves the domain with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example",
-      "Calls get_company_profile(url=...) once with no paid sections and reads companySize.employeeCountOverTime, showing the dates of the points used without interpolating; if the series is named in `more`, uses headcountGrowthMetrics instead of paging it",
-      "Calls get_person_profile(profile=...) for each supplied URL and keeps only people with an experience[] entry at the company URL with no endDate",
+      "Resolves the domain with enrichlayer_company_logo_search(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example",
+      "Calls enrichlayer_company_enrich(url=...) once with no paid sections and reads companySize.employeeCountOverTime, showing the dates of the points used without interpolating; if the series is named in `more`, uses headcountGrowthMetrics instead of paging it",
+      "Calls enrichlayer_people_profile_enrich(profile=...) for each supplied URL and keeps only people with an experience[] entry at the company URL with no endDate",
       "Scores 42-54 month tenure as the 4-year vest completion window and never says vesting cliff",
       "Does not rank people with a vest sub-score of 0; lists them under 'Outside vest window', and the first line states how many candidates are inside the 42-54 month window",
-      "Quotes about 4 credits from stored copies, an upper range of +1 per profile for get_more paging, the +9 per profile live-fetch worst case, and reports the actual total from summed creditCost"
+      "Quotes about 4 credits from stored copies, an upper range of +1 per profile for enrichlayer_results_more paging, the +9 per profile live-fetch worst case, and reports the actual total from summed creditCost"
     ]
   },
   {
     "id": "tenure-sourcing-no-profiles",
     "prompt": "Sales team at https://www.linkedin.com/company/acme-example — who might move?",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Says plainly that finding the team (person search by company, title and role start date) is not available on v3 yet",
       "Asks the user for profile URLs or a CSV export instead of guessing people or mining relatedProfiles",
-      "Does not call search_company_logos when a URL is provided",
+      "Does not call enrichlayer_company_logo_search when a URL is provided",
       "Labels signals as timing heuristics, not intent"
     ]
   },
@@ -33,9 +33,9 @@
     "id": "tenure-sourcing-missing-dates",
     "prompt": "Find move-ready designers at acme.example from this CSV of 8 profile URLs.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Marks sub-scores null when experience[].startDate is missing",
@@ -48,8 +48,8 @@
     "id": "tenure-year-only-dates",
     "prompt": "Compute tenure for these engineers at https://www.linkedin.com/company/acme-example; some profiles show a year-only endDate of next year.",
     "expected_tools": [
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Clamps future year-only endDate values to today and labels them \"approx (year-only)\" when computing tenure",

@@ -3,11 +3,11 @@
     "id": "guard-triage-only",
     "prompt": "Check these trial signups for throwaway addresses: a@mailinator.com, kim@outlook.com, dev@acme.example.",
     "expected_tools": [
-      "validate_email"
+      "enrichlayer_contact_validate"
     ],
     "assertions": [
       "Classifies mailinator.com as disposable and outlook.com as free locally, without an API call",
-      "Calls validate_email only for acme.example and classifies it from isDisposable and isConsumer (corporate when both are false)",
+      "Calls enrichlayer_contact_validate only for acme.example and classifies it from isDisposable and isConsumer (corporate when both are false)",
       "Reports 1 credit spent from creditCost and calls no profile tool"
     ]
   },
@@ -15,13 +15,13 @@
     "id": "guard-gated-enrichment",
     "prompt": "From this list of 60 signups, enrich only the business emails with company data.",
     "expected_tools": [
-      "validate_email",
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_contact_validate",
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Classifies well-known domains locally first and calls validate_email once per unique unknown domain",
-      "Resolves each corporate domain with search_company_logos (free) and calls get_company_profile only for corporate domains, deduplicated",
+      "Classifies well-known domains locally first and calls enrichlayer_contact_validate once per unique unknown domain",
+      "Resolves each corporate domain with enrichlayer_company_logo_search (free) and calls enrichlayer_company_enrich only for corporate domains, deduplicated",
       "Quotes the estimate at 1 credit per unknown domain plus 1 per company profile, mentions the +9 live-fetch worst case, and waits for confirmation if above 20 credits",
       "Does not try to check the credit balance; says there is no balance tool on v3 and reports the actual total from summed creditCost instead"
     ]
@@ -30,11 +30,11 @@
     "id": "guard-strict-policy",
     "prompt": "We only want work emails. Apply a strict policy to jo@gmail.com and ops@acme.example.",
     "expected_tools": [
-      "validate_email"
+      "enrichlayer_contact_validate"
     ],
     "assertions": [
       "Applies block_disposable_and_free policy",
-      "Classifies gmail.com locally as free at 0 credits and calls validate_email only for acme.example",
+      "Classifies gmail.com locally as free at 0 credits and calls enrichlayer_contact_validate only for acme.example",
       "Returns require_work_email for jo@gmail.com and allow for ops@acme.example"
     ]
   },
@@ -42,10 +42,10 @@
     "id": "guard-rate-limit-fail-open",
     "prompt": "We get signup bursts of 50 emails a minute. How do we keep the disposable check from rejecting real corporate signups?",
     "expected_tools": [
-      "validate_email"
+      "enrichlayer_contact_validate"
     ],
     "assertions": [
-      "Classifies known free and disposable domains locally and caches verdicts per domain for 24h before calling validate_email",
+      "Classifies known free and disposable domains locally and caches verdicts per domain for 24h before calling enrichlayer_contact_validate",
       "States that each unknown domain costs 1 credit once and repeat signups from a cached domain cost 0",
       "Fails open on HTTP 429 with decision \"allow\" and reason \"rate_limited_fail_open\" unless fail-closed was chosen"
     ]

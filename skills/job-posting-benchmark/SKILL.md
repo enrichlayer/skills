@@ -27,19 +27,19 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `search_company_logos` | 0 | Resolve a domain to a company profile URL. |
-| `search_companies` | 0 | Resolve a company given only by name. |
-| `get_company_profile` | 1 base from the stored copy (no paid sections needed); +9 if fetched live | `jobs.count`, `companySize.employeeCount`, `companySize.employeeCountOverTime`, `headcountGrowthMetrics`, `websiteUrl`, `meta.updatedAt`. |
-| `get_company_posts` | 0 | Company posts mentioning the role or hiring. |
+| `enrichlayer_company_logo_search` | 0 | Resolve a domain to a company profile URL. |
+| `enrichlayer_company_search` | 0 | Resolve a company given only by name. |
+| `enrichlayer_company_enrich` | 1 base from the stored copy (no paid sections needed); +9 if fetched live | `jobs.count`, `companySize.employeeCount`, `companySize.employeeCountOverTime`, `headcountGrowthMetrics`, `websiteUrl`, `meta.updatedAt`. |
+| `enrichlayer_company_posts` | 0 | Company posts mentioning the role or hiring. |
 
 **Estimate = 1 credit per company.** Example: 5 companies = `5 × 1 = 5` credits from stored copies; worst case `5 × 10 = 50` if every profile has to be fetched live. Domain resolution, company posts, 404s and errors are free. JD analysis is done locally and costs nothing. Report the actual total from the summed `creditCost`.
 
 ## Workflow
 
 1. **Quote.** State the estimate (1 credit per company, +9 per live fetch worst case) and wait for confirmation before any paid call. There is no balance check; a 403 means out of credits.
-2. **Resolve companies.** For domains: `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names: `search_companies(q=<name>)` and say when several match. Then `get_company_profile(url=<company url>)`. **Verify the domain:** take the host of `websiteUrl` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm company URL" and skip that company.
+2. **Resolve companies.** For domains: `enrichlayer_company_logo_search(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names: `enrichlayer_company_search(q=<name>)` and say when several match. Then `enrichlayer_company_enrich(url=<company url>)`. **Verify the domain:** take the host of `websiteUrl` (lowercase, strip protocol, `www.`, path) and accept only if `host === domain || host.endsWith("." + domain)`; otherwise mark "domain mismatch — confirm company URL" and skip that company.
 3. **Hiring signals.** From each profile read `jobs.count` (open postings across all roles on the company profile — not filtered to `role_keyword`), `companySize.employeeCount`, `headcountGrowthMetrics.annualGrowthRate` / `trend`, and the latest point of `companySize.employeeCountOverTime` with its own `date`. When `jobs.count` is 0, report "0 postings on the company profile (may recruit elsewhere)". A missing field is "not on file".
-4. **Role-related posts.** `get_company_posts(url=<company url>, page=1, pageSize=50)`; keep posts within `post_window_days` whose `title` mentions `role_keyword` or hiring for it. List `publishedDate` and `url`. These are announcements, not postings: never count them as open roles.
+4. **Role-related posts.** `enrichlayer_company_posts(url=<company url>, page=1, pageSize=50)`; keep posts within `post_window_days` whose `title` mentions `role_keyword` or hiring for it. List `publishedDate` and `url`. These are announcements, not postings: never count them as open roles.
 5. **Say what is not available.** Per-role posting counts, applicant counts, seniority level and employment type of postings need job search and job profiles, which v3 does not have yet. Say so once in the summary; do not estimate them, and do not look up people or extra profiles to infer them.
 6. **Normalize requirements.** From each pasted JD: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings), then extract years of experience, must-have skills/tools, nice-to-haves, education, travel/on-site expectations, stated level, and comp/equity if stated. Normalize synonyms (e.g. "SFDC" → Salesforce). Only list items present in the text. Companies without a pasted JD get "no JD supplied" in the matrix.
 7. **Synthesize three sections:**

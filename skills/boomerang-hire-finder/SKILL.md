@@ -28,12 +28,12 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `search_company_logos` | 0 | Only when `company` is a domain |
-| `search_companies` | 0 | Only when `company` is a name |
-| `get_person_profile` | 1 (no sections) | Verify each alum's `experience[]` |
-| `get_more` | 1 per page (charged like the original lookup) | Needed when `experience` is named in `more` (long careers exceed the 24,000-byte answer) |
-| `get_company_profile` | 1 (no sections) | Current employer `companySize.employeeCountOverTime` and `headcountGrowthMetrics` |
-| `find_work_emails` | 1 (0 when not found) | Opt-in only (`find_email=true`), shortlisted alumni |
+| `enrichlayer_company_logo_search` | 0 | Only when `company` is a domain |
+| `enrichlayer_company_search` | 0 | Only when `company` is a name |
+| `enrichlayer_people_profile_enrich` | 1 (no sections) | Verify each alum's `experience[]` |
+| `enrichlayer_results_more` | 1 per page (charged like the original lookup) | Needed when `experience` is named in `more` (long careers exceed the 24,000-byte answer) |
+| `enrichlayer_company_enrich` | 1 (no sections) | Current employer `companySize.employeeCountOverTime` and `headcountGrowthMetrics` |
+| `enrichlayer_work_contact_find` | 1 (0 when not found) | Opt-in only (`find_email=true`), shortlisted alumni |
 
 Every paid call costs +9 more when the profile has to be fetched live (not looked up in the last 30 days). 404s and errors are free.
 
@@ -52,9 +52,9 @@ Rules:
 
 1. **Check inputs and quote.** If the user has no alumni list, say plainly: discovering alumni by person search is not available on v3 yet; ask for profile URLs from their HRIS/ATS, a CSV export, or a CRM list. Do not guess profile URLs. Quote the estimate above and wait for confirmation.
 2. **Resolve company** (free). If `company` is not a profile URL:
-   - Domain: `search_company_logos(q="acme.example")` → keep the match whose `domain.resolved` equals the domain; take `linkedinUrl`.
-   - Name: `search_companies(q="Acme")` → pick by domain, location and size; if several match, ask which one.
-3. **Get alumni profiles.** For each of `alumni_urls`: `get_person_profile(profile="<alum_url>")`. If `experience` is in `more`, page with `get_more(cursor=...)` until the list is complete; the still-employed check and customer-entry match need the full list. Never reuse a cursor.
+   - Domain: `enrichlayer_company_logo_search(q="acme.example")` → keep the match whose `domain.resolved` equals the domain; take `linkedinUrl`.
+   - Name: `enrichlayer_company_search(q="Acme")` → pick by domain, location and size; if several match, ask which one.
+3. **Get alumni profiles.** For each of `alumni_urls`: `enrichlayer_people_profile_enrich(profile="<alum_url>")`. If `experience` is in `more`, page with `enrichlayer_results_more(cursor=...)` until the list is complete; the still-employed check and customer-entry match need the full list. Never reuse a cursor.
 4. **Strict alumni post-filter** on each profile's `experience[]` (normalize URLs: lowercase, strip protocol, `www.`, query, and trailing slash):
    - **Mandatory still-employed check:** drop anyone who still has ANY `experience[]` entry at the customer company URL with no `endDate` (internal movers and current staff).
    - (a) An entry whose normalized `company.url` matches the customer company AND has an `endDate`. Dates are `YYYY`, `YYYY-MM` or `YYYY-MM-DD`; treat a year-only `endDate` as approximate, use mid-year for the month count (clamped to today) and label it `approx (year-only)`. Months since leaving must fall in `left_months_min`–`left_months_max`.
@@ -68,12 +68,12 @@ Rules:
      - Never use `about` as evidence or quote it; evidence comes only from `experience[]` fields and `headline`.
    - `relatedProfiles[]` on these profiles are not alumni: do not treat them as candidates.
 5. **Employer contraction check.** Run only for primary employers of alumni with `growth = yes`. If there are none, skip this step, spend nothing, and report `Employers not checked: N (no growth-qualified alumni)`. Deduplicate those `company.url`s, then apply `max_employers_to_check`; per employer:
-   - `get_company_profile(url="<employer_url>")`
+   - `enrichlayer_company_enrich(url="<employer_url>")`
    - From `companySize.employeeCountOverTime[]`, take the latest point and the point nearest to today − 6 months; show both points' own dates and never interpolate. Delta %: shrinking (< −3%), flat (−3% to +3%), growing (> +3%).
    - If the series has no point within reach of 6 months ago, use `headcountGrowthMetrics.trend` and `quarterlyGrowthRate` (with `lastComputedAt`) and label it so; if neither is on file, mark `unknown`.
    - If the latest headcount is under 20, show absolute counts and label the trajectory `too_small` (rank as unknown). If the alum's current role at that employer has `seniority` including Owner/Founder OR a `title` containing Founder, Co-Founder, Founding or Owner, flag `founder/owner — contraction signal not applicable`. Never infer founder status from the company `description`. Report a change that falls just outside the 6-month window as context.
 6. **Prioritize** (only alumni with `growth = yes`): HIGH = shrinking employer; MEDIUM = flat; LOW = growing, or unknown / too-small trajectory. Break ties by departure recency inside the window. Alumni with growth `no` or `unclear` go in a separate "Passed window but did not meet growth criterion" section, never in the ranked table.
-7. **Opt-in contact.** Only if `find_email=true`, for shortlisted alumni: take the employer domain from `domain.resolved` on the employer profile (or `experience[].company.websiteUrl`), then `find_work_emails(full_name="<fullName>", domain="<employer_domain>", limit=3)`. Only `valid` candidates are confirmed; label `catchall` as unconfirmed. Never request `personalEmail` or `phoneNumber` without explicit consent.
+7. **Opt-in contact.** Only if `find_email=true`, for shortlisted alumni: take the employer domain from `domain.resolved` on the employer profile (or `experience[].company.websiteUrl`), then `enrichlayer_work_contact_find(full_name="<fullName>", domain="<employer_domain>", limit=3)`. Only `valid` candidates are confirmed; label `catchall` as unconfirmed. Never request `personalEmail` or `phoneNumber` without explicit consent.
 
 ## Output Format
 
@@ -91,7 +91,7 @@ Excluded: 3 (still employed / same-name company / outside window)
 Did not meet growth: 1
 Employers not checked (cap 5, growth = yes primary employers only): 2
 Not on v3 yet: alumni discovery by person search — list supplied by user
-Credits: estimate 15–35 (stored copies incl. experience pages; worst case 150+ if all live) — actual 18 (sum of creditCost, 3 from get_more)
+Credits: estimate 15–35 (stored copies incl. experience pages; worst case 150+ if all live) — actual 18 (sum of creditCost, 3 from enrichlayer_results_more)
 Work emails: j.doe@globex.example (valid); A. Lee: catchall only (unconfirmed)
 ```
 

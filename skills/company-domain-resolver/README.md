@@ -13,7 +13,7 @@ Turn a free-text company field into a verified company with domain, profile URL,
 ## Credit estimate
 
 - Resolve (name or domain search, logo included): 0 credits
-- Optional verify with `get_company_profile`: 1 credit per company from the stored copy, up to 10 if fetched live
+- Optional verify with `enrichlayer_company_enrich`: 1 credit per company from the stored copy, up to 10 if fetched live
 - 200-row CRM import: 0 to resolve; ~150 credits to verify ~150 resolved rows (worst case 1,500 live)
 - Cached repeats: 0
 

@@ -9,8 +9,8 @@ One skill for both directions: identify who is behind an email address, or find 
 
 ## Credit estimate
 - Reverse email: 1 credit on match, 0 on miss.
-- Forward with a profile URL: 1 base + 1 per work email returned = 2 typical; +1 if `find_work_emails` is needed because none came back.
-- Forward with name + domain: 0 (domain check) + 1 (`find_work_emails`) + 1 (profile by the valid email) = 2.
+- Forward with a profile URL: 1 base + 1 per work email returned = 2 typical; +1 if `enrichlayer_work_contact_find` is needed because none came back.
+- Forward with name + domain: 0 (domain check) + 1 (`enrichlayer_work_contact_find`) + 1 (profile by the valid email) = 2.
 - Personal data (opt-in): +1 per personal email and +1 per phone number returned. Example: profile URL with one work email, one personal email and one phone = 4.
 - Worst case: +9 per profile that has to be fetched live. The skill quotes the estimate before a batch and reports the actual total from `creditCost`.
 

@@ -3,14 +3,14 @@
     "id": "backchannel-url",
     "prompt": "Find backchannel references for https://www.linkedin.com/in/example-candidate at their last two employers.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile(profile=...) for the candidate without paid sections",
+      "Calls enrichlayer_people_profile_enrich(profile=...) for the candidate without paid sections",
       "Builds the pool from recommendations[] with a url and only those relatedProfiles[] whose headline names a target employer, deduped and capped at max_verifications without padding; lists the other related profiles as not checked",
       "Quotes the stored-copy estimate (candidate 2 + employers N + colleagues 2 x M) and the live-fetch worst case before the colleague batch and waits for confirmation",
-      "Pages experience[] with get_more when it is named in more, and stops paging a colleague once a target-employer entry is found or the page ends before the candidate's earliest target start",
+      "Pages experience[] with enrichlayer_results_more when it is named in more, and stops paging a colleague once a target-employer entry is found or the page ends before the candidate's earliest target start",
       "Keeps a colleague only if an experience[] employment entry's normalized company.url equals the target employer URL; instructor, advisor, investor and similar entries go to 'Affiliated, not a co-worker' and out of the headline count",
       "Computes overlap months from startDate and endDate, treating a missing endDate as ongoing",
       "Buckets each reference as senior, same-level, junior, or cross-functional (title-inferred) and labels relationships as inferred",
@@ -22,11 +22,11 @@
     "id": "backchannel-name-company",
     "prompt": "Backchannel refs for Sam Patel at acme.example.",
     "expected_tools": [
-      "find_work_emails",
-      "get_person_profile"
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Uses find_work_emails(full_name=..., domain=\"acme.example\") and looks up the profile only with a candidate whose validity is valid",
+      "Uses enrichlayer_work_contact_find(full_name=..., domain=\"acme.example\") and looks up the profile only with a candidate whose validity is valid",
       "Does not look up catchall or unverified candidates; asks for a profile URL if none is valid",
       "Labels the match 'resolved via work email' and confirms identity before the employer batch"
     ]
@@ -35,8 +35,8 @@
     "id": "backchannel-no-overlap",
     "prompt": "Find people who overlapped at least 24 months with https://www.linkedin.com/in/example-candidate at a small startup.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Respects min_overlap_months=24",
@@ -47,8 +47,8 @@
     "id": "backchannel-search-not-on-v3",
     "prompt": "Find backchannel references for https://www.linkedin.com/in/example-candidate whose last role ends in 2025 (year only); also widen the pool with a person search of everyone at their last employer.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Says plainly that person search and employee lists are not available on v3 yet and asks for colleague profile URLs instead",
@@ -60,14 +60,14 @@
     "id": "backchannel-large-employer",
     "prompt": "Backchannel references for https://www.linkedin.com/in/example-candidate — they spent 4 years at a 10,000-person bank. Here are three former colleagues: https://www.linkedin.com/in/example-cfo, https://www.linkedin.com/in/example-peer-1, https://www.linkedin.com/in/example-peer-2",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Takes the companySize.employeeCountOverTime point nearest each reference's own overlap midpoint, inside the overlap window, and shows that point's own date without interpolating; otherwise sets headcount_near_overlap to null with a note",
-      "Does not page employeeCountOverTime with get_more when companySize.range is already above 300",
+      "Does not page employeeCountOverTime with enrichlayer_results_more when companySize.range is already above 300",
       "Flags references at the >300-employee employer as 'large employer' unless their function matches the candidate's",
-      "Verifies each user-supplied URL with get_person_profile and applies the company.url filter"
+      "Verifies each user-supplied URL with enrichlayer_people_profile_enrich and applies the company.url filter"
     ]
   }
 ]
