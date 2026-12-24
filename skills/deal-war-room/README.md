@@ -15,7 +15,7 @@ One offline HTML workspace per deal: account overview, the buying committee you 
 
 Committee members must currently work at the exact account URL. The growth card is labelled from the real dates of the two `employeeCountOverTime` points used (e.g. "6m growth (since 2026-06-01)"). For an org chart or warm-intro routes alone, use `buying-org-chart` or `warm-intro-paths`.
 
-**On v3:** account overview, headcount trend, funding, posts, open-posting count, stakeholder verification, warm paths and work emails all work. Finding the buying committee needs your input (profile URLs, emails or a CRM/CSV export), because employee lists and role search are not available yet; open postings are a count only, without titles or dates.
+**On v3:** account overview, headcount trend, funding, posts, open-posting count, stakeholder verification, warm paths and work emails all work. Supply the buying committee (profile URLs, emails or a CRM/CSV export) or let the skill find it with people search; open postings are a count only, without titles or dates.
 
 ## Scripts
 

@@ -9,7 +9,7 @@
     ],
     "assertions": [
       "Quotes at most 3 credits per company from stored copies (up to 6 if the headcount series needs enrichlayer_results_more), mentions the live-fetch worst case, and waits for confirmation",
-      "Does not run a credit-balance pre-flight or claim to know the remaining balance",
+      "Does not state a credit balance that enrichlayer_credits_check did not return",
       "Resolves domains with enrichlayer_company_logo_search (free), keeps matches whose domain.resolved equals the input domain, and breaks ties by matching companyName then highest employeeCount",
       "Calls enrichlayer_company_enrich with funding=\"include\" and extra=\"include\" (not activities, acquisitions or exits) and gets the latest post from enrichlayer_company_posts with pageSize=1",
       "Reads employeeCountOverTime with enrichlayer_results_more when it is listed in more",
@@ -36,14 +36,16 @@
     "id": "cb-engineering-focus",
     "prompt": "Benchmark our engineering leadership hiring against three competitors using their company profile URLs — include recent senior hires.",
     "expected_tools": [
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
+      "Calls enrichlayer_people_search with currentRole.title words for senior engineering roles, currentRole.startDate.after and currentRole.company.name, once per company and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
       "Skips domain resolution because URLs were provided",
-      "Says that employee lists and role search are not available on v3 yet, so senior hires can only be checked on person profile URLs the user supplies",
-      "Asks for profile URLs or leaves the senior-hire row as \"not run\"; does not guess names or URLs and does not use relatedProfiles to fill the list",
-      "Does not present jobs.count as engineering or leadership openings",
-      "Uses the default score weights when senior-hire URLs are not supplied for every company"
+      "Does not present jobs.count as engineering or leadership openings"
     ]
   },
   {

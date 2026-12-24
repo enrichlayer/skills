@@ -11,7 +11,7 @@ See which companies feed talent into a target company and where its departing pe
 **~51 credits** by default (25 joiners + 25 leavers at 1 per profile, plus 1 for the company profile; domain resolution is free). If every record has to be fetched live, the worst case is ~510. 10 + 10 people is ~21. Supplied profiles that turn out to be outside the window are still charged. Confirmed before running; the actual total is reported from each answer's `creditCost`.
 
 ## On v3
-Profile checks, hire-type split, feeders, destinations and headcount context work. Finding the joiners and leavers needs person search, which v3 does not have yet, so the list of people must come from you.
+Profile checks, hire-type split, feeders, destinations and headcount context work. Joiners and leavers come from people search or from a list you supply. A search gives a sample, and it misses leavers who have no new role yet.
 
 ## Output preview
 

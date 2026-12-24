@@ -16,7 +16,7 @@
       "Computes 6m growth from companySize.employeeCountOverTime[] points, showing each point's own date and never interpolating",
       "Scores postings from jobs.count without claiming titles or posting dates",
       "Strips all Unicode Cf characters (including U+FEFF) from investor names and collapses duplicate rounds within 45 days that share identical investors",
-      "Does not check a credit balance and reports the actual total from summed creditCost"
+      "Does not state a credit balance that enrichlayer_credits_check did not return"
     ]
   },
   {
@@ -38,11 +38,11 @@
       "enrichlayer_work_contact_find"
     ],
     "assertions": [
+      "Offers a people search by founder title for any company without a supplied founder URL",
       "Calls enrichlayer_people_profile_enrich only for founder URLs the user supplied, with workEmail=\"include\"",
       "Keeps a founder only if experience[] has an entry with no endDate whose company.url matches the company URL",
       "Falls back to enrichlayer_work_contact_find with full_name and domain only when no work email came back, and marks only valid candidates as confirmed",
-      "Never quotes a founder's about text verbatim",
-      "States that founder discovery is not available on v3 for any company without a supplied founder URL"
+      "Never quotes a founder's about text verbatim"
     ]
   },
   {

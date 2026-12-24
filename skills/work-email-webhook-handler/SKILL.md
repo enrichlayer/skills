@@ -12,7 +12,7 @@ Reduced scope on v3: the v3 tools have no async work-email lookup and no `callba
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `runtime` | No | Node 22.18+ | Any runtime that can call the MCP server and keep a job store. |
-| `profile_urls` | Only for MCP mode | — | Person profile URLs to look up, e.g. `https://www.linkedin.com/in/example-founder`. Person search is not available on v3; the user supplies the URLs (CRM/CSV export). |
+| `profile_urls` | No | — | Person profile URLs to look up, e.g. `https://www.linkedin.com/in/example-founder`. From a CRM/CSV export; when left out in MCP mode, the skill searches (see [Finding people](#finding-people)). |
 
 **Modes.** *Code-only mode* (no `profile_urls`): deliver the integration code, no paid calls. *MCP mode* (`profile_urls` given): deliver the code **and** run the URLs live through the MCP tools.
 
@@ -27,12 +27,13 @@ Reduced scope on v3: the v3 tools have no async work-email lookup and no `callba
 
 | Tool | Cost | Used for |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds people to look up when none are supplied (teasers only) |
 | `enrichlayer_people_profile_enrich(profile=<url>, workEmail="include")` | 1 base + 1 per work email returned; +9 if fetched live; 404 free | Primary lookup. Work addresses are `contactInformation.emails[]` with `type: "work"`. |
 | `enrichlayer_company_logo_search(q=<company name>)` | 0 | Resolve the current employer's domain (`domain.resolved`) when the CRM has none. |
 | `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` | 1 (0 when the person is not found) | Fallback when the profile returns no work email. Candidates carry `validity`. |
 | `enrichlayer_contact_validate(email=<address>)` | 1 | Optional re-check of an address already stored in the CRM before reuse. |
 
-**Typical budget (stored copy):** about 2 credits per unique person — 1 base + 1 for the work email, or 1 base + 1 `enrichlayer_work_contact_find` when the profile has none — +1 for each additional work email returned (typically 2–4 per person). A 20-profile batch is about 40–60 credits. **Worst case:** +9 per profile fetched live (not looked up in the last 30 days), so up to 220 credits for 20 profiles. Repeat requests for a person already `found` in the store cost **0**. There is no credit-balance tool: quote the estimate and wait for confirmation before more than five paid calls or above 20 credits.
+**Typical budget (stored copy):** about 2 credits per unique person — 1 base + 1 for the work email, or 1 base + 1 `enrichlayer_work_contact_find` when the profile has none — +1 for each additional work email returned (typically 2–4 per person). A 20-profile batch is about 40–60 credits. **Worst case:** +9 per profile fetched live (not looked up in the last 30 days), so up to 220 credits for 20 profiles. Repeat requests for a person already `found` in the store cost **0**. `enrichlayer_credits_check` reads the remaining balance for free; quote the estimate and wait for confirmation before more than five paid calls or above 20 credits.
 
 ## Workflow
 
@@ -48,6 +49,16 @@ Reduced scope on v3: the v3 tools have no async work-email lookup and no `callba
 6. **No webhook on v3.** Async lookup with `callback_url` is not available on v3, so there is no `pending` state, no hold, no refund, no callback signature and no job expiry: an answer either has the email or it does not. `snippets/work-email-webhook.ts` implements steps 2–5 on the v3 REST API (`requestWorkEmail`: `GET /v3/person?profile=<url>&workEmail=include`, then `GET /v3/company/logo` and `GET /v3/email/prospect`; credits from the `X-EnrichLayer-Credit-Cost` header, request ids from `X-Request-Id`; 429 and 5xx retried). It ships no callback route; do not build a callback flow on top of the v3 tools.
 7. **Report.** Sum `creditCost` across all answers and show it next to the estimate. Stamp each row with `meta.updatedAt` (Profile updated) and the email's `validatedAt` (Email validated). Show every candidate for a person, not only the chosen `email`.
 8. **Verify (mandatory when code is delivered).** Run `node --test scripts/test-snippets.mjs` from the repository root and report the result; if it cannot run, write `tests not run: <reason>`.
+
+### Finding people
+
+Use this in MCP mode when the user names a company and role instead of `profile_urls`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "finance", "company": {"name": "<company name>"}}}, pageSize=25)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Store the canonical profile URL from the looked-up profile as the key. The bundled snippet takes profile URLs only. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit plus 1 per work email returned per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

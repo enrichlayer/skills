@@ -402,7 +402,7 @@ export async function verifyBusinessApplicant(input: KybInput, opts: KybOptions 
   });
   if (!person && input.firstName && input.lastName) {
     await tryStep(async () => {
-      // No name + company lookup on v3: follow only a candidate whose validity is "valid".
+      // No name + company lookup here: follow only a candidate whose validity is "valid".
       const prospect = await paid<ProspectAnswer>("/v3/email/prospect", {
         first_name: input.firstName ?? "", last_name: input.lastName ?? "", domain: domain ?? "", limit: "5",
       });

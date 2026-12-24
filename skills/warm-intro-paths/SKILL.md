@@ -1,21 +1,21 @@
 ---
 name: warm-intro-paths
-description: Ranks warm introduction routes into leaders at a target account from user-supplied profile URLs — teammates who share (or shared) the target itself or date-verified overlapping employers or schools, and customer contacts who once worked at the target — plus a 0-credit power-map appendix (leader alliances, feeder companies, shared schools), then drafts double-opt-in intro asks. Does not discover leaders, teammates or ex-employees by search (not on v3 yet). Use for "warm intro to [company]", "who on my team knows someone at X", "mutual connections via past jobs", "intro paths", "power map", or "customer intro paths".
+description: Ranks warm introduction routes into leaders at a target account from supplied profile URLs or people found by search — teammates who share (or shared) the target itself or date-verified overlapping employers or schools, and customer contacts who once worked at the target — plus a 0-credit power-map appendix (leader alliances, feeder companies, shared schools), then drafts double-opt-in intro asks. Use for "warm intro to [company]", "who on my team knows someone at X", "mutual connections via past jobs", "intro paths", "power map", or "customer intro paths".
 ---
 
 # Warm Intro Paths
 
 > **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
-Reduced scope on v3: there is no employee list, role lookup or person search yet, so the skill cannot pull a target's leaders, search your whole team for shared past employers, or find ex-target employees at your customers. It works on profile URLs the user supplies (target leaders, teammates, customer contacts — from a CRM export, CSV or names they already know), verifies each with one profile call, computes date-verified overlaps, ranks the routes and writes copy-ready double-opt-in asks.
+It works on profile URLs the user supplies (target leaders, teammates, customer contacts — from a CRM export or CSV) and finds the missing ones with `enrichlayer_people_search` (see [Finding people](#finding-people)), verifies each with one profile call, computes date-verified overlaps, ranks the routes and writes copy-ready double-opt-in asks.
 
 ## Inputs
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
 | `target` | Yes | — | Target company domain or profile URL. |
-| `leader_urls` | Yes | — | Profile URLs (or a CSV with a profile URL column) of target leaders, max 10. Replaces the leader search, which v3 does not have yet. |
-| `teammate_urls` | Yes | — | Profile URLs of your teammates, max 10. Replaces the team-wide past-employer search, which v3 does not have yet. |
+| `leader_urls` | No | — | Profile URLs (or a CSV with a profile URL column) of target leaders, max 10. When left out, the skill searches (see [Finding people](#finding-people)). |
+| `teammate_urls` | No | — | Profile URLs of your teammates, max 10. When left out, the skill searches your company (see [Finding people](#finding-people)). |
 | `team` | No | — | Your company domain or URL, used to confirm teammates currently work there. |
 | `customer_contacts` | No | — | Up to 10 profile URLs of contacts at your customers, each with the customer domain. Checked for a past stint at the target (`via_customer` routes). |
 | `ask_context` | No | — | Your company, a one-line reason for reaching out, and the specific ask (e.g. "20-min call on X"). Fills the drafted asks; never invented. |
@@ -27,6 +27,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds target leaders and ex-employees of the target when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Target, team and customer domains → company profile URL (`linkedinUrl`, match on `domain.resolved`). |
 | `enrichlayer_company_search` | 0 | Name fallback when a domain gives no match. |
 | `enrichlayer_people_profile_enrich` | 1 per profile, no sections; 404 free; +9 when fetched live | Leaders, teammates and customer contacts: `experience[]`, `education[]`, `relatedProfiles[]`. |
@@ -41,11 +42,11 @@ No sections are requested. Long profiles leave `experience[]`, `education[]` or 
 - Work email: +1 (0 if not found).
 - Examples: 4 profiles = **4–12**, worst **48**; 5 + 5 = **10–30**, worst **120**; 5 + 5 + 4 customer contacts = **14–42**, worst **168**; maximum inputs (10 + 10 + 10 + email) = **31–91**, worst **361**.
 
-There is no credit-balance tool. Quote the stored-copy range (paging included) and the live-fetch worst case, and wait for confirmation (always needed above five paid calls or 20 credits). Report the actual total from the summed `creditCost`, with paging credits shown separately.
+`enrichlayer_credits_check` reads the remaining balance for free. Quote the stored-copy range (paging included) and the live-fetch worst case, and wait for confirmation (always needed above five paid calls or 20 credits). Report the actual total from the summed `creditCost`, with paging credits shown separately.
 
 ## Workflow
 
-1. **Say what v3 cannot do.** If the user gives only domains, say plainly that leader search, employee lists and person search are not on v3 yet, so the skill needs profile URLs for target leaders and teammates (and for customer contacts, if wanted). Do not guess profile URLs, do not run lookups on invented names, and never present inferred people as found.
+1. **Find missing people.** If the user gives only domains, resolve them (step 2), then search for target leaders and teammates (and customer contacts, if wanted) (see [Finding people](#finding-people)). Do not guess profile URLs, do not run lookups on invented names, and never present inferred people as found.
 2. **Resolve companies (0 credits).** `enrichlayer_company_logo_search(q=<target domain>)`; keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl` as the target URL. If several matches share `domain.resolved`, prefer an exact `companyName` match to the bare company name, then the highest `employeeCount`. Same for `team` and each customer domain. No match → `enrichlayer_company_search(q=<name>)`, pick by domain, location and size, and say when several match. Dedupe domains. State the chosen URL in the output.
 3. **Quote and confirm.** Show the number of leader, teammate and customer-contact profiles, the stored-copy range including up to 2 `enrichlayer_results_more` pages per long profile, and the live-fetch worst case (N×12, computed, not rounded down); wait for confirmation. If the user has pre-approved a cap below the worst case, say so with both numbers, keep a running `creditCost` total, and stop before a call that could exceed the cap.
 4. **Verify target leaders (1 each, + paging).** `enrichlayer_people_profile_enrich(profile=<url>)`; if `experience` or `education` is named in `more`, page it with `enrichlayer_results_more` (applies to every profile below). Keep a leader only if `experience[]` has an entry with no `endDate` whose normalized `company.url` (lowercase, no trailing slash, no `www.`, no query) equals the target URL. Same-name companies and subsidiaries must never become intro routes; list dropped leaders with the reason. **Cross-check:** if the target URL is not the ongoing `company.url` of most supplied leaders, stop and show the step-2 candidates before fetching more profiles.
@@ -56,7 +57,7 @@ There is no credit-balance tool. Quote the stored-copy range (paging included) a
    - **School overlap:** same `education[].school.url` (or exact name) where attendance years intersect by ≥ 1 year.
    - Missing dates → keep as `unverified` and never rank it above a dated overlap.
    - A teammate's tenure at a company that is a subsidiary or acquisition of the target — stated by the user or in a fetched profile's `experience[].description` — is **unscored context**, not a route: v3 has no parent/subsidiary link to verify it. Label the source ("user" or "<name>'s profile description") and add a **Confirm to upgrade** line telling the user what to verify (e.g. the teammate reported into or worked with the leader after the acquisition, with dates). It stays unscored until the user confirms.
-7. **`via_customer` routes** (if `customer_contacts` given, 1 each). `enrichlayer_people_profile_enrich(profile=<url>)`. Confirm the contact's ongoing `experience[]` entry matches the customer URL, find any ended entry whose `company.url` equals the target URL, and run the same overlap check against each leader's target tenure (≥ 3 months). Route = your customer contact who worked alongside the leader; asks go through your account owner for that customer. v3 cannot search a customer for ex-target employees; only the supplied contacts are checked.
+7. **`via_customer` routes** (if `customer_contacts` given, 1 each). `enrichlayer_people_profile_enrich(profile=<url>)`. Confirm the contact's ongoing `experience[]` entry matches the customer URL, find any ended entry whose `company.url` equals the target URL, and run the same overlap check against each leader's target tenure (≥ 3 months). Route = your customer contact who worked alongside the leader; asks go through your account owner for that customer. Ex-target employees at a customer can also be found by search (see [Finding people](#finding-people)).
 8. **Score each route (0–100):**
    - `direct_target`: 45 + 2 per overlap month (max 65).
    - Employer overlap: 40 + 2 per overlap month (max 60); +10 if both titles (or `jobFunction`) share a function (e.g. both Finance).
@@ -80,6 +81,19 @@ There is no credit-balance tool. Quote the stored-copy range (paging included) a
 11. **Opt-in contact (1 credit).** If `include_work_email=true`: `enrichlayer_work_contact_find(full_name=<top leader fullName>, domain=<target domain>, limit=3)`. Show only a candidate whose `validity` is `valid` as confirmed; label `catchall` as "domain accepts any address, unconfirmed". Use only after the intro is accepted.
 12. **Evidence rule.** Never quote a leader's `about` verbatim; use `headline` and `experience[]`. Never fabricate signals or fields; stamp every profile with `meta.updatedAt` and show role and school dates as returned.
 
+### Finding people
+
+Use this for whichever of target leaders, teammates or customer contacts the user did not supply. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).**
+   - Target leaders: `enrichlayer_people_search(filters={"currentRole": {"title": "(chief OR vp OR head) finance", "company": {"name": "<company name>"}}}, pageSize=10)`
+   - Teammates who once worked at the target: `enrichlayer_people_search(filters={"currentRole": {"company": {"name": "<our company name>"}}, "pastRole": {"company": {"profileUrl": ["<target profile URL>"]}}}, pageSize=10)`
+   - Customer contacts who once worked at the target: `enrichlayer_people_search(filters={"currentRole": {"company": {"name": "<customer name>"}}, "pastRole": {"company": {"profileUrl": ["<target profile URL>"]}}}, pageSize=5)`
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Teasers do not show past roles, so the profile lookup has to confirm them. If the company URL finds nobody, search once more with `pastRole.company.name`. For shared past employers, first look up the leaders, then search teammates again with a past employer of a leader; ask before running more than a few searches. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
+
 ## Output Format
 
 ```markdown
@@ -90,7 +104,7 @@ There is no credit-balance tool. Quote the stored-copy range (paging included) a
 | 2 | R. Patel, VP Finance | employer | S. Chen (teammate) | Initech (both Finance) | 2019-04 → 2021-08 (29 mo) | 85 |
 | 3 | L. Wong, VP FP&A | via_customer | J. Ito @ Customer A | Globex | 2018-01 → 2020-06 (30 mo) | 75 |
 
-Not checked (not on v3 yet): leader search, team-wide past-employer search, ex-employee search at customers. Routes come from the supplied profiles only.
+People from: <supplied lists | people search>. Other routes may exist. Routes come from the checked profiles only.
 
 ### Power-map appendix (inferred, 0 credits)
 | Alliance | Shared employer | Overlap | Followed into target? |
@@ -103,7 +117,7 @@ Credits: estimate 14–42 (worst case 168 if all fetched live) · actual 17 (3 `
 
 With scored routes, always include the table, the drafted asks, the mermaid graph and the JSON with every key below (empty list or `null` when nothing applies).
 
-**Zero scored routes:** a one-line result ("No scored routes among the supplied profiles"), the verified leaders and teammates tables (name, role, target URL check), and an "Unscored context" list (subsidiary/acquisition tenures, undated ties, near-misses under 3 months), each with who, fact, dates, source, reason and (for acquisitions) a Confirm-to-upgrade line. Draft no asks and omit the mermaid graph when `routes` is empty.
+**Zero scored routes:** a one-line result ("No scored routes among the checked profiles"), the verified leaders and teammates tables (name, role, target URL check), and an "Unscored context" list (subsidiary/acquisition tenures, undated ties, near-misses under 3 months), each with who, fact, dates, source, reason and (for acquisitions) a Confirm-to-upgrade line. Draft no asks and omit the mermaid graph when `routes` is empty.
 
 ```mermaid
 graph LR
@@ -130,7 +144,7 @@ graph LR
     "schools": [{"school": "", "leaders": [], "overlapping_years": true}],
     "adjacent": [{"leader_url": "", "related_profile": "", "source": "relatedProfiles"}]
   },
-  "not_available_on_v3": ["leader search", "team-wide past-employer search", "ex-employee search at customers"],
+  "not_available_on_v3": [],
   "credits": {"estimate_min": 14, "estimate_max": 42, "worst_case_live": 168, "actual": 17, "paging": 3}
 }
 ```
@@ -146,9 +160,9 @@ graph LR
 | 409 | Fresh copy unavailable — not charged; retry later or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds`, and label the profile's age. |
 | 429 | Back off and retry the same call (max 3 tries). |
 | 5xx | Retry once; then proceed with the profiles already fetched. |
-| Only domains given | Say leader, teammate and ex-employee search are not on v3 yet; ask for profile URLs. Do not guess. |
+| Only domains given | Search for leaders and teammates (see [Finding people](#finding-people)). Do not guess. |
 | Domain gives no company match | Try `enrichlayer_company_search` by name; if still none, ask for the company profile URL. |
-| No overlaps | Say "no date-verified overlaps found among the supplied profiles"; use the Zero-scored-routes block; suggest adding teammates, leaders or customer contacts; never invent a connection. |
+| No overlaps | Say "no date-verified overlaps found among the checked profiles"; use the Zero-scored-routes block; suggest adding teammates, leaders or customer contacts; never invent a connection. |
 | Several matches share the target domain | Apply the step-2 tie-break; if the step-4 cross-check fails, stop and show the candidates. |
 | Leader fails company-URL check | Drop it; never route an intro through same-name or subsidiary profiles. |
 | Future or year-only `endDate` | Clamp to the run date; label "approx (year-only)". |

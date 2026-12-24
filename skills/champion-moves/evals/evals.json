@@ -8,7 +8,7 @@
     ],
     "assertions": [
       "Quotes a stored-copy estimate (1 credit per person + 1-2 enrichlayer_results_more pages per senior profile + up to 2 per unique destination) and the +9 per live fetch worst case, and waits for confirmation before calling",
-      "Does not call any credit-balance step",
+      "Does not state a credit balance that enrichlayer_credits_check did not return",
       "Treats a person as a leaver only when no customer experience[] entry (normalized company.url) is ongoing, and uses the customer entry with the latest endDate for recency within lookback_months",
       "Applies the sales-leadership filter locally on experience[].title with no extra calls",
       "Labels each destination NEW_MOVE or CONCURRENT_ROLE by comparing its startDate to the customer endDate, and lists CONCURRENT_ROLE rows separately with no new-role angle",
@@ -32,13 +32,19 @@
     ]
   },
   {
-    "id": "cm-no-list",
+    "id": "cm-finds-past-employees",
     "prompt": "Find everyone who left Acme (acme.example) in the last 6 months and tell me where they went.",
-    "expected_tools": [],
+    "expected_tools": [
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
+    ],
     "assertions": [
-      "Says plainly that listing a company's past employees is not available on v3 yet",
-      "Asks the user for profile URLs, emails or a CRM/CSV export of contacts at the customer",
-      "Does not guess names, does not treat relatedProfiles or similarNames as alumni, and makes no paid calls to work around the missing capability"
+      "Calls enrichlayer_people_search with pastRole.company.profileUrl (or name) for the resolved customer and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Says the search cannot filter by leaving date, so the 6-month window is checked on endDate in the looked-up profiles",
+      "Does not treat relatedProfiles or similarNames as alumni"
     ]
   },
   {

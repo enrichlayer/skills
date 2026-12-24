@@ -2,7 +2,7 @@
 
 Turn a list of candidate profiles for a role into a market map: how senior they are, which employers and cities concentrate them, how long they stay, where they studied, and what skills dominate — plus headcount, growth and open-posting counts for the employers that show up most.
 
-**On v3:** profile and employer lookups work. Counting the whole pool for a role in a city needs person search, which v3 does not have yet, so you supply the profiles (pasted URLs or a CSV/ATS/CRM export). Shares are shares of your list, not of the market.
+**On v3:** profile and employer lookups work. The skill counts matching profiles with people search and maps a sample you pick, or maps profiles you supply (pasted URLs or a CSV/ATS/CRM export). Shares are shares of your list, not of the market.
 
 ## Example prompts
 - "Here are 10 data engineer profiles in Toronto from our ATS — map the pool."
@@ -16,7 +16,7 @@ Default ~25–45 credits with stored copies: 10 profiles at 2 each (base + caree
 
 | Dimension | Finding | Basis |
 |---|---|---|
-| Pool size (market) | Not available on v3 | — |
+| Pool size (market) | Count of matching profiles | — |
 | Seniority mix | senior 4, staff+ 3, manager+ 2 (of 9) | supplied list |
 | Top employers | AlphaCo (3; 12 open postings), BetaInc (2) | employer profiles |
 | Median tenure | 26 months | 9-profile sample |

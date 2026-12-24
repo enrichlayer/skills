@@ -8,21 +8,24 @@
     "assertions": [
       "Calls enrichlayer_people_profile_enrich(profile=..., careerInsight=\"include\", activities=\"include\") once per supplied URL, 8 calls, with no maxAgeSeconds override",
       "Quotes an estimate of 16 credits from stored copies plus a live-fetch worst case of 88 and a separate paging line (+8 budgeted at 1 per page, +16 upper bound) for left-out experience[], and waits for confirmation because there are more than five paid calls",
-      "Does not call a credit-balance tool; reports the actual total from summed creditCost, with enrichlayer_results_more pages on a separate line",
+      "Does not state a credit balance that enrichlayer_credits_check did not return; reports the actual total from summed creditCost, with enrichlayer_results_more pages on a separate line",
       "Reads the primary current role from the ongoing experience[] entry matching jobTitle and currentCompanies[0] rather than experience[0]",
       "Marks components whose source field is not on file as n/s and excludes them from the denominator instead of scoring 0",
       "Outputs a ranked table and CSV tracker with meta.updatedAt per row"
     ]
   },
   {
-    "id": "talent-shortlist-no-search",
+    "id": "talent-shortlist-search",
     "prompt": "Find me 10 ML researchers in the UK with published papers and build a shortlist.",
-    "expected_tools": [],
+    "expected_tools": [
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
+    ],
     "assertions": [
-      "Says plainly that v3 has no person search yet, so the skill cannot discover candidates",
-      "Asks the user for candidate profile URLs or a CSV/ATS export instead",
-      "Does not guess names or profile URLs and makes no paid calls to work around the missing search",
-      "Explains that publications and patents count only as a bonus when on file once a list is supplied"
+      "Calls enrichlayer_people_search with currentRole.title words for machine learning researcher and location.countryCode GB, with pageSize 10 and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1–2 credits per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Says publications cannot be used as a search filter and count only as a bonus when on file"
     ]
   },
   {
@@ -46,7 +49,7 @@
       "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "States that v3 has no school profiles or alumni lists and verifies only the supplied profiles",
+      "Verifies only the 6 supplied profiles and runs no search, because the user supplied the pool",
       "Marks each row VERIFIED or UNCONFIRMED from education[].school.url and degreeName",
       "Checks location.city / location.country locally rather than as a search filter"
     ]

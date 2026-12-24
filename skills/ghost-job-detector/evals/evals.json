@@ -9,7 +9,7 @@
     ],
     "assertions": [
       "Resolves each domain with enrichlayer_company_logo_search (free) and keeps the match whose domain.resolved equals the domain",
-      "Quotes ~1 credit per company (2 total) and mentions the worst case of 10 per company if fetched live; no balance check",
+      "Quotes ~1 credit per company (2 total) and mentions the worst case of 10 per company if fetched live",
       "If employeeCountOverTime is named in `more`, adds ceil(items/680) enrichlayer_results_more credits per company to the quote before paging, and itemises profile and paging credits in the Credits line",
       "Flags a step change when one step accounts for more than half of the 6m Δ, reports and classifies on the post-step Δ, and does not guess its cause",
       "A positive 6m Δ (above +2%) with postings but no pasted posting and no hiring post in 30 days is labelled GROWING, HIRING UNCONFIRMED",
@@ -52,10 +52,10 @@
       "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
+      "Checks the supplied profiles first and offers a people search by role and start date for other joiners",
       "Scores the pasted details locally (0 credits): 92d age, 200+ applicants, 'talent pool' wording, and labels them user-supplied",
       "Quotes 1 credit for the company plus 1 per supplied profile (3 total, worst case 30) and asks for confirmation before the joiner check",
-      "Counts a joiner only when experience[] has an entry with no endDate whose company.url matches the company URL, and reports its startDate",
-      "Says v3 has no employee list, so it checks only the supplied profiles and does not search for other joiners"
+      "Counts a joiner only when experience[] has an entry with no endDate whose company.url matches the company URL, and reports its startDate"
     ]
   }
 ]

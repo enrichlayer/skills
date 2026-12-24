@@ -27,4 +27,4 @@ The email mix and the users-per-domain table are free, and so is matching each d
 
 In plain words: most business customers are 51–1,000 person software and financial-services companies based in the US.
 
-**On v3:** everything works from your email list alone. Looking someone up by name isn't available yet, so a customer whose email finds no profile is matched only through a verified work email at their company, otherwise counted as unmatched; 12-month headcount change uses the nearest dated point on file.
+**On v3:** everything works from your email list alone. A customer whose email finds no profile is matched through a verified work email or a people search by name at their company, otherwise counted as unmatched; 12-month headcount change uses the nearest dated point on file.

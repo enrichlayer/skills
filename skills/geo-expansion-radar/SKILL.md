@@ -1,6 +1,6 @@
 ---
 name: geo-expansion-radar
-description: Checks a supplied list of companies for expansion into a target country or city with Enrich Layer — flags firms whose company profile lists no office there, scans their posts for mentions of the place, adds headcount growth and open-posting counts, and folds in job postings or local-staff profiles the user supplies (v3 has no job search by location or person search). Use when the user says "who is expanding into the UK", "companies hiring in Singapore without an office", or "new-market expansion signals" (EOR, payroll, international agencies, commercial real estate).
+description: Checks a supplied list of companies for expansion into a target country or city with Enrich Layer — flags firms whose company profile lists no office there, scans their posts for mentions of the place, adds headcount growth and open-posting counts, and folds in job postings or local-staff profiles the user supplies (v3 has no job search by location), and can search for local staff. Use when the user says "who is expanding into the UK", "companies hiring in Singapore without an office", or "new-market expansion signals" (EOR, payroll, international agencies, commercial real estate).
 ---
 
 # Geo Expansion Radar
@@ -9,7 +9,7 @@ description: Checks a supplied list of companies for expansion into a target cou
 
 Find companies moving into a target geography where they have no office yet — the moment they need EOR, payroll, local agencies, or space.
 
-**Reduced scope on v3:** v3 has no job search by location, no person search and no employee lists, so the skill cannot find postings in the target geo, count local staff or look up an expansion lead by itself. It checks each company's listed offices, scans its posts for the target place (free), and reports total open postings and headcount growth as context. Geo postings, local staff and leads come only from input the user supplies (a job-board export, profile URLs).
+**Reduced scope on v3:** v3 has no job search by location, so the skill cannot find postings in the target geo. Local staff and an expansion lead come from supplied profile URLs or `enrichlayer_people_search` (see [Finding people](#finding-people)). It checks each company's listed offices, scans its posts for the target place (free), and reports total open postings and headcount growth as context. Geo postings come only from input the user supplies (a job-board export).
 
 ## Inputs
 
@@ -30,12 +30,13 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
 
 | Step | Tool | Credits |
 |---|---|---|
+| Find people | `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results |
 | 1 | `enrichlayer_company_logo_search(q="<domain>")`, fallback `enrichlayer_company_search(q="<domain root>")` (domains only) | 0 |
 | 2 | `enrichlayer_company_enrich(url="<company_url>", activities="include")` | 1 per company (stored copy); `activities` free; +9 if fetched live |
 | 3 | `enrichlayer_company_posts(url="<company_url>", page=1..6, pageSize=50)` | 0 |
-| 4 | `enrichlayer_people_profile_enrich(profile="<profile_url>")` (only for `local_profiles`) | 1 per profile (stored copy); +9 if fetched live |
+| 4 | `enrichlayer_people_profile_enrich(profile="<profile_url>")` (for `local_profiles` or picked people) | 1 per profile (stored copy); +9 if fetched live |
 
-- Not available on v3 yet: job search by location, person search by company and country, employee lists. These steps are skipped unless the user supplies the data.
+- Not available on v3 yet: job search by location. This step is skipped unless the user supplies the data.
 - Estimate: **1 credit per company** + **1 per supplied profile**. Domain resolution, posts and 404s are free. 20 companies = 20 credits; with 10 supplied profiles = 30 credits. Live-fetch worst case adds +9 per profile not refreshed in the last 30 days: 20 companies worst case = 200 credits.
 - Quote the stored-copy estimate and the worst case, and wait for confirmation before more than five paid calls or above 20 credits.
 
@@ -57,7 +58,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
    "Coming to" / "starting in" counts as announced only when the same title names an office, hub, team, entity or hiring. If it names only an event, date, tour or tickets → `incidental`. If both → announced, quoting the words that name the office or hub.
    Record per type: count, latest `publishedDate`, up to 3 `url`s, and a short quote (≤ 15 words) from the best post. Record `scanned_back_to` (oldest date read); if the cap stopped the scan before the window start, report the count as "at least N".
 5. **Geo hiring:** v3 cannot search postings by location. If `geo_postings` is supplied, count rows per company whose location matches `target_places`, keep the latest date and up to 3 titles, and label the source "user-supplied". Otherwise report `not checked (no job search by location on v3)`. `jobs.count` is the company's total open postings on its profile — show it as context, never as postings in the target geo. Absent → "not on file"; 0 → "0 on profile (roles on the company's own careers site are not counted)". Stamp it with the `jobs` section's own date if present, else `meta.updatedAt`, the same way in every row.
-6. **Local staff / lead (only `local_profiles`):** v3 cannot list employees or search people by country. For each supplied URL, `enrichlayer_people_profile_enrich(profile="<profile_url>")`. Count it only if an `experience[]` entry with no `endDate` has a `company.url` matching the company (normalize trailing slash and `www.`) and `location.country` equals `target_country`. Report `verified_local_staff` as "at least N of M supplied", never as a headcount. Pick a lead from verified profiles by `title`/`seniority`/`isDecisionMaker`; never quote `about`. Without `local_profiles`, report `not checked (no person search on v3)` and do not guess names.
+6. **Local staff / lead (on request):** use `local_profiles`, or search by company and country (see [Finding people](#finding-people)). For each supplied or picked person, `enrichlayer_people_profile_enrich(profile="<profile_url>")`. Count it only if an `experience[]` entry with no `endDate` has a `company.url` matching the company (normalize trailing slash and `www.`) and `location.country` equals `target_country`. Report `verified_local_staff` as "at least N of M checked", never as a headcount. Pick a lead from verified profiles by `title`/`seniority`/`isDecisionMaker`; never quote `about`. When the step was not asked for, report `not checked` and do not guess names.
 7. **Signal and rank:**
    - `NO OFFICE + GEO POSTINGS` — no target office, ≥ 1 supplied posting in the geo.
    - `NO OFFICE + EXPANSION ANNOUNCED` — no target office, ≥ 1 `expansion-announced` post in the window.
@@ -67,11 +68,23 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Numbers are passed unquoted, 
    - `HAS OFFICE` — target listed in `locations[]`.
    Rank in that order (announced always above hiring); within a tier, by count of that tier's post type, then most recent mention, then `annualGrowthRate` (skip when flagged unreliable). Stamp every claim with `meta.updatedAt`, a post's `publishedDate` or the supplied posting date. Sum `creditCost` for the actual total.
 
+### Finding people
+
+Use this when the user asks for local staff or an expansion lead and gave no `local_profiles`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).**
+   - Count and sample of local staff: `enrichlayer_people_search(filters={"location": {"countryCode": ["<target_country>"]}, "currentRole": {"company": {"name": "<company name>"}}}, pageSize=5)`
+   - Expansion lead: `enrichlayer_people_search(filters={"location": {"countryCode": ["<target_country>"]}, "currentRole": {"title": "(country manager) OR (general manager) OR (head OR vp OR director)", "company": {"name": "<company name>"}}}, pageSize=5)`
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. `totalCount` is people found with a location in the country, not a staff count: report it as "about N profiles", and not at all when the teasers show other companies. A count needs no profile lookup. Add `location.city` for a city target. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
+
 ## Output Format
 
 Lead with a one-line verdict per company, worded by its strongest class: announced → "Acme — announced entry into London: '<quote>' (`publishedDate`)"; hiring → "Initech — hiring in London, no office listed (may already have staff there): '<quote>' (`publishedDate`)"; otherwise "Globex — incidental mention only". Never write "likely entering" on hiring evidence alone.
 
-Header: Target: `<target_country>` (`<target_places>`). Offices come from self-reported `locations[]` and can trail announcements. Not checked on v3: geo job search, local staff search (unless supplied).
+Header: Target: `<target_country>` (`<target_places>`). Offices come from self-reported `locations[]` and can trail announcements. Not checked: geo job search (not available on v3), local staff (unless asked for).
 
 | Rank | Company | HQ | Office in target? | Geo postings (supplied) | Post mentions (type, quote, scanned back to) | Open postings (all geos) | Headcount (annual trend) | Verified local staff | Signal | Lead |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -81,7 +94,7 @@ Omit the Geo postings, Verified local staff and Lead columns when `geo_postings`
 End after the table and at most 3 caveat bullets; offer a postings export or profile URLs in one line at most. Emit the JSON below only when the user asks for machine-readable output or supplies more than 5 companies (then keep unsupplied keys as `not checked`):
 
 ```json
-{"target": {"country": "", "places": []}, "companies": [{"name": "", "url": "", "resolution_note": "", "hq_country": "", "has_target_office": false, "office_note": "", "target_offices": [], "geo_postings": {"source": "user-supplied|not checked", "count": null, "latest_date": "YYYY-MM-DD", "sample_titles": []}, "post_mentions": {"expansion_announced": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "expansion_hiring": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "incidental": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "ambiguous": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "count_is_lower_bound": false, "scanned_back_to": ""}, "jobs_count_all_geos": {"value": null, "as_of": ""}, "company_size_range": [], "employee_count": {"value": null, "as_of": ""}, "headcount_growth": {"quarterlyGrowthRate": null, "annualGrowthRate": null, "trend": null, "reliable": true, "lastComputedAt": ""}, "verified_local_staff": {"verified": null, "supplied": null}, "signal": "NO OFFICE + GEO POSTINGS|NO OFFICE + EXPANSION ANNOUNCED|NO OFFICE + HIRING MENTION|NO OFFICE + INCIDENTAL MENTION|NO OFFICE (no geo evidence)|HAS OFFICE", "lead": null, "as_of": "meta.updatedAt"}], "not_available_on_v3": ["job search by location", "person search", "employee list"], "unresolved": [], "credits_estimate": 0, "credits_used": 0}
+{"target": {"country": "", "places": []}, "companies": [{"name": "", "url": "", "resolution_note": "", "hq_country": "", "has_target_office": false, "office_note": "", "target_offices": [], "geo_postings": {"source": "user-supplied|not checked", "count": null, "latest_date": "YYYY-MM-DD", "sample_titles": []}, "post_mentions": {"expansion_announced": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "expansion_hiring": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "incidental": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "ambiguous": {"count": 0, "latest_published_date": "", "quote": "", "urls": []}, "count_is_lower_bound": false, "scanned_back_to": ""}, "jobs_count_all_geos": {"value": null, "as_of": ""}, "company_size_range": [], "employee_count": {"value": null, "as_of": ""}, "headcount_growth": {"quarterlyGrowthRate": null, "annualGrowthRate": null, "trend": null, "reliable": true, "lastComputedAt": ""}, "verified_local_staff": {"verified": null, "supplied": null}, "signal": "NO OFFICE + GEO POSTINGS|NO OFFICE + EXPANSION ANNOUNCED|NO OFFICE + HIRING MENTION|NO OFFICE + INCIDENTAL MENTION|NO OFFICE (no geo evidence)|HAS OFFICE", "lead": null, "as_of": "meta.updatedAt"}], "not_available_on_v3": ["job search by location"], "unresolved": [], "credits_estimate": 0, "credits_used": 0}
 ```
 
 ## Error Handling
@@ -89,7 +102,7 @@ End after the table and at most 3 caveat bullets; offer a postings export or pro
 | Case | Action |
 |---|---|
 | Missing or ambiguous `target_country` | Stop before spending; ask for the ISO country code. |
-| User asks for geo postings or local staff without supplying them | Say v3 has no job search by location or person search; run the office and post checks; offer to use a postings export or profile URLs. Never treat `jobs.count` as geo postings. |
+| User asks for geo postings or local staff without supplying them | Say v3 has no job search by location; offer to use a postings export. Search for local staff (see [Finding people](#finding-people)) and run the office and post checks. Never treat `jobs.count` as geo postings. |
 | 400 | Bad parameter (e.g. `pageSize` > 100, malformed URL) — fix and retry once; not charged. |
 | 401 | Invalid key — reconnect; nothing charged. |
 | 403 | Out of credits or no access — stop and return rows so far with the `creditCost` total. |

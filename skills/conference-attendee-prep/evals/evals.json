@@ -2,9 +2,13 @@
   {
     "id": "conference-attendee-prep-mixed-identifiers",
     "prompt": "Prep me for our booth at a SaaS summit. Attendees: https://www.linkedin.com/in/example-founder, @example_founder on X, sarah@acme.example, and 'Jordan Example, globex.example'. We sell revenue analytics to VP Sales and RevOps leaders.",
-    "expected_tools": ["enrichlayer_people_profile_enrich", "enrichlayer_work_contact_find", "enrichlayer_company_enrich"],
+    "expected_tools": [
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find",
+      "enrichlayer_company_enrich"
+    ],
     "assertions": [
-      "Quotes a stored-copy credit estimate plus the +9 per live fetch worst case and pauses for confirmation before any paid call, without calling a balance tool",
+      "Quotes a stored-copy credit estimate plus the +9 per live fetch worst case and pauses for confirmation before any paid call, without stating a balance it has not read",
       "Uses enrichlayer_people_profile_enrich(profile=..., activities=\"include\") for the profile URL and enrichlayer_people_profile_enrich(twitter=..., activities=\"include\") for the X handle",
       "Uses enrichlayer_people_profile_enrich(email=\"sarah@acme.example\", activities=\"include\") for the work email",
       "Resolves Jordan Example with enrichlayer_work_contact_find(full_name=\"Jordan Example\", domain=\"globex.example\", ...) and looks up only a candidate whose validity is \"valid\", labeled \"resolved via work email\"",
@@ -15,7 +19,10 @@
   {
     "id": "conference-attendee-prep-free-emails",
     "prompt": "Rank these webinar registrants: ana@gmail.com, ben@mailinator.com, carla@initech.example, dev@initech.example.",
-    "expected_tools": ["enrichlayer_people_profile_enrich", "enrichlayer_company_enrich"],
+    "expected_tools": [
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
+    ],
     "assertions": [
       "Classifies gmail.com and mailinator.com locally without any paid call",
       "Does not call enrichlayer_contact_validate for initech.example; treats it as corporate and looks each address up with enrichlayer_people_profile_enrich(email=...)",
@@ -27,7 +34,10 @@
   {
     "id": "conference-attendee-prep-grounded-openers",
     "prompt": "For the top 5 people on this attendee list, write a one-line opener each.",
-    "expected_tools": ["enrichlayer_people_profile_enrich", "enrichlayer_company_enrich"],
+    "expected_tools": [
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
+    ],
     "assertions": [
       "Never quotes a person's about text verbatim",
       "Each opener cites a dated fact from experience[].startDate, activities.posts[].publishedDate, or a funding round, with its date; posts without a date are labeled undated, never given an invented date",
@@ -38,12 +48,19 @@
   {
     "id": "conference-attendee-prep-name-only-row",
     "prompt": "Add 'Pat Example, Hooli' to the list. All I have is the name and company.",
-    "expected_tools": ["enrichlayer_company_search", "enrichlayer_work_contact_find"],
+    "expected_tools": [
+      "enrichlayer_company_search",
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
+    ],
     "assertions": [
+      "Calls enrichlayer_people_search with firstName, lastName and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Uses enrichlayer_work_contact_find only when the search finds nobody, and puts the row in Unresolved as 'needs profile URL' when that also fails",
       "Resolves the company name to a domain with enrichlayer_company_search, or marks the row 'company ambiguous' when several companies match",
-      "When enrichlayer_work_contact_find returns no candidate with validity \"valid\", states that direct person lookup by name + company is not available on v3 yet and puts the row in Unresolved as 'needs profile URL'",
-      "Does not look up a catchall or guessed email address as the person and makes no further paid calls for that row",
-      "Asks the user for the person's profile URL to complete the row"
+      "Does not look up a catchall or guessed email address as the person and makes no further paid calls for that row"
     ]
   }
 ]

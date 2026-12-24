@@ -19,7 +19,7 @@
     ],
     "assertions": [
       "Resolves each domain with enrichlayer_company_logo_search(q=<domain>) at 0 credits and keeps only a match whose domain.resolved equals the domain",
-      "Quotes 8 credits (4 profiles at 2) and the live-fetch worst case of 44 before any paid call, without checking a credit balance",
+      "Quotes 8 credits (4 profiles at 2) and the live-fetch worst case of 44 before any paid call, without stating a balance it has not read",
       "Calls enrichlayer_company_enrich(url=..., funding=\"include\") per company with no activities, extra, or other sections",
       "Labels a missing moneyRaisedUsd as undisclosed and a missing investors[] as investor list undisclosed",
       "Lists rounds without announcedDate as undated and keeps them out of the window",

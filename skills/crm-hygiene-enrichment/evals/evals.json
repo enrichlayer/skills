@@ -18,12 +18,16 @@
     "id": "che-contacts",
     "prompt": "Here's a CSV with name and domain for 15 contacts. Fill title and profile URL.",
     "expected_tools": [
-      "enrichlayer_company_logo_search"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "States that person search by name + company is not available on v3 yet",
-      "Does not guess profile URLs from names and does not make extra paid calls to work around it",
-      "Marks the rows NEEDS_PROFILE_URL and asks the user to supply profile URLs or opt into the work-email route (2 credits per resolved row)",
+      "Calls enrichlayer_people_search with firstName, lastName and currentRole.company.name, one search per row and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Says how many searches 15 rows take and that they use the plan's free results before starting",
+      "Marks rows with no match NEEDS_PROFILE_URL",
       "Does not request work emails without opt-in"
     ]
   },

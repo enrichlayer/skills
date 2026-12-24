@@ -34,7 +34,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 - **Worst case:** +9 per profile that has to be fetched live (not looked up in the last 30 days), so up to 20 credits for one verified corporate signup. Quote the stored-copy estimate and name the worst case.
 - **Domains with no company match** (not on the local lists, no `enrichlayer_company_logo_search` hit): +1 for `enrichlayer_contact_validate`, cached per domain.
 - **Example batch:** 12 signups, 9 on distinct company domains (all mailbox-verified), 2 gmail.com, 1 mailinator.com → 9 × 2 = **18 credits** stored copy, up to 180 if every profile is fetched live. Shared domains cost the company credit once.
-- **Confirmation:** there is no credit-balance tool. Before more than five paid calls or above 20 credits, show the estimate and wait for explicit approval. Report the actual total as the sum of `creditCost` across all answers.
+- **Confirmation:** `enrichlayer_credits_check` reads the remaining balance for free. Before more than five paid calls or above 20 credits, show the estimate and wait for explicit approval. Report the actual total as the sum of `creditCost` across all answers.
 - Request no profile sections: every form field comes from the base profile. Work email lookups are not part of this skill; the user already supplied the email.
 
 ## Workflow
@@ -104,7 +104,7 @@ JSON payload per email:
 |---|---|
 | 400 | Bad parameter (e.g. malformed email or URL). Mark that email `error` with the message; do not retry unchanged. Not charged. |
 | 401 | Authentication failed. Stop the batch; ask the user to reconnect or check their Enrich Layer key. |
-| 403 | Out of credits or no access. Stop, return results gathered so far with the actual `creditCost` total; never claim a remaining balance. |
+| 403 | Out of credits or no access. Stop, return results gathered so far with the actual `creditCost` total; never state a balance you have not read with `enrichlayer_credits_check`. |
 | 404 | No match (free, not an error). That side's fields `null` and `person_status` / `company_status="not_found"`, no `error` key; continue. |
 | 409 | No fresh copy and the stored one is older than `maxAgeSeconds`. Retry with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the fields with that age, or leave them `null`. Not charged. |
 | 429 | `enrichlayer_contact_validate`: fail open (`check_skipped=true`) and continue. Other tools: back off (1s, 2s, 4s, max 3 retries), then mark `error` and continue. |

@@ -48,7 +48,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 - **Seed estimate:** `2 × S` for the seeds plus `2 × C` for the candidates read: 2 seeds + 10 candidates = `4 + 20` = **24 credits** (worst case 132). The candidate batch is quoted again, with the candidate names, before it runs.
 - **Overflow allowance (both modes):** +2 per company whose round list overflows into `more` (typically 10–20% of large companies), quoted as a range: "seed quote 24, up to 28 with two overflow reads". An overflowing company that clearly cannot match an early-only stage filter (public, or `funding.summary.lastRoundType` already at Series C or later / IPO) is reported "rounds not read (0 credits)" instead of paying for `enrichlayer_results_more`.
 - Companies with no funding on file cost 1, not 2, so the actual total is often below the estimate. 404s and errors are free.
-- There is no credit-balance tool. Quote the estimate (stored-copy price, plus the live-fetch worst case) and wait for confirmation before any paid call. Report **spent** as the sum of each answer's `creditCost`.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (stored-copy price, plus the live-fetch worst case) and wait for confirmation before any paid call. Report **spent** as the sum of each answer's `creditCost`.
 - Ask only for `funding`: no `activities`, `extra`, `exits`, or `acquisitions`, so the answer stays small and `funding.rounds` usually stays in `data` (large companies with 20+ rounds often overflow). A list that is in `data` is complete; if `funding.rounds` is named in `more` instead, it was left out, not empty — never report "no funding on file" for it.
 
 ## Workflow

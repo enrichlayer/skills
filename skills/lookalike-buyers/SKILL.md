@@ -7,7 +7,7 @@ description: Finds lookalike decision-makers from 1–3 seed ideal buyers by har
 
 > **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
-Expand a few proven buyers into a short, verified list of similar decision-makers using the profile co-view graph (`relatedProfiles[]`) instead of a broad people search. Person search is not available on v3 yet, so when the graph comes back empty the skill asks for more seeds rather than searching.
+Expand a few proven buyers into a short, verified list of similar decision-makers using the profile co-view graph (`relatedProfiles[]`) instead of a broad people search. When the graph is thin, the skill searches for people with the seeds' traits using `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -23,10 +23,11 @@ Expand a few proven buyers into a short, verified list of similar decision-maker
 
 ## Tools & Credit Budget
 
-All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditCost`; sum it for the actual total. There is no credit-balance tool.
+All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditCost`; sum it for the actual total. `enrichlayer_credits_check` reads the remaining balance for free.
 
 | Tool | Credits (stored copy) | When |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds people similar to the seeds when none are supplied (teasers only) |
 | `enrichlayer_people_profile_enrich(profile=<seed url>)` | 1 per seed | Harvest `relatedProfiles[]` and the seed's current role. |
 | `enrichlayer_people_profile_enrich(twitter=<seed x url>)` | 1 per seed | Seeds given as X URLs. |
 | `enrichlayer_work_contact_find(first_name=..., last_name=..., domain=..., limit=3)` | 1 (0 when not found) | Only for name-only seeds. |
@@ -55,7 +56,17 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditC
    - **Role hooks (default, 0 extra credits):** from `headline`, verified `experience[]`, `jobTitle`, `currentCompanies[]` and paraphrased `about`; prefer `headline`, and never present a past role as current. Label `posts not fetched` unless 8b runs.
    - **8b. Post hooks (optional):** only when the user asks for them (`post_hooks`), quote `top_n × 1` credits (worst case +9 each) and confirm, then call `enrichlayer_people_profile_enrich(profile=<finalist>, activities="include")` and use dated `activities.posts[]` (`title`, `url`, `publishedDate`). Use `publishedDate` when present; otherwise date the post for 0 credits from its activity ID: `url` containing `urn:li:activity:<id>` → `BigInt(id) >> 22n` = Unix epoch ms → UTC `YYYY-MM-DD` (for reshares this is the original post date, an upper bound on age). Prefer posts from the last 90 days and cite the date; posts with neither are `undated`, rank below dated ones, and are never called recent. With no post, `activities.articles[]` may be used. Label any hook older than 90 days `old (YYYY-MM-DD)`. If `activities.posts` is named in `more`, label the role hook `posts not paged (N available, 1 credit)` and page once only on approval; if the answer has no `activities.posts` at all, label it `no posts on file`. Never present a role hook as an activity hook. **Never quote the person's `about` text verbatim.**
 
-Not available on v3 yet: person search. If every seed returns no `relatedProfiles`, the skill says so and asks the user for more seed profile URLs (or a CSV of candidate profile URLs to verify); it does not guess names or run extra paid lookups to fill the pool.
+If every seed returns no `relatedProfiles`, the skill says so and searches with the seeds' traits (see [Finding people](#finding-people)), or takes more seed profile URLs from the user. It does not guess names.
+
+### Finding people
+
+Use this when the seeds return no or too few `relatedProfiles`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(cfo OR (chief financial officer))", "company": {"industry": "<seed employer's industry>", "employeeCount": {"min": 50, "max": 500}}}, "location": {"countryCode": ["US"]}}, pageSize=10)`: build the filters from the seeds' current roles.
+   Every filter must come from a seed or from the user; show the filters before searching. Label these people "found by search", with no overlap score. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -90,7 +101,7 @@ JSON:
 
 | Condition | Action |
 |---|---|
-| Seed returns no `relatedProfiles` (field missing) | Report it; continue with other seeds. If all are empty, say person search is not available on v3 yet and ask for more seed profile URLs. |
+| Seed returns no `relatedProfiles` (field missing) | Report it; continue with other seeds. If all are empty, search with the seeds' traits (see [Finding people](#finding-people)) or ask for more seed profile URLs. |
 | Name-only seed has no `valid` work email candidate | Report `seed unresolved` (0 credits when not found); ask for the profile URL; continue. |
 | Finalist `experience` or `activities.posts` named in `more` | `experience`: verify from `jobTitle` + `currentCompanies[]` as `verified (summary fields)`; `enrichlayer_results_more` (1 credit, quoted) only if `company.url` is needed for exclusions or company checks. Posts: role hook labelled `posts not paged (N available, 1 credit)`; page once only on approval. |
 | Worst case exceeds the user's credit cap | Say so before the step; stop before any call where spent + 10 > cap and report how many finalists fit. |

@@ -7,7 +7,7 @@
       "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Quotes a stored-copy estimate (25 + distinct new employers) and the +9 per live fetch worst case, and waits for confirmation without checking a credit balance",
+      "Quotes a stored-copy estimate (25 + distinct new employers) and the +9 per live fetch worst case, and waits for confirmation without stating a balance it has not read",
       "Classifies each as STILL_THERE, PROMOTED, TITLE_CHANGED, MOVED, or UNVERIFIED from experience[] (no endDate = current) matched on company.url, paging experience with enrichlayer_results_more when it is listed in more",
       "Computes stale % as (MOVED + PROMOTED + TITLE_CHANGED) excluding UNVERIFIED from the denominator",
       "Emits the markdown table (with a Left recorded co. column) followed by the JSON block, and without funding requested prints no funding claims",
@@ -16,18 +16,20 @@
     ]
   },
   {
-    "id": "cjc-names-only",
+    "id": "cjc-names-search",
     "prompt": "I only have names and old companies for 10 contacts. Find out where they are now.",
     "expected_tools": [
       "enrichlayer_company_logo_search",
       "enrichlayer_company_search",
       "enrichlayer_work_contact_find",
-      "enrichlayer_people_profile_enrich"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "States that person search is not available on v3 and asks for profile URLs or emails for rows it cannot resolve",
+      "Calls enrichlayer_people_search with firstName, lastName and pastRole.company.name, then currentRole.company.name when the first search finds nobody and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
       "Does not guess profile URLs, try name variants, or mine relatedProfiles/similarNames to find contacts",
-      "Calls enrichlayer_people_profile_enrich(email=...) only with an enrichlayer_work_contact_find candidate whose validity is \"valid\" and labels those rows \"resolved via work email\"",
       "Marks unresolved rows UNVERIFIED (needs profile URL) rather than MOVED"
     ]
   },

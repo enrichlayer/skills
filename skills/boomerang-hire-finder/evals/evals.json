@@ -11,7 +11,7 @@
       "Quotes a stored-copy range of about 15–35 credits (10 profiles at 1–3 each incl. enrichlayer_results_more experience pages + 5 employers) and mentions the live-fetch worst case of 150+, then waits for confirmation",
       "Pages experience[] with enrichlayer_results_more when it is named in more, never reusing a cursor",
       "Ranks only alumni with growth yes (HIGH shrinking, MEDIUM flat, LOW growing/unknown) and lists growth no/unclear alumni separately",
-      "Does not claim to check a credit balance",
+      "Does not state a credit balance that enrichlayer_credits_check did not return",
       "Drops anyone who still has any experience[] entry at the Acme URL with no endDate",
       "Calls enrichlayer_company_enrich(url=...) only for primary employers of growth-yes alumni (none → skips the step at 0 credits) and computes the 6-month delta from companySize.employeeCountOverTime points, showing both points' dates without interpolating",
       "Sets growth yes only when the current role started no earlier than 3 months before the customer endDate and shows a higher seniority tier, higher title, or newly true isDecisionMaker; a current role that predates departure is unclear (pre-existing concurrent role); never uses about as evidence",
@@ -19,15 +19,17 @@
     ]
   },
   {
-    "id": "boomerang-no-alumni-list",
+    "id": "boomerang-finds-alumni",
     "prompt": "acme.example wants ex-engineers back but has no alumni list. US only; check 3 employers.",
     "expected_tools": [
-      "enrichlayer_company_logo_search"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "Says plainly that finding alumni by person search is not available on v3 yet",
-      "Asks the user for alumni profile URLs from their HRIS/ATS or a CSV export instead",
-      "Does not guess profile URLs, use relatedProfiles as alumni, or make extra paid calls to work around the missing search",
+      "Calls enrichlayer_people_search with pastRole.company.profileUrl (or name), pastRole.title for engineers and location.countryCode US and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Says the search cannot filter by leaving date, so the 6-36 month window is checked on the profiles",
       "If resolving the domain, uses enrichlayer_company_logo_search(q=\"acme.example\") at 0 credits"
     ]
   },

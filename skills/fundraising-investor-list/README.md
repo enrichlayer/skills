@@ -2,7 +2,7 @@
 
 Give it 3–15 startups that look like yours and have already raised. It reads who actually invested in each of their funding rounds, then cleans investor names (stripping invisible Unicode format characters), maps firm aliases (e.g. `GV` / `Google Ventures`, `GGV Capital` / `Notable Capital`) and deduplicates them within each round, collapses duplicate round records, and ranks those investors by how many of your comparables they backed, how recently, and at which stage. It also builds a Co-Investor Pairing Matrix — which investors keep showing up together in the same rounds (optionally centered on one `focus_investor`) — from the same data at 0 extra credits. When you give a target stage, it also lists who backed your comparables at exactly that stage at any date, so a Seed raise is not left with only recent growth-stage investors. Optionally, it verifies partner profiles you supply at the top firms and adds recent posts and work emails.
 
-**On v3:** the investor ranking, round details and pairing matrix work in full. Finding partners at a firm is not available yet (no employee list or role lookup); give the skill partner profile URLs and it checks they still work at the firm.
+**On v3:** the investor ranking, round details and pairing matrix work in full. For partners, give profile URLs or let the skill find them with people search; it checks they still work at the firm.
 
 ## Example prompts
 

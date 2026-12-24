@@ -11,7 +11,7 @@ Checks CRM contacts against current Enrich Layer person data and labels each as 
 1 per contact with a profile URL or email, 2 per name + domain row resolved via work email (1 if no address is found, 0 for a 404), +2 paging allowance per row whose recorded title contains CEO, Chief, Founder, Chair, President, Partner, VP or Board (extra `experience` pages), 1 per distinct new employer (+1 if funding is requested and on file), +1 per opt-in mover email found. Company resolution is free. 40 contacts with URLs and 8 movers' employers ≈ **48 credits** from stored copies; worst case +9 per profile that must be fetched live (48 + 9 × 48 = 480).
 
 ## On v3
-Works from profile URLs, emails on file, or names with a company domain. There is no person search yet, so name-only contacts (or movers with no valid address at the old domain) are reported as needing a profile URL rather than searched for.
+Works from profile URLs, emails on file, or names with a company domain. Contacts with only a name and old company are found with people search; those with no match are reported as needing a profile URL.
 
 ## Output preview
 | Contact | Status | Now | Since |

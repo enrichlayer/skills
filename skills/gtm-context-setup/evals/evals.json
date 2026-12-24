@@ -7,7 +7,7 @@
       "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Quotes a stored-copy estimate (2–4 credits, including a possible enrichlayer_results_more page for posts) and the live-fetch worst case before the first paid call, and does not claim to know the credit balance",
+      "Quotes a stored-copy estimate (2–4 credits, including a possible enrichlayer_results_more page for posts) and the live-fetch worst case before the first paid call, and does not state a credit balance that enrichlayer_credits_check did not return",
       "Calls enrichlayer_people_profile_enrich with profile=<seed_url> and activities=\"include\"",
       "Derives the company URL from the experience[] entry with no endDate; with several ongoing roles, picks by jobTitle/headline match then currentCompanies[] order (never by latest startDate alone) and states the rule used",
       "If activities.posts is named in more, calls enrichlayer_results_more at most once for it",

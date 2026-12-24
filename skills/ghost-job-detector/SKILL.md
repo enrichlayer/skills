@@ -18,7 +18,7 @@ Every classification is an **evidence-based likelihood, never proof**: a stale p
 | `companies` | Yes | — | 1–10 company domains or company profile URLs. For a single posting, the hiring company's URL or domain |
 | `postings` | No | none | Posting details the user pastes, per company: title, posted date or "posted N days ago", applicant count, description text. The only source of posting age, applicants and wording on v3 |
 | `role_keyword` | No | none | Used to scan pasted descriptions and company post titles. `jobs.count` cannot be filtered by role |
-| `joiner_profiles` | No | none | Opt-in: up to 5 profile URLs the user supplies to check for recent joiners. v3 has no employee list, so the skill does not find joiners itself |
+| `joiner_profiles` | No | none | Opt-in: up to 5 profile URLs to check for recent joiners. When the user asks for joiners without URLs, the skill searches (see [Finding people](#finding-people)) |
 
 A job posting URL alone is not enough: v3 cannot open job postings. Ask the user for the hiring company's URL or domain and, if they want the posting scored, its posted date, applicant count and description text.
 
@@ -28,12 +28,13 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds recent joiners when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Domain → company profile URL (`linkedinUrl`, match on `domain.resolved`) |
 | `enrichlayer_company_search` | 0 | Name → company profile URL when only a name is given |
 | `enrichlayer_company_enrich` | 1 base (no paid sections asked); +9 if fetched live | `jobs.count`, `companySize.employeeCount`, `companySize.employeeCountOverTime[]`, `headcountGrowthMetrics`, `meta.updatedAt` |
 | `enrichlayer_results_more` | 1 per page of `employeeCountOverTime`; 0 for posts pages | Read the headcount series when it is left out of the profile answer and named in `more` |
 | `enrichlayer_company_posts` | 0 | Recent company-page posts with `publishedDate`, scanned for hiring wording |
-| `enrichlayer_people_profile_enrich` | 1 base; +9 if fetched live | Opt-in only: verify user-supplied joiner profiles via `experience[]` |
+| `enrichlayer_people_profile_enrich` | 1 base; +9 if fetched live | Opt-in only: verify supplied or picked joiners via `experience[]` |
 
 Estimate (stored copies):
 - Per company: **1 credit**; **2–3** for large companies whose headcount series must be paged with `enrichlayer_results_more` (domain resolution and posts are free). Worst case +9 if the profile has to be fetched live.
@@ -42,7 +43,7 @@ Estimate (stored copies):
 - Pasted posting details are scored locally: 0 credits.
 
 Rules:
-- No credit-balance tool exists. Quote the estimate (stored copy and live worst case) and wait for confirmation before more than five paid calls or above 20 credits; confirm the joiner check separately.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (stored copy and live worst case) and wait for confirmation before more than five paid calls or above 20 credits; confirm the joiner check separately.
 - Ask for no paid sections: `funding`, `exits`, `acquisitions` and `extra` are not used.
 - Keep the default `maxAgeSeconds` (30 days) unless the user asks for fresh data; a small value forces a live fetch (+9, up to 5 minutes).
 - Sum `creditCost` from every answer and report the actual total next to the estimate, itemising profile credits and `enrichlayer_results_more` paging credits separately.
@@ -67,7 +68,7 @@ Rules:
    - Applicants: render 200 or more as `"200+"`.
    - Description: strip HTML tags (`<br/>`, `<ul>`, `<li>`, `<strong>`, `<p>`) and Markdown markers (`**`, `__`, leading `* ` / `- ` bullets, `#` headings), then look for "evergreen", "pipeline", "talent pool" or "future opportunities" wording.
    - Mark these columns "user-supplied". Without pasted details show `—`, never a guessed value.
-7. **Opt-in joiner check** (only when the user supplies `joiner_profiles` and confirms the cost): `enrichlayer_people_profile_enrich(profile="<profile_url>")` per URL, up to 5. Keep only profiles with an `experience[]` entry with no `endDate` whose `company.url` matches the company URL (normalize trailing slashes and `www.`); report its `title` and `startDate` as evidence of real hiring. Same-name companies do not count. v3 cannot find recent joiners on its own; do not guess profile URLs.
+7. **Opt-in joiner check** (only when the user asks for it and confirms the cost): `enrichlayer_people_profile_enrich(profile="<profile_url>")` per URL, up to 5. Keep only profiles with an `experience[]` entry with no `endDate` whose `company.url` matches the company URL (normalize trailing slashes and `www.`); report its `title` and `startDate` as evidence of real hiring. Same-name companies do not count. Without `joiner_profiles`, search by role and start date (see [Finding people](#finding-people)); do not guess profile URLs.
 8. **Classify** (likelihood, not proof). 6m Δ (post-step Δ when a step change was flagged) is positive above +2%, flat within ±2%, negative below −2%.
    - **LIKELY ACTIVE HIRING**: `jobs.count` > 0 AND positive 6m headcount Δ, with any pasted posting ≤ 14 days old or a hiring post in the last 30 days.
    - **GROWING, HIRING UNCONFIRMED**: `jobs.count` > 0 AND positive 6m Δ, with no pasted posting and no hiring post in the last 30 days. Say the signal rests on posting count and headcount only.
@@ -75,6 +76,16 @@ Rules:
    - **EVERGREEN / STALLED SIGNAL**: `jobs.count` > 0 AND flat or negative 6m Δ with a pasted posting older than 45–60 days or evergreen/pipeline wording; OR `jobs.count` > 0 with a negative 6m Δ and no hiring post in 90 days. Always state caveats: replacement backfills, reposting cadence, recruiting elsewhere.
    - **NO POSTINGS LISTED (insufficient data)**: `jobs.count` is 0 or not on file. Report the 6m Δ alone and note the company may recruit elsewhere. Never label it MIXED or EVERGREEN.
    - Without pasted details, say the signal rests on posting count and headcount only. Headcount can lag announced layoffs.
+
+### Finding people
+
+Use this when the user asks whether anyone joined recently and gave no `joiner_profiles`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "<role words from the posting>", "startDate": {"after": "<posting date or 6 months ago>"}, "company": {"name": "<company name>"}}}, pageSize=5)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Finding nobody is not proof that no one was hired: profiles lag. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

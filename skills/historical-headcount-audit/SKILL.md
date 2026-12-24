@@ -7,7 +7,7 @@ description: Reconstruct a company's headcount around past milestones from its r
 
 > **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
-Point-in-time headcount forensics: read the company's recorded headcount series, match each chosen milestone to the nearest recorded point, and flag contractions or growth around funding, M&A or suspected layoffs. Reduced scope on v3: counts come only from the dates in `companySize.employeeCountOverTime` (no count at an arbitrary date), and there is no employee list, so the departure audit only checks profile URLs the user supplies.
+Point-in-time headcount forensics: read the company's recorded headcount series, match each chosen milestone to the nearest recorded point, and flag contractions or growth around funding, M&A or suspected layoffs. Reduced scope on v3: counts come only from the dates in `companySize.employeeCountOverTime` (no count at an arbitrary date), and the opt-in departure audit is a sample: profile URLs the user supplies, or past employees found with `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -19,7 +19,7 @@ Point-in-time headcount forensics: read the company's recorded headcount series,
 | `max_events` | No | `6` | Cap on auto-derived anchor events shown (most recent first), for readability. |
 | `max_gap_days` | No | `45` | A milestone with no recorded point within this many days shows `n/a`. |
 | `include_departures` | No | `false` | Opt-in departure check on `departure_profiles`. |
-| `departure_profiles` | With `include_departures` | — | Profile URLs of suspected leavers (pasted list, CSV or CRM export). v3 has no employee list, so the skill cannot find leavers itself. |
+| `departure_profiles` | No | — | Profile URLs of suspected leavers (pasted list, CSV or CRM export). When left out, the skill searches for past employees (see [Finding people](#finding-people)). |
 
 ## Tools & Credit Budget
 
@@ -27,20 +27,21 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds past employees when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Resolve a domain to the company profile URL. |
 | `enrichlayer_company_search` | 0 | Resolve a name when no domain is given. |
 | `enrichlayer_company_enrich` | 1 base; +1 `funding`, +1 `acquisitions` when non-empty; +9 if fetched live | One call returns `companySize.employeeCountOverTime[]`, `companySize.employeeCount`, `headcountGrowthMetrics`, funding round dates and acquisition dates. |
 | `enrichlayer_results_more` | 1 per page (charged like the original lookup; check each page's `creditCost`) | Only if `employeeCountOverTime` or `funding.rounds` is left out of the answer and named in `more`. Long daily series page sequentially from the oldest point, typically 2 pages. |
-| `enrichlayer_people_profile_enrich` | 1 base; +9 if fetched live | Opt-in departure check, one call per supplied profile URL. |
+| `enrichlayer_people_profile_enrich` | 1 base; +9 if fetched live | Opt-in departure check, one call per supplied or picked person. |
 
 Every answer carries `creditCost`; sum it and report the actual total next to the estimate. 404s and errors are free.
 
 Budget example (no departures): resolution (0) + profile with only the sections needed (`funding` only → 2; `funding` + `acquisitions` → 3) when the series comes back inline. Large companies with long daily histories need `enrichlayer_results_more` paging at +1 per page (typically 2) → quote **2–4** for funding-only, **3–5** with acquisitions; worst case +9 live. Every milestone reads from the same series, so more milestones cost nothing extra. Opt-in departures on 10 supplied profiles: +10 (worst case +100 live).
 
 Guardrails:
-- There is no credit-balance tool. Quote the estimate (stored-copy price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits — in practice, before any departure check of 6+ profiles.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (stored-copy price and live worst case) and wait for confirmation before more than five paid calls or above 20 credits — in practice, before any departure check of 6+ profiles.
 - Resolve names and domains with the free search tools; never guess a profile URL.
-- Not available on v3 yet: headcount at an arbitrary past date and employee lists. The skill uses the nearest recorded point (shown with its own date, never interpolated) and only checks user-supplied profiles. It does not guess leavers or run extra paid calls to find them.
+- Not available on v3 yet: headcount at an arbitrary past date. The skill uses the nearest recorded point (shown with its own date, never interpolated) and does not guess leavers.
 - Counts are derived from public profile data and can lag real-world changes; treat them as directional.
 
 ## Workflow
@@ -60,8 +61,18 @@ Guardrails:
    - `DATA_STEP`: a change of ±5% or more between points ≤ 10 days apart. Mark affected rows (and any delta spanning the step) and report it as a possible data artifact; do not speculate about the cause.
    For each event add a one-line read comparing paces: "growth accelerated / held / slowed after the event" (held = paces within ±0.5 pt).
    Also show `headcountGrowthMetrics` (`quarterlyGrowthRate`, `annualGrowthRate`, `trend`, `velocity`, `lastComputedAt`) when present, and `companySize.employeeCount` as today's listed employee profiles, labelled separately from the series.
-9. **Departure check (opt-in, `include_departures=true`).** Not available on v3 yet: finding leavers (employee list). Say so, and ask for `departure_profiles` if none were supplied; without them, skip this section. For each URL: `enrichlayer_people_profile_enrich(profile="https://www.linkedin.com/in/example-cfo")`. Find `experience[]` entries whose `company.url` matches the company URL (normalize trailing slashes and `www.`; same-name companies are a different company). Classify: `left` (latest matching entry has `endDate`), `still current` (an entry with no `endDate`), `no match` (company not in history). Show `endDate` as given (`2026` → "2026 (year-only)"). Group leavers by `jobFunction`, else by `title`. Note the current employer from `currentCompanies[]`. This is a check of the supplied list, not a census.
+9. **Departure check (opt-in, `include_departures=true`).** Use `departure_profiles`, or find past employees (see [Finding people](#finding-people)); with neither, skip this section. For each supplied or picked person: `enrichlayer_people_profile_enrich(profile="https://www.linkedin.com/in/example-cfo")`. Find `experience[]` entries whose `company.url` matches the company URL (normalize trailing slashes and `www.`; same-name companies are a different company). Classify: `left` (latest matching entry has `endDate`), `still current` (an entry with no `endDate`), `no match` (company not in history). Show `endDate` as given (`2026` → "2026 (year-only)"). Group leavers by `jobFunction`, else by `title`. Note the current employer from `currentCompanies[]`. This is a check of a list, not a census.
 10. **Report.** Stamp each count with its recorded point date and the profile's `meta.updatedAt`. Report `creditCost` total vs estimate. Never fabricate points or fields; a missing series means "not on file".
+
+### Finding people
+
+Use this when `include_departures=true` and no `departure_profiles` were supplied. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"pastRole": {"company": {"profileUrl": ["<company profile URL>"]}}}, pageSize=25)`.
+   Teasers do not show past roles, so the profile lookup has to confirm them. If the company URL finds nobody, search once more with `pastRole.company.name`. Set `exclude={"currentRole": {"company": {"profileUrl": ["<company profile URL>"]}}}` to leave out people still there. The search cannot filter or sort by leaving date, so many picked people may have left long ago; say so before quoting. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -97,7 +108,7 @@ Credits: estimate 6 · actual 6 (sum of creditCost)
   "headcount_growth_metrics": {"annualGrowthRate": -0.142, "trend": "declining", "lastComputedAt": "2026-12-01"},
   "flags": ["CONTRACTION"],
   "departures": [{"profile_url": "https://www.linkedin.com/in/example-cfo", "title": "CFO", "ended": "2026-05", "function": "Finance", "status": "left"}],
-  "not_available_on_v3": ["headcount at arbitrary dates", "employee list for departures"],
+  "not_available_on_v3": ["headcount at arbitrary dates"],
   "credits_estimate": 6,
   "credits_actual": 6
 }

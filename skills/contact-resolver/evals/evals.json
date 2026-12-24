@@ -29,10 +29,14 @@
     "expected_tools": [
       "enrichlayer_company_logo_search",
       "enrichlayer_work_contact_find",
-      "enrichlayer_people_profile_enrich"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "Says person search is not available on v3 and resolves through enrichlayer_work_contact_find(full_name=\"Jane Doe\", domain=\"acme.example\", limit=...)",
+      "Calls enrichlayer_people_search with firstName Jane, lastName Doe and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Uses enrichlayer_work_contact_find(full_name=\"Jane Doe\", domain=\"acme.example\", limit=...) when the search finds nobody or the profile returns no work email",
       "Calls enrichlayer_people_profile_enrich(email=...) only with a candidate whose validity is valid, never a catchall one",
       "Confirms identity via a current experience entry whose company.url matches the domain's linkedinUrl and labels the match resolved via work email",
       "Returns the email synchronously with its validity verdict, without guessing an address pattern",

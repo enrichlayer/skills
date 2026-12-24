@@ -9,7 +9,7 @@ description: Finds honest, evidence-tiered signals that a company uses a given t
 
 Check a list of accounts for evidence that they use a tool, labeling every match with its evidence tier and confidence instead of claiming a verified install base.
 
-Reduced scope on v3: job search, job postings and employee search are not available on v3 yet, so this skill no longer reads posting descriptions or counts employees who list a tool as a skill. It uses the company profile's `technologies` and `products` lists, the company's posts, and the skills of employee profiles the user supplies.
+Reduced scope on v3: job search and job postings are not available on v3 yet, so this skill does not read posting descriptions. It uses the company profile's `technologies` and `products` lists, the company's posts, the skills of employee profiles the user supplies, and a count of employees who list the tool (`enrichlayer_people_search`; see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -19,7 +19,7 @@ Reduced scope on v3: job search, job postings and employee search are not availa
 | `accounts` | Yes | — | Company domains or company profile URLs to check. To build the account list first, use `icp-account-list` or `lookalike-accounts`. |
 | `max_accounts` | No | `10` | Cap per run. |
 | `window` | No | `90d` | Only company posts with a `publishedDate` inside this window count as evidence. |
-| `employee_profiles` | No | — | Profile URLs of people at an account (e.g. from a CRM export). Needed for employee-skill evidence: v3 cannot list or search a company's employees yet. Max 5 per account. |
+| `employee_profiles` | No | — | Profile URLs of people at an account (e.g. from a CRM export). Needed for employee-skill evidence: when left out, the skill can count and find people (see [Finding people](#finding-people)). Max 5 per account. |
 
 ## Tools & Credit Budget
 
@@ -27,15 +27,16 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds people who list the tool as a skill when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Resolve a domain to its company profile URL (`linkedinUrl`); pick per step 2. |
 | `enrichlayer_company_enrich` | 1 (no paid sections requested); +9 if fetched live | `websiteUrl` (the site the technologies were detected on), `technologies.items[]` (a short sample of web technologies, plus `technologies.count`), `products.items[]` (a short sample of software detected or listed as used by the company, may overlap with web technologies, with `status`, plus `products.count`), `jobs.count` (context only), `meta.updatedAt`. |
 | `enrichlayer_company_posts` | 0 | Post archive, newest first; scan `title` for the tool name. |
-| `enrichlayer_people_profile_enrich` | 2 with `careerInsight="include"` (1 base + 1); +9 if fetched live | Optional: `careerInsight.skills` and current role in `experience[]` for user-supplied employee profiles. |
+| `enrichlayer_people_profile_enrich` | 2 with `careerInsight="include"` (1 base + 1); +9 if fetched live | Optional: `careerInsight.skills` and current role in `experience[]` for supplied or picked employee profiles. |
 
 **Per account:** company profile 1 + posts 0 = **1 credit per account**, for any number of tools (one profile serves all tools). Each user-supplied employee profile adds 2. Examples (stored copies): 10 accounts × 1–3 tools = **10 credits**; 10 accounts plus 3 employee profiles each = 10 + 60 = **70 credits**. Worst case adds 9 per profile that must be fetched live (10 accounts: up to 100; with 30 employee profiles: up to 70 + 360 = 430). 404s and errors are free.
 
 Guardrails:
-- There is no credit-balance tool. Quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits. Report the actual total from the summed `creditCost`.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the stored-copy estimate and the live-fetch worst case, and wait for confirmation before more than five paid calls or above 20 credits. Report the actual total from the summed `creditCost`.
 - Dedupe domains and URLs before calling; never repeat a 404.
 - Do not pass `maxAgeSeconds` unless the user asks for fresh data (the 30-day default avoids the +9 live fetch).
 - Request no company sections: `technologies`, `products`, `jobs` and `meta` come with the base profile.
@@ -55,8 +56,8 @@ Guardrails:
    3. A `products.items[]` entry whose `status` says the company does not use the product is recorded as "listed as not used", not as adoption.
    4. Record `jobs.count` as context ("N open postings on profile"; a round maximum such as 1000 → "1,000+ (possibly capped)"). 0 means none listed there; the company may recruit elsewhere.
 4. **Company posts (free).** `enrichlayer_company_posts(url=<company url>, page=1, pageSize=50)`. Count the posts whose `publishedDate` is inside `window` (not the page size, not undated posts) and report that number as coverage. Scan their `title` for the tool name; keep matches with a ≤ 20-word quote and the post `url`. Read `page=2` only if every post on page 1 is inside the window. Word a negative as "no post excerpt in the window names <tool>".
-5. **Employee skills (only with `employee_profiles`).** For each supplied URL, `enrichlayer_people_profile_enrich(profile=<url>, careerInsight="include")`. Count the person only if an `experience[]` entry with no `endDate` has a `company.url` matching the account URL (normalize trailing slashes and `www.`), and `careerInsight.skills` contains the tool. Without supplied profiles, write "Employee-skill check: not available on v3 yet (no employee search); supply profile URLs to run it."
-6. **Not available on v3 yet.** Say so once in the report: job-posting text (job search and job profiles) and company-wide employee-skill counts (employee search) cannot be checked. Do not infer stack from `jobs.count`, `relatedProfiles[]` or guessed names, and do not spend credits trying.
+5. **Employee skills (on request).** Count people who list the tool (see [Finding people](#finding-people)). For each supplied URL, `enrichlayer_people_profile_enrich(profile=<url>, careerInsight="include")`. Count the person only if an `experience[]` entry with no `endDate` has a `company.url` matching the account URL (normalize trailing slashes and `www.`), and `careerInsight.skills` contains the tool. When it was not asked for, write "Employee-skill check: not run."
+6. **Not checked.** Say so once in the report: job-posting text (job search and job profiles) is not available on v3 yet. Do not infer stack from `jobs.count`, `relatedProfiles[]` or guessed names, and do not spend credits trying.
 7. **Tag evidence tier and confidence:**
    | Tier | Rule | Confidence |
    |---|---|---|
@@ -68,6 +69,18 @@ Guardrails:
    Two or more independent tiers for one company raise confidence by one level (max High).
 8. **Caveats, always shown.** `technologies` covers the public website at `websiteUrl` only, so back-office tools (warehouses, ETL) rarely appear there. `technologies` and `products` show only a short sample of `count`. Post titles are truncated excerpts (about the first 150 characters); a tool named later in the post is not seen. Posts can mention a partner or an evaluation, not a deployment. Skills are self-reported and can be stale. This is proxy evidence, not an installed-software inventory.
 9. **Dates.** Never fabricate signals or fields; stamp every claim with its date (`publishedDate` for posts, `meta.updatedAt` for profiles).
+
+### Finding people
+
+Use this when the user asks for employee-skill evidence and gave no `employee_profiles`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).**
+   - People listing the tool (count only): `enrichlayer_people_search(filters={"skills": "dbt", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=0)`
+   - A few of them: `enrichlayer_people_search(filters={"skills": "dbt", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=5)`
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. `totalCount` comes with no names, so also check a few teasers for the right company before using it. Report "about N profiles at the company list the skill", which shows familiarity, not that the company uses the tool. The count needs no profile lookup. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 2 credits per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -91,7 +104,7 @@ Verdict: Snowflake evidence at acme.example (High) and globex.example (Low); no 
 | Employee Skill | Not run (no profiles supplied) | — | — |
 Hiring context: 7 open postings on profile. Caveat: website technologies are for careers.initech.example, not initech.example.
 
-Not available on v3 yet: job-posting text and company-wide employee-skill counts.
+Not checked: job-posting text (not available on v3 yet).
 Credits: estimate 9 (3 company profiles × 1 + 3 employee profiles × 2; worst case 63 if all 6 are fetched live); actual 9.
 ```
 
@@ -121,7 +134,7 @@ Credits: estimate 9 (3 company profiles × 1 + 3 employee profiles × 2; worst c
       ]
     }
   ],
-  "not_available_on_v3": ["job postings", "employee search"],
+  "not_available_on_v3": ["job postings"],
   "caveat": "Proxy evidence from website technologies, product listings, posts and self-reported skills; not a verified install base.",
   "credits_estimate": 9,
   "credits_worst_case": 63,
@@ -143,4 +156,4 @@ Credits: estimate 9 (3 company profiles × 1 + 3 employee profiles × 2; worst c
 | `technologies` / `products` missing | Report "not on file", not "none". |
 | No matches in any tier | Report "no evidence found" — absence is not proof of non-use. |
 | Unresolved domain | Record "unresolved domain" and list the top candidates (step 2.3); do not guess a company. |
-| Asked for job-posting or employee-count evidence | State it is not available on v3 yet; offer the employee-skill check on supplied profile URLs instead. |
+| Asked for job-posting or employee-count evidence | State that job-posting text is not available on v3 yet; count employees who list the skill with a people search (see [Finding people](#finding-people)). |

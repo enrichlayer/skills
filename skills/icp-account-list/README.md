@@ -15,7 +15,7 @@ Opt-in stages: `include_buyers=true` adds 1 credit per buyer profile (2 when you
 
 Zero postings show as "0 postings on company profile (may recruit elsewhere)", not "not hiring". Growth scoring uses the same bands as `account-prioritizer`.
 
-**On v3:** profile checks, headcount growth, funding, open-postings counts, buyer verification and work emails work. Filtered company search, employee or role search and job titles are not available on v3 yet, so you supply the candidate companies (list, CSV or seeds) and the buyer profile URLs or names.
+**On v3:** profile checks, headcount growth, funding, open-postings counts, buyer verification and work emails work. Filtered company search and job titles are not available on v3 yet, so you supply the candidate companies (list, CSV or seeds). Buyers come from profile URLs or names you supply, or from people search by role.
 
 ## Output preview
 

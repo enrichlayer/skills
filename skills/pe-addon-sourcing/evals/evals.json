@@ -14,7 +14,7 @@
       "Keeps a possible match (different domain.resolved) in possible_match with empty top-level company/url and no failed_filters until the URL is confirmed",
       "If every candidate is pre-dropped, shows a threshold ladder from observed values (possible matches counted separately), notes funding/acquirer/ownership not checked, and offers priced options (verify closest as-is, or widen the band) without spending",
       "Quotes a stored-copy estimate of up to 4 credits per company (about 20 for 5) plus the +9 per live fetch worst case, and confirms before spending",
-      "Does not call a credit-balance tool and reports the actual total from summed creditCost",
+      "Does not state a credit balance that enrichlayer_credits_check did not return",
       "Verifies with enrichlayer_company_enrich(url=..., funding=\"include\", acquisitions=\"include\", extra=\"include\") and no other parameters",
       "Applies HQ (location.country), foundedYear, companySize and stock.ipoStatus filters on each profile",
       "Drops companies with acquisitions.acquiredBy present and labels a missing acquiredBy \"not on file\"",
@@ -42,13 +42,16 @@
     "expected_tools": [
       "enrichlayer_company_enrich",
       "enrichlayer_people_profile_enrich",
-      "enrichlayer_work_contact_find"
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_search"
     ],
     "assertions": [
+      "Calls enrichlayer_people_search with currentRole.title words for owner, founder and CEO and currentRole.company.name, once per top target and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Keeps experience[] entries with no endDate whose company.url matches the target and reports tenure from startDate",
       "Reads similarCompanies[] from the seed profile and verifies each suggestion with enrichlayer_company_enrich before ranking",
       "Filters on location.country US and region Texas from each verified profile",
-      "States that finding owners needs employee or role lookup, which v3 does not have yet, asks for owner profile URLs or names, and marks targets without them \"not checked (owner profile needed)\" instead of guessing people",
-      "For supplied owner profiles, keeps experience[] entries with no endDate whose company.url matches the target and reports tenure from startDate",
       "Uses enrichlayer_work_contact_find(full_name=..., domain=..., limit=...) for emails and presents only validity \"valid\" as confirmed"
     ]
   }

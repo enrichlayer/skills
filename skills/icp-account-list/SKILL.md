@@ -9,7 +9,7 @@ description: Ranks a user-supplied or seed-expanded list of companies against st
 
 Take a candidate list of companies, check each against the ICP, and rank the matches by 6-month headcount growth and open postings, with funding verified from the company profile. Optionally verify one buyer per account and write a dated outreach draft, pausing for credit approval before each stage.
 
-Reduced scope on v3: filtered company search (by country, industry, size, keywords, founding year) and employee or role search are not available on v3 yet. The skill does not discover accounts or buyers on its own: the user supplies the candidates (company names, domains, profile URLs or a CSV/CRM export) or a few seed companies whose `similarCompanies[]` become candidates, and supplies buyer profile URLs or names for the opt-in buyer stage.
+Reduced scope on v3: filtered company search (by country, industry, size, keywords, founding year) is not available on v3 yet. The skill does not discover accounts on its own: the user supplies the candidates (company names, domains, profile URLs or a CSV/CRM export) or a few seed companies whose `similarCompanies[]` become candidates, and the opt-in buyer stage uses supplied buyers or finds them with `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -25,7 +25,7 @@ Reduced scope on v3: filtered company search (by country, industry, size, keywor
 | `max_accounts` | No | 10 | 1–25 ranked rows. Caps the paid profile calls. |
 | `job_keyword` | No | — | Not available on v3 yet: `jobs.count` has no titles. Say so and rank on the total count. |
 | `include_buyers` | No | `false` | Opt-in Stage 3: verify one buyer per ranked account. |
-| `buyers` | If `include_buyers` | — | Per account: a profile URL, or a full name (resolved via work email). v3 has no role lookup or employee search. |
+| `buyers` | No | — | Per account: a profile URL, or a full name (resolved via work email). When left out, the skill searches by `buyer_role` (see [Finding people](#finding-people)). |
 | `buyer_role` | No | — | Used only to check the supplied buyer's current `title`; never to search. |
 | `draft_outreach` | No | `false` | Opt-in Stage 4: one ≤ 120-word draft per verified buyer. |
 | `offer` | No | from GTM context | One-line value prop for drafts. |
@@ -37,6 +37,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Prices are for a stored copy;
 
 | Stage | Tool | Credits (stored) | Per run (N accounts, S seeds, K buyers) |
 |---|---|---|---|
+| Finds buyers at a qualified account when none are supplied (teasers only) | `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | 1 per search |
 | 1 | `enrichlayer_company_search(q=<name>)` / `enrichlayer_company_logo_search(q=<domain>)` | 0 | 0 |
 | 1 (seeds) | `enrichlayer_company_enrich(url=<seed_url>)` | 1 | S |
 | 1–2 | `enrichlayer_company_enrich(url=<url>, funding="include", extra="include")` (+ `activities="include"` when drafting, free) | 1 base + 1 `funding` + 1 `extra`, each only when non-empty | ≤ 3 × N |
@@ -51,7 +52,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Prices are for a stored copy;
 - Default list estimate = **≤ 4 × N credits** (N=10 → ≤ 40, including a series `enrichlayer_results_more` per account), plus S for seeds (3 seeds → 3). Worst case if every profile is fetched live: **≤ 13 × N + 10 × S** (N=10, S=3 → ≤ 160).
 - Opt-in stages: buyers 1 per account by URL (K=5 → 5, worst 50 live), emails 1 per buyer (K=5 → 5). Full run N=10, K=5 with emails ≈ **50 credits** stored, ≤ 185 worst case.
 - Pre-filter for free before paying: drop candidates whose `enrichlayer_company_search` / `enrichlayer_company_logo_search` result shows a `location.country` other than `country`, or an `employeeCount` above 2 × `employee_count_max` or below 0.5 × `employee_count_min` (anything closer is verified with the paid profile, since search counts can differ from it), and `similarCompanies[]` entries whose `location.rawLocationString` clearly names another country. Rows dropped after the profile call have cost up to 3 credits each.
-- There is no credit-balance tool. Quote the estimate for each stage and wait for confirmation when it exceeds 20 credits or five paid calls.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate for each stage and wait for confirmation when it exceeds 20 credits or five paid calls.
 
 ## Workflow
 
@@ -70,9 +71,19 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Prices are for a stored copy;
    | Open postings (`jobs.count`) | ≥ 10 → 40 | 3–9 → 25 | 1–2 → 10 | 0 → 0, flagged |
 
    Band growth on the unrounded value. ICP fit 10 pts (all post-filters matched, HQ in `country`). Unknown components score 0 and are flagged. Sort by score desc, then growth desc.
-9. **Stage 3 — buyers (only if `include_buyers=true`):** employee search and role lookup are not available on v3 yet: say so and use the `buyers` the user supplied. Quote `K` credits (worst `10 × K`) and confirm. Profile URL → `enrichlayer_people_profile_enrich(profile=<buyer_url>, activities="include")`. Name only → `enrichlayer_work_contact_find(full_name=<name>, domain=<websiteUrl domain>, limit=3)`, then `enrichlayer_people_profile_enrich(email=<candidate whose validity is "valid">, activities="include")`, labelled "resolved via work email"; no `valid` candidate → "buyer not verified", never look up `catchall` addresses. Strict check: keep the buyer only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the account URL (drops same-name companies and subsidiaries). If `buyer_role` is given and the current `title` does not match, keep the buyer and flag `title_mismatch`. Account with no supplied buyer → "no buyer supplied"; never infer one from `relatedProfiles[]` or guessed names.
+9. **Stage 3 — buyers (only if `include_buyers=true`):** use the `buyers` the user supplied, and find the rest by role (see [Finding people](#finding-people)). Quote `K` credits (worst `10 × K`) and confirm. Profile URL → `enrichlayer_people_profile_enrich(profile=<buyer_url>, activities="include")`. Name only → `enrichlayer_work_contact_find(full_name=<name>, domain=<websiteUrl domain>, limit=3)`, then `enrichlayer_people_profile_enrich(email=<candidate whose validity is "valid">, activities="include")`, labelled "resolved via work email"; no `valid` candidate → "buyer not verified", never look up `catchall` addresses. Strict check: keep the buyer only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the account URL (drops same-name companies and subsidiaries). If `buyer_role` is given and the current `title` does not match, keep the buyer and flag `title_mismatch`. Account with no supplied or picked buyer → "no buyer"; never infer one from `relatedProfiles[]` or guessed names.
 10. **Stage 4 — drafts (only if `draft_outreach=true`):** apply the `signal-led-outreach` hook rules with no extra calls. Hooks must be within 90 days of today: buyer `activities.posts[].publishedDate` > company `activities.posts[].publishedDate` > funding round `announcedDate` > growth (with both point dates). A post without `publishedDate` is dated by decoding its URL (`urn:li:activity:<id>` → `BigInt(id) >> 22n` = epoch ms → UTC `YYYY-MM-DD`; for reshares an upper bound on age); undatable posts are `undated`, rank below every dated signal and are never called recent. `jobs.count` is undated and is never a hook. Draft ≤ 120 words citing one dated hook; never quote `about`. If `find_email=true`, quote K credits, then `enrichlayer_work_contact_find(full_name=<fullName>, domain=<domain>, limit=3)`: report the `valid` candidate as confirmed, `catchall` as "domain accepts any address (unconfirmed)", none → "not found" (free). Skip buyers whose email was already resolved in step 9.
 11. Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the item's own date. Stop when the user declines a stage and return results so far. Report the actual total (summed `creditCost`) next to the estimate.
+
+### Finding people
+
+Use this in stage 3 for accounts without a supplied buyer. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(vp OR head OR chief) finance", "company": {"name": "<company name>"}}}, pageSize=3)`: title words from `buyer_role`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Top-ranked accounts only, one search each. A supplied name without a URL can be searched with `firstName` and `lastName` instead of `title`. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -108,5 +119,5 @@ With `include_buyers` / `draft_outreach`: `"buyer": {"name": "", "title": "", "p
 | `jobs.count` missing / 0 | `unknown` / `"0 postings on company profile (may recruit elsewhere)"`, flagged — not "not hiring". |
 | `job_keyword` given | Say v3 cannot filter postings by function yet; rank on the total count. |
 | Buyer fails current-role check | "no verified buyer"; do not substitute a same-name company's employee. |
-| No buyer supplied | "no buyer supplied"; do not search or guess — role lookup is not available on v3 yet. |
+| No buyer supplied | Search by `buyer_role` (see [Finding people](#finding-people)); none found or picked → "no buyer". Do not guess. |
 | Email candidates only `catchall` / `invalid` | Report the verdict; never present as confirmed. |

@@ -60,7 +60,7 @@
     ],
     "assertions": [
       "States resolving is free and verification costs 1 credit per company from the stored copy, with a worst case of 10 per live fetch",
-      "Quotes the verify estimate and waits for confirmation before the paid calls; does not claim to know the credit balance",
+      "Quotes the verify estimate and waits for confirmation before the paid calls; does not state a credit balance that enrichlayer_credits_check did not return",
       "Calls enrichlayer_company_enrich with url and maxAgeSeconds only, with no sections",
       "Reports the actual total from the summed creditCost"
     ]

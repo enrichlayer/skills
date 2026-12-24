@@ -17,11 +17,11 @@ Checks a list of former employees ("alumni") for people who left your company 6�
 | Domain/name instead of company URL | +0 | +0 |
 | Work email (opt-in) | +1 per shortlisted alum found | same |
 
-Profiles looked up in the last 30 days are served from storage; a live fetch adds 9 credits. Long-career profiles can need 1–2 extra credits for additional work-history pages. Not-found lookups are free. There is no balance check: the skill quotes the estimate, asks before spending, and reports the actual total.
+Profiles looked up in the last 30 days are served from storage; a live fetch adds 9 credits. Long-career profiles can need 1–2 extra credits for additional work-history pages. Not-found lookups are free. `enrichlayer_credits_check` reads the remaining balance for free; the skill quotes the estimate, asks before spending, and reports the actual total.
 
 ## On v3
 
-Profile verification, employer headcount trends and work emails work. Finding alumni without a list (person search) is not available on v3 yet, so you supply the alumni URLs.
+Profile verification, employer headcount trends and work emails work. Supply the alumni URLs, or let the skill find alumni with people search. Search cannot filter by leaving date, so some people it finds will fall outside the window.
 
 ## Output preview
 

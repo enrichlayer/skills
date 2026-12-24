@@ -1,6 +1,6 @@
 ---
 name: fundraising-investor-list
-description: Builds a ranked investor target list by reading who backed 3–15 comparable funded startups round by round, with a co-investor pairing matrix; optionally verifies partner profiles the user supplies at the top firms (partner discovery is not available on v3 yet). Use when asked to "find investors for my raise", "who invests in companies like ours", "build a VC target list", or "which funds backed our comparables".
+description: Builds a ranked investor target list by reading who backed 3–15 comparable funded startups round by round, with a co-investor pairing matrix; optionally finds and verifies partners at the top firms. Use when asked to "find investors for my raise", "who invests in companies like ours", "build a VC target list", or "which funds backed our comparables".
 ---
 
 # Fundraising Investor List
@@ -9,7 +9,7 @@ description: Builds a ranked investor target list by reading who backed 3–15 c
 
 Find the investors most likely to fund you by reading the actual round-by-round `funding.rounds[].investors[]` of comparable startups, and rank them by how often, how recently, and at which stage they backed your comparables.
 
-Finding partners at a firm needs an employee list or role lookup, which v3 does not have yet. The investor ranking and pairing matrix work in full; the partner step only verifies and enriches partner profile URLs the user supplies.
+The opt-in partner step verifies partner profile URLs the user supplies, or finds partners with `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -28,14 +28,15 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds partners at a firm when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Resolve a comparable's domain to its profile URL. |
 | `enrichlayer_company_search` | 0 | Fallback to resolve a comparable whose logo match is ambiguous; resolve a firm name to its profile URL when `investors[].url` is missing. |
 | `enrichlayer_company_enrich` | 1 base + 1 when `funding` returns data = 2 per funded comparable (1 when no funding is on file); +9 per live fetch | Funding rounds and investors per comparable. |
 | `enrichlayer_results_more` | Same as the lookup that produced the cursor | Only when `funding.rounds` is left out of a long answer. |
-| `enrichlayer_people_profile_enrich` | 1 per partner (`activities` free); +1 per work email returned with `workEmail="include"`; +9 per live fetch | Opt-in: verify a user-supplied partner profile. |
+| `enrichlayer_people_profile_enrich` | 1 per partner (`activities` free); +1 per work email returned with `workEmail="include"`; +9 per live fetch | Opt-in: verify a supplied or picked partner. |
 | `enrichlayer_work_contact_find` | 1 (0 when not found) | Opt-in: fallback when `workEmail` returns no address. |
 
-There is no credit-balance tool. Errors and 404s are not charged.
+`enrichlayer_credits_check` reads the remaining balance for free. Errors and 404s are not charged.
 
 **Quote two numbers separately before spending:**
 - **Startup scan:** comparables × 2 at the stored-copy price; domain resolution is free. 10 comparables given as domains ≈ `10 × 2 = 20` credits. Worst case if every profile must be fetched live: +9 each, `20 + 90 = 110` credits.
@@ -57,13 +58,23 @@ The confirmation gate is in Step 2.
    - **Co-Investor Pairing Matrix (0 extra credits).** Strictly from the cleaned, intra-round-deduped `funding.rounds[].investors[]` retained in Step 4, form every unordered pair of distinct normalized investors `(Investor A, Investor B)` that appear in the same round (when `focus_investor` is set, keep only pairs that include it). For each pair count (i) distinct comparables co-backed, (ii) co-invested rounds in-window, and (iii) the stages of those rounds. Sort by (i), then (ii). Rounds labelled `"investor list undisclosed"` contribute no pairs; never infer co-investment across different rounds. If `focus_investor` matches no retained investor, say so and show the unfiltered top pairs. Show the top 15 pairs; list pairs with one co-invested round only if fewer than 15 pairs have two or more, and state how many were omitted. If all pairs come from one comparable, say so in one line above the table.
    - **Stage-matched backers (any date, 0 extra credits).** When `target_stage` is set: for each comparable, list the investors in rounds whose `fundingType` equals `target_stage`, regardless of `recency_years`, with date and lead flag; rank investors by distinct comparables.
    - **Thin window.** If fewer than half the comparables have an in-window round with disclosed investors, say so at the top, and also show the ranking at the smallest wider window (whole years) that brings in at least half, clearly labelled, from data already fetched.
-6. **Partners (opt-in).** Partner discovery is not available on v3 yet: there is no employee list or role lookup, so the skill cannot find who works at a firm. Say so, and ask for partner profile URLs instead. Do not guess profile URLs, names or emails, and do not mine `relatedProfiles[]` for partners. With `partner_profiles` supplied and the estimate confirmed:
+6. **Partners (opt-in).** Use `partner_profiles` when supplied; otherwise find partners at the firms the user picks (see [Finding people](#finding-people)). Do not guess profile URLs, names or emails, and do not mine `relatedProfiles[]` for partners. With the estimate confirmed:
    - Firm URL: `investors[].url` from the rounds; otherwise `enrichlayer_company_search(q=<firm>)` (free), picking by name and domain.
    - `enrichlayer_people_profile_enrich(profile=<partner url>, activities="include")`; add `workEmail="include"` only when `partner_emails=true`.
    - Keep a person as a current partner only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the firm URL. Otherwise report "not a current employee on file" and drop them.
    - Ground any partner note in `headline`, `experience[]` (`title`), and `activities.posts[]` (`title`, `publishedDate`) — never quote `about`.
    - Work email: an address with `type: "work"` in `contactInformation.emails[]`. If none, and `partner_emails=true`: `enrichlayer_work_contact_find(full_name=<fullName>, domain=<firm domain>, limit=3)`; report only `valid` candidates as confirmed and `catchall` as unconfirmed.
 7. Never invent check sizes, theses, or portfolio companies that are not in the returned data. Sum `creditCost` across all calls and report it next to the estimate.
+
+### Finding people
+
+Use this for the opt-in partner step when no `partner_profiles` were supplied. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(partner OR principal OR (managing director))", "company": {"name": "<company name>"}}}, pageSize=5)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. One search per confirmed top firm. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -102,7 +113,7 @@ Credits: quoted 20 (+12 partners; worst case 110 + 66), spent 19
 |---|---|---|---|---|---|
 | Example Ventures | Jordan Example | Partner | https://www.linkedin.com/in/example-partner | Posted on seed SaaS metrics (2026-11-20) | jordan@examplevc.example (valid) |
 
-Partner discovery is not available on v3 yet; partners above were supplied by the user and verified against the firm URL.
+Partners above were <supplied by the user | found by people search> and verified against the firm URL.
 Notes: fallback resolutions, omitted pairs, other caveats.
 ```
 
@@ -120,4 +131,4 @@ Notes: fallback resolutions, omitted pairs, other caveats.
 | No `funding` in the response | List the comparable as "no funding on file"; do not count it toward investor rankings. |
 | Round with no `investors[]` | Label `"investor list undisclosed"`; never guess investors. |
 | Partner fails the company-URL check | Drop it (same-name company or former employee); report "not a current employee on file". |
-| Partners requested without profile URLs | Say partner discovery is not available on v3 yet and ask for profile URLs; skip the step. |
+| Partners requested without profile URLs | Find them with a people search (see [Finding people](#finding-people)); skip the step if none are picked. |

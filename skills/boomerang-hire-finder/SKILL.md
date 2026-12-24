@@ -1,13 +1,13 @@
 ---
 name: boomerang-hire-finder
-description: Check a user-supplied list of company alumni for warm re-hire ("boomerang") candidates who left 6–36 months ago, grew into bigger roles elsewhere, and now sit at employers whose headcount is flat or shrinking. Needs alumni profile URLs (from an HRIS, ATS or CSV export); alumni discovery by person search is not available on v3 yet. Use when asked to "find boomerang hires", "which ex-employees could we re-hire", "check our alumni list", or "who left us and might come back".
+description: Check company alumni (your list, or people found by search) for warm re-hire ("boomerang") candidates who left 6–36 months ago, grew into bigger roles elsewhere, and now sit at employers whose headcount is flat or shrinking. Works from alumni profile URLs (from an HRIS, ATS or CSV export) or finds alumni with a people search. Use when asked to "find boomerang hires", "which ex-employees could we re-hire", "check our alumni list", or "who left us and might come back".
 ---
 
 # Boomerang Hire Finder
 
 > **In Claude, results go in a sheet.** Whenever this skill returns a list of rows (companies, people, accounts, rounds), create a Claude Sheet for it — the Sheets artifact, which opens in the side panel — with one row per result and the columns from Output Format. Do this without being asked, including for partial results, and do not print the rows as a table in chat: give only a short summary and the cost there. If the user gave a file or a list, keep their rows and columns and add the new columns beside them. Print a Markdown table only when a sheet cannot be created.
 
-Start from your own alumni list, verify each alum's departure window and current role from `experience[]`, then check their current employer's headcount trajectory from `companySize.employeeCountOverTime` so recruiters can prioritize warm re-hire candidates whose new company is flat or contracting. Finding alumni without a list (person search) is not available on v3 yet: the skill needs the profile URLs from you.
+Start from your own alumni list, verify each alum's departure window and current role from `experience[]`, then check their current employer's headcount trajectory from `companySize.employeeCountOverTime` so recruiters can prioritize warm re-hire candidates whose new company is flat or contracting. Without a list, the skill finds alumni with `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -28,6 +28,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds alumni of the company when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Only when `company` is a domain |
 | `enrichlayer_company_search` | 0 | Only when `company` is a name |
 | `enrichlayer_people_profile_enrich` | 1 (no sections) | Verify each alum's `experience[]` |
@@ -44,13 +45,13 @@ Estimate (N_alumni profiles, N_employers = min(`max_employers_to_check`, alumni 
 - Company resolution by domain or name is free.
 
 Rules:
-- There is no credit-balance tool. Quote the stored-copy range and the live-fetch worst case, and wait for confirmation before the paid calls.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the stored-copy range and the live-fetch worst case, and wait for confirmation before the paid calls.
 - If the user pre-approved a budget, proceed only when the stored-copy upper bound fits it; still show the quote first, and stop before any call that would push the running `creditCost` total past the budget.
 - Request no sections on either profile call; the default `maxAgeSeconds` (30 days) is enough. Sum `creditCost` from every answer and report the actual total.
 
 ## Workflow
 
-1. **Check inputs and quote.** If the user has no alumni list, say plainly: discovering alumni by person search is not available on v3 yet; ask for profile URLs from their HRIS/ATS, a CSV export, or a CRM list. Do not guess profile URLs. Quote the estimate above and wait for confirmation.
+1. **Check inputs and quote.** If the user has no alumni list, find alumni after step 2 (see [Finding people](#finding-people)), and offer to use an HRIS/ATS, CSV or CRM export instead. Do not guess profile URLs. Quote the estimate above and wait for confirmation.
 2. **Resolve company** (free). If `company` is not a profile URL:
    - Domain: `enrichlayer_company_logo_search(q="acme.example")` → keep the match whose `domain.resolved` equals the domain; take `linkedinUrl`.
    - Name: `enrichlayer_company_search(q="Acme")` → pick by domain, location and size; if several match, ask which one.
@@ -75,6 +76,16 @@ Rules:
 6. **Prioritize** (only alumni with `growth = yes`): HIGH = shrinking employer; MEDIUM = flat; LOW = growing, or unknown / too-small trajectory. Break ties by departure recency inside the window. Alumni with growth `no` or `unclear` go in a separate "Passed window but did not meet growth criterion" section, never in the ranked table.
 7. **Opt-in contact.** Only if `find_email=true`, for shortlisted alumni: take the employer domain from `domain.resolved` on the employer profile (or `experience[].company.websiteUrl`), then `enrichlayer_work_contact_find(full_name="<fullName>", domain="<employer_domain>", limit=3)`. Only `valid` candidates are confirmed; label `catchall` as unconfirmed. Never request `personalEmail` or `phoneNumber` without explicit consent.
 
+### Finding people
+
+Use this when the user has no alumni list. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"pastRole": {"title": "engineer", "company": {"profileUrl": ["<company profile URL>"]}}, "location": {"countryCode": ["US"]}}, pageSize=25)`: add `location.countryCode` when the user names a country.
+   Teasers do not show past roles, so the profile lookup has to confirm them. If the company URL finds nobody, search once more with `pastRole.company.name`. Also set `exclude={"currentRole": {"company": {"profileUrl": ["<company profile URL>"]}}}` so people still there are left out. The search cannot filter by leaving date: the 6–36 month window is checked on the looked-up profiles, so say that some picked people will fall outside it. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
+
 ## Output Format
 
 ```
@@ -90,7 +101,7 @@ Passed window but did not meet growth criterion:
 Excluded: 3 (still employed / same-name company / outside window)
 Did not meet growth: 1
 Employers not checked (cap 5, growth = yes primary employers only): 2
-Not on v3 yet: alumni discovery by person search — list supplied by user
+Alumni source: <list supplied by user | people search>
 Credits: estimate 15–35 (stored copies incl. experience pages; worst case 150+ if all live) — actual 18 (sum of creditCost, 3 from enrichlayer_results_more)
 Work emails: j.doe@globex.example (valid); A. Lee: catchall only (unconfirmed)
 ```
@@ -105,7 +116,7 @@ Also provide a CSV with one row per input alum: `name, profile_url, status, excl
 ## Error Handling
 
 - **Company not resolved** (no logo/name match): stop; ask for the company profile URL (nothing spent).
-- **No alumni list**: say that alumni discovery is not available on v3 yet and ask for profile URLs or a CSV export; do not guess URLs or search by other means.
+- **No alumni list**: find alumni with a people search (see [Finding people](#finding-people)); do not guess URLs.
 - **Alum still has an active entry at the company**: exclude — internal move, not an alum.
 - **No experience match for customer URL**: exclude the person (same-name company noise or a wrong URL in `alumni_urls`).
 - **No usable `employeeCountOverTime` or `headcountGrowthMetrics`**: mark employer trajectory `unknown`; never estimate headcount at a date that is not in the series.

@@ -26,7 +26,7 @@
     "assertions": [
       "Splits into batches of 25",
       "Quotes an estimate of about 120 credits from stored copies plus about 2 per account whose headcount series is paged (up to 240), mentions the live-fetch worst case (+9 per account), and waits for confirmation",
-      "Does not call a credit-balance tool or claim to know the remaining balance"
+      "Does not state a credit balance that enrichlayer_credits_check did not return"
     ]
   },
   {

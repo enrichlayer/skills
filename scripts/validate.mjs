@@ -9,12 +9,15 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = "scripts/validate.mjs";
 const MCP_URL = "https://mcp.enrichlayer.com/mcp";
 const EXPECTED_SKILL_COUNT = 59;
+const VERSION = "1.1.0";
 
-// Exact MCP parameter schema of the 8 v3 tools on https://mcp.enrichlayer.com/mcp (enrichlayer/mcp, v3 API 0.5.0).
+// Exact MCP parameter schema of the 10 v3 tools on https://mcp.enrichlayer.com/mcp (MCP server 0.8.0).
 const SECTION = ["include", "exclude"];
 const TOOL_PARAMS = {
-  enrichlayer_people_profile_enrich: ["profile", "email", "twitter", "facebook", "github", "socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "maxAgeSeconds"],
+  enrichlayer_people_profile_enrich: ["profile", "personId", "email", "twitter", "facebook", "github", "socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "maxAgeSeconds"],
   enrichlayer_company_enrich: ["url", "funding", "exits", "acquisitions", "extra", "activities", "maxAgeSeconds"],
+  enrichlayer_people_search: ["filters", "exclude", "pageSize", "nextToken"],
+  enrichlayer_credits_check: [],
   enrichlayer_company_posts: ["url", "page", "pageSize"],
   enrichlayer_company_search: ["q"],
   enrichlayer_company_logo_search: ["q"],
@@ -22,6 +25,8 @@ const TOOL_PARAMS = {
   enrichlayer_contact_validate: ["email"],
   enrichlayer_results_more: ["cursor"],
 };
+// Fields that `filters` and `exclude` of enrichlayer_people_search accept (null: a value, not an object).
+const SEARCH_FIELDS = {"filters": {"firstName": null, "lastName": null, "headline": null, "about": null, "industries": null, "interests": null, "languages": null, "groups": null, "skills": null, "profileUrl": null, "location": {"countryCode": null, "region": null, "city": null}, "followerCount": {"min": null, "max": null}, "education": {"fieldOfStudy": null, "degreeName": null, "school": {"name": null, "profileUrl": null}}, "currentRole": {"title": null, "description": null, "startDate": {"after": null, "before": null}, "company": {"name": null, "profileUrl": null, "domain": null, "description": null, "specialties": null, "industry": null, "primaryIndustry": null, "companyType": null, "location": {"countryCode": null, "region": null, "city": null}, "employeeCount": {"min": null, "max": null}, "followerCount": {"min": null, "max": null}, "foundedYear": {"min": null, "max": null}, "fundingRound": {"amount": {"min": null, "max": null}, "announcedDate": {"after": null, "before": null}}}}, "pastRole": {"title": null, "description": null, "company": {"name": null, "profileUrl": null}}}, "exclude": {"profileUrl": null, "personId": null, "location": {"countryCode": null, "region": null, "city": null}, "languages": null, "education": {"school": {"profileUrl": null}}, "currentRole": {"company": {"profileUrl": null, "domain": null, "companyType": null, "location": {"countryCode": null, "region": null, "city": null}}}, "pastRole": {"company": {"profileUrl": null}}}};
 // Parameters that take "include" or "exclude".
 const SECTION_PARAMS = new Set(["socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "funding", "exits", "acquisitions", "extra"]);
 const TOOL_NAMES = Object.keys(TOOL_PARAMS);
@@ -122,6 +127,26 @@ for (const slug of slugs) {
   });
 }
 
+// Returns the JSON object that starts at `start`, or null when it does not parse.
+function jsonAt(text, start) {
+  let depth = 0;
+  for (let i = start; i < text.length; i++) {
+    if (text[i] === "{") depth++;
+    else if (text[i] === "}" && --depth === 0) {
+      try { return JSON.parse(text.slice(start, i + 1)); } catch { return null; }
+    }
+  }
+  return null;
+}
+
+function checkSearchFields(value, fields, path, where) {
+  for (const [key, inner] of Object.entries(value)) {
+    if (!Object.hasOwn(fields, key)) fail(`${where}: enrichlayer_people_search has no field "${path}.${key}"`);
+    else if (fields[key] && (typeof inner !== "object" || Array.isArray(inner))) fail(`${where}: enrichlayer_people_search field "${path}.${key}" takes an object`);
+    else if (fields[key]) checkSearchFields(inner, fields[key], `${path}.${key}`, where);
+  }
+}
+
 // 2. Tool tokens and call parameters.
 const scanFiles = [...walk(skillsDir), ...(existsSync(join(ROOT, "rules")) ? walk(join(ROOT, "rules")) : [])]
   .filter((p) => !BINARY_EXT.has(extname(p)));
@@ -130,6 +155,15 @@ for (const file of scanFiles) {
   // v2 tools are refused by the v3 server: no enrich_* tool name may remain.
   for (const m of text.matchAll(/\benrich_[a-z0-9_]+/g)) fail(`${rel(file)}: v2 tool token "${m[0]}" (use the v3 tools)`);
   if (!file.endsWith("SKILL.md") && !file.endsWith(".mdc")) continue;
+  for (const m of text.matchAll(/\b(filters|exclude)=(?=\{)/g)) {
+    const value = jsonAt(text, m.index + m[0].length);
+    if (!value) fail(`${rel(file)}: ${m[1]}= is not valid JSON`);
+    else checkSearchFields(value, SEARCH_FIELDS[m[1]], m[1], rel(file));
+  }
+  for (const m of text.matchAll(/\bpageSize=(\d+)/g)) {
+    const isSearch = text.lastIndexOf("enrichlayer_people_search(", m.index) > text.lastIndexOf("enrichlayer_company_posts(", m.index);
+    if (isSearch && text.slice(0, m.index).endsWith("}, ") && Number(m[1]) > 25) fail(`${rel(file)}: enrichlayer_people_search() pageSize must be 0-25`);
+  }
   for (const m of text.matchAll(TOOL_CALL)) {
     const schema = TOOL_PARAMS[m[1]];
     const params = callParams(text, m.index + m[0].length);
@@ -141,7 +175,7 @@ for (const file of scanFiles) {
         if (v && !v[1].startsWith("<") && !SECTION.includes(v[1])) fail(`${rel(file)}: ${m[1]}(${p}=...) must be "include" or "exclude"`);
       }
     }
-    const identifiers = ["profile", "email", "twitter", "facebook", "github"].filter((p) => params.includes(p));
+    const identifiers = ["profile", "personId", "email", "twitter", "facebook", "github"].filter((p) => params.includes(p));
     if (m[1] === "enrichlayer_people_profile_enrich" && identifiers.length > 1) fail(`${rel(file)}: enrichlayer_people_profile_enrich() takes exactly one identifier, got ${identifiers.join(", ")}`);
     if (m[1] === "enrichlayer_company_posts" && /pageSize\s*=\s*(\d+)/.test(raw) && Number(raw.match(/pageSize\s*=\s*(\d+)/)[1]) > 100) fail(`${rel(file)}: enrichlayer_company_posts() pageSize must be 1-100`);
   }
@@ -160,7 +194,7 @@ else {
   const pkg = readJson(pkgPath);
   if (pkg) {
     if (pkg.name !== "@enrichlayer/skills") fail('package.json: name must be "@enrichlayer/skills"');
-    if (pkg.version !== "1.0.0") fail('package.json: version must be "1.0.0"');
+    if (pkg.version !== VERSION) fail(`package.json: version must be "${VERSION}"`);
     if (!(Array.isArray(pkg.keywords) && pkg.keywords.includes("pi-package"))) fail('package.json: keywords must include "pi-package"');
     if (!(Array.isArray(pkg.pi?.skills) && pkg.pi.skills.includes("./skills"))) fail('package.json: pi.skills must include "./skills"');
   }
@@ -179,7 +213,7 @@ for (const file of manifestFiles) {
   const json = readJson(file);
   if (!json) continue;
   const r = rel(file);
-  if (r.endsWith("plugin.json") && json.version !== "1.0.0") fail(`${r}: version must be "1.0.0"`);
+  if (r.endsWith("plugin.json") && json.version !== VERSION) fail(`${r}: version must be "${VERSION}"`);
   const raw = JSON.stringify(json);
   for (const u of raw.matchAll(/"url":"([^"]+)"/g)) {
     if (/mcp/i.test(u[1]) && u[1] !== MCP_URL) fail(`${r}: MCP url must be ${MCP_URL}`);

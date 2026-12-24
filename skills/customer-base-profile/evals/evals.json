@@ -11,7 +11,7 @@
       "Dedupes and classifies emails as work, free, disposable, or invalid before any paid call",
       "Shows the email mix and the users-per-domain table at 0 credits",
       "Quotes at most 85 credits for 25 companies and 25 people, mentions the +9 per live fetch worst case, and states the share of work-email customers the selected domains cover, before spending",
-      "Does not call a credit-balance tool or claim to know the remaining balance",
+      "Does not state a credit balance that enrichlayer_credits_check did not return",
       "Resolves each domain with enrichlayer_company_logo_search(q=<domain>) and keeps only the match whose domain.resolved equals the domain",
       "Calls enrichlayer_company_enrich(url=...) without funding or extra sections for depth basic, once per resolved domain",
       "Calls enrichlayer_people_profile_enrich(email=...) on a random sample and counts 404s as unmatched at 0 credits",
@@ -72,14 +72,15 @@
       "enrichlayer_company_logo_search",
       "enrichlayer_company_enrich",
       "enrichlayer_people_profile_enrich",
-      "enrichlayer_work_contact_find"
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_search"
     ],
     "assertions": [
+      "May use enrichlayer_people_search with firstName, lastName and currentRole.company.name for rows with a name and a resolved company, accepts only a single fitting match, and leaves the rest unmatched instead of guessing",
       "Detects the email, name and spend columns, states which were used, and does not ask the user for any other column",
       "Picks the domains to enrich in order of spend and adds share of spend to the company tables",
       "When an email finds no person and the row has a name and a resolved work domain, calls enrichlayer_work_contact_find(full_name=..., domain=..., limit=3) and looks up only a candidate whose validity is valid",
       "Keeps a fallback profile only if its current experience entry (no endDate) is at that company, and labels it resolved via work email",
-      "Says name-based person search is not available on v3 and leaves rows without a verified candidate unmatched instead of guessing a person or calling extra lookups",
       "Never shows names or person-level rows in the report"
     ]
   },

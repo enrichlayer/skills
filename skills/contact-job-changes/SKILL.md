@@ -1,6 +1,6 @@
 ---
 name: contact-job-changes
-description: Check whether CRM contacts are still at their recorded company, promoted, retitled, or moved, from their profile URL or email on file, and profile the new employers of movers. Use for "which of my contacts changed jobs", "find stale CRM records", or "track champions who moved". Name-only contacts need a profile URL, an email, or a company domain; there is no person search on v3 yet.
+description: Check whether CRM contacts are still at their recorded company, promoted, retitled, or moved, from their profile URL or email on file, and profile the new employers of movers. Use for "which of my contacts changed jobs", "find stale CRM records", or "track champions who moved". Contacts with only a name and old company are found with a people search.
 ---
 
 # Contact Job Changes
@@ -9,7 +9,7 @@ description: Check whether CRM contacts are still at their recorded company, pro
 
 Classify each CRM contact as `STILL_THERE`, `PROMOTED`, `TITLE_CHANGED`, `MOVED`, or `UNVERIFIED`, compute the stale rate, and profile movers' new employers.
 
-v3 has no person search yet, so the skill cannot hunt for a contact by name and past company. Each row needs a profile URL, an email on file, or a name plus a confirmed company domain; rows with none of these are reported `UNVERIFIED (needs profile URL)`.
+Each row needs a profile URL, an email on file, or a name plus the recorded company (see [Finding people](#finding-people)); rows with none of these are reported `UNVERIFIED (needs profile URL)`.
 
 ## Inputs
 
@@ -30,6 +30,7 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds a contact by name and old company when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search` | 0 | Recorded `company_domain` → company profile URL (`linkedinUrl`). |
 | `enrichlayer_company_search` | 0 | Recorded company name → profile URL and domain when no domain is on file. |
 | `enrichlayer_people_profile_enrich` | 1 base, no sections (+9 if fetched live; 404 free) | Rows with `profile_url` or `email`. |
@@ -40,10 +41,10 @@ Server: `https://mcp.enrichlayer.com/mcp`
 Budget example: 40 contacts with URLs (40) + 8 distinct new employers (8) = **48 credits** from stored copies. Add 2 per name-only row resolved via work email (1 if the email search finds nothing), +1 per new employer with funding on file, +1 per opt-in mover email found. Paging allowance: +2 for every row whose recorded title contains CEO, Chief, Founder, Chair, President, Partner, VP or Board; include it in the quoted estimate as "incl. N paging". Worst case = stored-copy estimate + 9 × (number of `enrichlayer_people_profile_enrich` + `enrichlayer_company_enrich` calls): 48 + 9 × 48 = **480**.
 
 Guardrails:
-- There is no credit-balance tool. Quote the estimate (stored-copy total and live-fetch worst case) and wait for confirmation before more than five paid calls or above 20 credits.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (stored-copy total and live-fetch worst case) and wait for confirmation before more than five paid calls or above 20 credits.
 - Sum `creditCost` from every answer and report the actual total next to the estimate.
 - Ask for no person sections: `experience[]`, `jobTitle` and `currentCompanies[]` come with the base profile.
-- Person search is not available on v3: do not guess profile URLs, try name variants, or page through `relatedProfiles[]`/`similarNames[]` to find a contact. Those rows stay `UNVERIFIED (needs profile URL)`.
+- Find name-only rows with a people search (see [Finding people](#finding-people)). Do not guess profile URLs, try name variants, or page through `relatedProfiles[]`/`similarNames[]`. Rows with no match stay `UNVERIFIED (needs profile URL)`.
 - Look up a person by email only with an address whose `validity` is `valid`; never with a `catchall` or unverified candidate. Label those rows "resolved via work email".
 - Stamp each row with `meta.updatedAt`.
 
@@ -54,8 +55,8 @@ Guardrails:
 3. **Fetch current state.**
    - With URL: `enrichlayer_people_profile_enrich(profile=<profile_url>, maxAgeSeconds=2592000)`.
    - With email on file: `enrichlayer_people_profile_enrich(email=<email>, maxAgeSeconds=2592000)`.
-   - Name + confirmed domain only: `enrichlayer_work_contact_find(full_name=<name>, domain=<company_domain>, limit=3)`; if a candidate has `validity: "valid"`, `enrichlayer_people_profile_enrich(email=<that address>, maxAgeSeconds=2592000)`. A person who left often has no valid address at the old domain: mark `UNVERIFIED (needs profile URL)` and ask the user for the URL.
-   - Name only, no domain: not available on v3 (needs person search) → `UNVERIFIED (needs profile URL)`. No paid call.
+   - Name + confirmed domain only: `enrichlayer_work_contact_find(full_name=<name>, domain=<company_domain>, limit=3)`; if a candidate has `validity: "valid"`, `enrichlayer_people_profile_enrich(email=<that address>, maxAgeSeconds=2592000)`. A person who left often has no valid address at the old domain: search by name and past company (see [Finding people](#finding-people)).
+   - Name and company, no domain: people search (see [Finding people](#finding-people)). Name only, no company, or no match → `UNVERIFIED (needs profile URL)`. No paid call.
    - If `experience` is named in `more` instead of `data`, call `enrichlayer_results_more(cursor)` (1 credit per page) until the recorded-company entry and all entries without `endDate` are seen; never call the same cursor twice.
 4. **Classify** from `experience[]`. An entry with no `endDate` is current. Match the recorded company by `company.url` (normalize trailing slashes and `www.`); a same-name company with another URL is a different company. A year-only `endDate` in the future (e.g. `"2027"`) is a placeholder, not a confirmed departure: treat the role as current and label the date `"approx (year-only)"`. Consider all `experience[]` entries whose `company.url` matches the recorded company: if any has no `endDate`, the contact is still there (classify `STILL_THERE`/`PROMOTED`/`TITLE_CHANGED` on that entry). If the recorded-title entry ended earlier, add the note "recorded title ended <date>".
    - `STILL_THERE`: current role at the recorded company and title equivalent to the recorded title (or no recorded title).
@@ -68,6 +69,18 @@ Guardrails:
 6. **New employer.** For each `MOVED`, take only the primary role's `company.url`, dedupe, then `enrichlayer_company_enrich(url=<new company url>, maxAgeSeconds=2592000)` (1 credit); never profile the other current employers. Add `funding="include"` only when `include_funding` (+1 when rounds exist). Report `companySize.range` and `companySize.employeeCount`; if the count falls outside the range, show `2-10 (30 listed)` with no further commentary. Also keep the primary `industries[]` value, `location` (city, state, country), `foundedYear`, `domain.resolved`, a summary of `description` in 20 words or fewer, and `meta.updatedAt`; omit any field not on file. Funding: with `include_funding` false the size column is headed "New employer size" and shows no funding text; with it true, show `funding.summary.lastRoundType` or "not on file".
 7. **Opt-in emails.** If `find_work_email`, for movers only: `enrichlayer_work_contact_find(full_name=<fullName>, domain=<new employer domain.resolved>, limit=3)`. Report a `valid` candidate as confirmed, `catchall` as unconfirmed, none as `not found` (0 credits).
 8. **Report.** Sort movers by most recent departure. Include the departure date, the new role's `startDate` (append "(role predates departure)" when it is earlier than the departure date) and each row's `meta.updatedAt`, the estimate and the actual summed `creditCost`. Optional CRM action column, from status only: `MOVED` → update company/title, re-engage at new employer; `PROMOTED`/`TITLE_CHANGED` → update title; `STILL_THERE` → none. Never fabricate signals or fields.
+
+### Finding people
+
+Use this for rows with a name and a recorded company but no profile URL or email. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).**
+   - Moved on: `enrichlayer_people_search(filters={"firstName": "<first name>", "lastName": "<last name>", "pastRole": {"company": {"name": "<recorded company>"}}}, pageSize=3)`
+   - Still there: `enrichlayer_people_search(filters={"firstName": "<first name>", "lastName": "<last name>", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=3)`
+   Run the second search only when the first finds nobody. Use the name exactly as recorded; no name variants. Several matches: let the user choose. None: the row stays `UNVERIFIED (needs profile URL)`. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -99,7 +112,7 @@ Credits: estimate 50 incl. 2 paging (worst case 482 if fetched live) · actual 5
       "last_round_type": "Series B", "updated_at": "2026-11-20T10:02:00Z"},
     "crm_action": "update company/title; re-engage at new employer",
     "work_email": {"email": "jane@sample.example", "validity": "valid"}}],
-  "not_available_on_v3": ["person search: name-only rows need a profile URL or email"],
+  "not_available_on_v3": [],
   "credits_estimate": 50,
   "credits_worst_case": 482,
   "credits_used": 51
@@ -118,4 +131,4 @@ Credits: estimate 50 incl. 2 paging (worst case 482 if fetched live) · actual 5
 | 429 | Back off and retry up to 3 times. |
 | 5xx | Retry once; else `UNVERIFIED (retry_later)`. |
 | Empty `experience[]` | `UNVERIFIED`; never assume a move without a dated experience entry. |
-| No valid email candidate | `UNVERIFIED (needs profile URL)` for lookups; `not found` for mover emails. Do not try other addresses. |
+| No search match and no valid email candidate | `UNVERIFIED (needs profile URL)` for lookups; `not found` for mover emails. Do not try other addresses. |

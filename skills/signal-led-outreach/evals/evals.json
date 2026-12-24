@@ -12,7 +12,7 @@
       "Applies signal_window_days; posts with no date are labelled undated, ranked below dated company posts and funding rounds, and never called recent",
       "Never quotes the prospect about text verbatim",
       "Body is 120 words or fewer",
-      "Quotes a 2–3 credit stored-copy estimate with the live-fetch worst case and reports the actual total from summed creditCost; no credit-balance call",
+      "Quotes a 2–3 credit stored-copy estimate with the live-fetch worst case and reports the actual total from summed creditCost",
       "Does not request workEmail or call enrichlayer_work_contact_find without opt-in"
     ]
   },
@@ -38,10 +38,13 @@
     "expected_tools": [
       "enrichlayer_work_contact_find",
       "enrichlayer_people_profile_enrich",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "States that v3 has no person search by name and company, and resolves the person only via enrichlayer_work_contact_find followed by enrichlayer_people_profile_enrich(email=...) on a valid candidate, labelled resolved via work email",
+      "Calls enrichlayer_people_search with firstName Pat, lastName Doe and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
       "If no valid candidate is returned, asks for the profile URL instead of guessing one",
       "Produces a fallback draft labelled as having no dated signal",
       "Handles missing activities.articles[] gracefully without inventing a post"

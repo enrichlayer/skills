@@ -20,7 +20,7 @@ Talking points lead with the attendee's posts (dated from `publishedDate` or the
 
 ## On v3
 
-Works: person by profile URL or email, company profile with funding, posts, headcount trend and open-posting count. Needs user input: attendees as profile URLs or emails (no person search). Not available yet: open-role titles and posting dates (no job search), so hiring is a count only.
+Works: person by profile URL or email, company profile with funding, posts, headcount trend and open-posting count. Attendees can be profile URLs, emails, or a name plus company (found with people search). Not available yet: open-role titles and posting dates (no job search), so hiring is a count only.
 
 ## Output preview
 

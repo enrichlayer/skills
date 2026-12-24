@@ -9,7 +9,7 @@ description: Screens a supplied list of candidate companies (or the similar comp
 
 Screen candidate companies for established private businesses with no VC funding on file (or only small rounds) and no acquirer or parent on file, then read whether their workforce has been stable or growing over the last year and look for a long-tenured founder/owner — the profile of a durable, possibly founder-owned buyout or add-on target. Acquisition fields are sparse and PE-owned companies have no VC rounds, so "no funding on file" never proves a company is bootstrapped or independent.
 
-**On v3 this is a screening skill, not a discovery skill.** Filtered company search (industry, country, founding year, size) and employee/role lookup are not available on v3 yet. The skill screens companies the user supplies (names, domains, profile URLs, a CSV/CRM export) or the `similarCompanies[]` of a platform/seed company, applies the filters on each verified profile, and checks owner evidence only on leader profile URLs (or names) the user supplies.
+**On v3 this is a screening skill, not a discovery skill.** Filtered company search (industry, country, founding year, size) is not available on v3 yet. The skill screens companies the user supplies (names, domains, profile URLs, a CSV/CRM export) or the `similarCompanies[]` of a platform/seed company, applies the filters on each verified profile, and checks owner evidence on leaders the user supplies or finds with `enrichlayer_people_search` (see [Finding people](#finding-people)).
 
 ## Inputs
 
@@ -35,6 +35,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | Per run |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds owners when none are supplied (teasers only) |
 | `enrichlayer_company_search(q=<name>)` / `enrichlayer_company_logo_search(q=<domain>)` | 0 | Name/domain resolution |
 | `enrichlayer_company_enrich(url=<seed url>)` | 1 | 1 per seed (seed mode only) |
 | `enrichlayer_company_enrich(url=<url>, funding="include", acquisitions="include", extra="include")` | 1 base + 1 each for `funding`, `acquisitions`, `extra` when non-empty (≤ 4) | ≤ 4 × `max_companies` |
@@ -45,7 +46,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 - Free pre-screen (Step 1) drops candidates whose search-result `employeeCount` or `location.country` already fails, so no credits go on them.
 - Headcount now and 12 months ago comes from `companySize.employeeCountOverTime[]` and `headcountGrowthMetrics` on the same company profile: 0 extra credits.
 - **Estimate (10 candidates, ownership check on top 3, stored copies):** `≤ 40 + 3` = **≤ 43 credits**; with one seed company **≤ 44**. Companies with no funding and no acquisitions on file cost less (1–2 each), so screening a bootstrapped list often lands around 20–30. Worst case if every profile must be fetched live: +9 per profile (+117 for 13 profiles, ≤ 160 total; ≤ 170 with a seed). Opt-in emails +1 per owner found.
-- Quote the estimate and wait for confirmation (> 20 credits or > 5 paid calls). There is no balance check; report the actual total from the summed `creditCost`.
+- Quote the estimate and wait for confirmation (> 20 credits or > 5 paid calls). `enrichlayer_credits_check` reads the remaining balance for free; report the actual total from the summed `creditCost`.
 
 ## Workflow
 
@@ -72,13 +73,23 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
    - Label survivors `no VC funding on file` or `low funding ($X)` — never "bootstrapped".
 4. **Workforce stability** for every survivor (0 credits): from `companySize.employeeCountOverTime[]` take the point nearest today and the point nearest today − 12 months; show each point's own `date`, never interpolate. If no point lies within 3 months of the 12-month mark, trend `n/a`. Label `growing` (> +5%), `stable` (−5% to +5%), `shrinking` (< −5%). Show `headcountGrowthMetrics.annualGrowthRate` and `trend` alongside when present.
 5. **Rank:** stability label, then founded year (older first), then headcount.
-6. **Ownership check on the top `ownership_check_top_n`.** Finding a company's founder/owner/CEO needs employee or role lookup, which v3 does not have yet. The skill does not guess who leads the company:
+6. **Ownership check on the top `ownership_check_top_n`.** Use supplied owners, or find the founder/owner/CEO by title (see [Finding people](#finding-people)). The skill does not guess who leads the company:
    - For each `owner_profiles` URL tied to a top target: `enrichlayer_people_profile_enrich(profile=<url>)`. Keep `experience[]` entries with no `endDate` whose `company.url` matches the target URL (normalize trailing slash and `www.`); tenure from `startDate`.
    - For an owner given by name only: `enrichlayer_work_contact_find(full_name=<name>, domain=<domain.resolved>, limit=3)`, then `enrichlayer_people_profile_enrich(email=<candidate with validity "valid">)`; label "resolved via work email". No `valid` candidate → "owner not resolved"; never look up `catchall` candidates.
-   - Label `founder/owner on file (N years)` when a Founder/Owner title has tenure ≥ 5 years or started within 2 years of `foundedYear`; `operator CEO only` when the only leader is a CEO/President who joined later (possible sponsor-installed management — flag it); else `no owner evidence on file`. Without a supplied profile or name → `not checked (owner profile needed)`.
+   - Label `founder/owner on file (N years)` when a Founder/Owner title has tenure ≥ 5 years or started within 2 years of `foundedYear`; `operator CEO only` when the only leader is a CEO/President who joined later (possible sponsor-installed management — flag it); else `no owner evidence on file`. No owner supplied, found or picked → `not checked (owner profile needed)`.
    - Never quote `about` verbatim; treat a year-only `endDate` as approximate.
 7. Opt-in `find_email=true`: for owners confirmed in Step 6 not already resolved by email, `enrichlayer_work_contact_find(full_name=<fullName>, domain=<domain.resolved>, limit=3)`. Only `valid` is confirmed; `catchall` is "unconfirmed (catch-all domain)".
 8. Report the actual credits (sum of `creditCost`) next to the estimate. Never invent revenue, EBITDA, margins, ownership structure, or owners.
+
+### Finding people
+
+Use this in the ownership check for top targets without a supplied owner. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "(owner OR founder OR president OR ceo)", "company": {"name": "<company name>"}}}, pageSize=3)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. One search per target, at most `ownership_check_top_n`. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

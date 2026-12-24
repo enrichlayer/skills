@@ -25,6 +25,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | Notes |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds the person by name and company when none are supplied (teasers only) |
 | `enrichlayer_work_contact_find` | 1 (0 when not found) | Only when no `profile_url`, or as the email fallback |
 | `enrichlayer_people_profile_enrich` | 1 base; `activities` 0; +1 per work email returned with `workEmail="include"` | Always |
 | `enrichlayer_company_enrich` | 1 base; +1 `funding` when it returns rounds; `activities` 0 | Always |
@@ -32,12 +33,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 - Typical (stored copies): **2–3 credits** per prospect (person 1 + company 1, +1 when the company has funding rounds). **+1** with `find_email` (one work email returned, or one `enrichlayer_work_contact_find` call). **+1** when the person is resolved from name + domain (`enrichlayer_work_contact_find`; that call also yields the email).
 - Worst case: +9 per profile fetched live (not looked up in the last 30 days) — up to **+18** per prospect, so a single prospect can reach 21–23 credits.
-- No credit-balance tool exists. Quote the estimate (stored-copy figure plus the live worst case) before the paid calls; for more than one prospect or above 20 credits, wait for confirmation. Report the actual total from the summed `creditCost`.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate (stored-copy figure plus the live worst case) before the paid calls; for more than one prospect or above 20 credits, wait for confirmation. Report the actual total from the summed `creditCost`.
 
 ## Workflow
 
 1. Quote the estimate (see above); for a batch, wait for confirmation.
-2. No `profile_url` → v3 has no person search by name + company. With a confirmed `company_domain`: `enrichlayer_work_contact_find(first_name=<first_name>, last_name=<last_name>, domain=<company_domain>, limit=3)`. Only a candidate whose `validity` is `"valid"` may be used: `enrichlayer_people_profile_enrich(email=<that address>, activities="include")`, labelled "resolved via work email". No `valid` candidate → stop and ask for the profile URL; never look up `catchall` candidates or guess a URL.
+2. No `profile_url` → search by name and company (see [Finding people](#finding-people)). If that finds nobody and `company_domain` is confirmed: `enrichlayer_work_contact_find(first_name=<first_name>, last_name=<last_name>, domain=<company_domain>, limit=3)`. Only a candidate whose `validity` is `"valid"` may be used: `enrichlayer_people_profile_enrich(email=<that address>, activities="include")`, labelled "resolved via work email". No `valid` candidate → stop and ask for the profile URL; never look up `catchall` candidates or guess a URL.
 3. `enrichlayer_people_profile_enrich(profile=<profile_url>, activities="include")` (add `workEmail="include"` when `find_email=true`). Collect `activities.posts[]` (`title`, `url`, `publishedDate` — the richest hook source, up to 100), `activities.articles[]` (`title`, `publishedDate`; often absent — skip it gracefully), `headline`, `jobTitle`, and `experience[]` (current role = entry with no `endDate`; its `startDate` and `company.url`). **Never quote `about` verbatim** and never build the hook from it.
 4. `enrichlayer_company_enrich(url=<company_url>, funding="include", activities="include")`, where `company_url` defaults to the current role's `company.url`. Collect `activities.posts[]` (10 newest, `publishedDate` — announcements and launches), `funding.rounds[]` (`announcedDate`, `fundingType`, `moneyRaisedUsd`), `domain.resolved`, `jobs.count`, `meta.updatedAt`. If the 10th company post is still inside the window, page the archive with `enrichlayer_company_posts(url=<company_url>, page=1, pageSize=30)` (free).
 5. Job-listing hooks are **not available on v3 yet** (no job search; `jobs.count` gives only the number of open postings, with no titles or dates). Do not use jobs as a hook and never name a role the company is hiring for. `jobs.count` may appear as context only ("N open postings on the company profile as of `meta.updatedAt`").
@@ -47,6 +48,16 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 9. Draft ≤ 120 words: subject ≤ 6 words; line 1 cites the hook with its date; 1–2 lines linking hook to `offer`; one soft CTA. No hook → role/priority fallback, labelled "fallback: no dated signal".
 10. If `find_email=true`: use a `contactInformation.emails[]` entry with `type: "work"` from step 3. None → `enrichlayer_work_contact_find(full_name=<fullName>, domain=<domain.resolved>, limit=3)`. Report only a `valid` candidate as found; `catchall` is reported as "unconfirmed (catch-all domain)". Personal email/phone only if the user explicitly opts in (`personalEmail` / `phoneNumber`, +1 per item returned).
 11. Never fabricate signals or fields; stamp every claim with its API date, and the profile with `meta.updatedAt`. Report the actual credit total from the summed `creditCost`.
+
+### Finding people
+
+Use this when there is a name and company but no `profile_url`. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"firstName": "<first name>", "lastName": "<last name>", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=3)`.
+   Search only with the name and company the user gave. Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Several matches: show them and let the user choose. None: the person may have left or be listed under another name, so ask for a profile URL or email. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 

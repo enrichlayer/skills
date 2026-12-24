@@ -31,7 +31,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 - Estimate (stored copies): `S + F`. Default 5 seeds + 15 finalists = 20 credits; 3 seeds + 10 finalists = 13. Worst case if every profile has to be fetched live: +9 each (5 + 15 → 200).
 - No sections are requested: `industries[]`, `specialties[]`, `categories[]`, `companySize`, `location` and `similarCompanies[]` come with the base profile. Do not add `funding`, `extra`, `exits` or `acquisitions`; the score does not use them.
-- There is no credit-balance tool. Quote the estimate before the first paid call and wait for confirmation (the default run is more than five paid calls). Report the actual total as the sum of `creditCost`.
+- `enrichlayer_credits_check` reads the remaining balance for free. Quote the estimate before the first paid call and wait for confirmation (the default run is more than five paid calls). Report the actual total as the sum of `creditCost`.
 - **Pre-approved cap.** If the user pre-approves a cap, still print the estimate and the worst case, then proceed without waiting; if the worst case exceeds the cap, say so in the quote. Keep a running sum of `creditCost` and stop before the next profile call if sum + 10 would exceed the cap, returning the rows scored so far and the calls skipped.
 - Domain resolution is free and a 404 costs nothing, so an unresolved seed spends 0 credits. Never retry a miss with spelling guesses.
 

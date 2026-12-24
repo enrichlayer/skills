@@ -2,7 +2,7 @@
 
 Checks whether a company's open job postings look like real, active hiring or stale "evergreen" listings. It compares how many postings the company has open with whether its headcount actually grew over the last 6 months (using dated headcount points), and looks for recent hiring posts on the company page. If you paste a posting's details (posted date, applicant count, description), it also scores its age, applicant saturation (200+) and evergreen wording. Results are likelihoods based on evidence, never proof. Companies with no postings listed get their own "insufficient data" label instead of a guess.
 
-**On v3:** posting counts, 6-month headcount change and hiring posts work for any company URL, domain or name. There is no job search or job posting lookup yet, so posting age, applicants and description wording only come from details you paste, and a job URL on its own cannot be opened. Recent-joiner checks need profile URLs you supply.
+**On v3:** posting counts, 6-month headcount change and hiring posts work for any company URL, domain or name. There is no job search or job posting lookup yet, so posting age, applicants and description wording only come from details you paste, and a job URL on its own cannot be opened. Recent-joiner checks use profile URLs you supply or people search.
 
 ## Example prompts
 
@@ -20,7 +20,7 @@ Checks whether a company's open job postings look like real, active hiring or st
 | Pasted posting details | 0 | 0 |
 | Opt-in joiner check, per supplied profile | 1 | 10 |
 
-Domain lookup and company posts are free. There is no balance check: the skill quotes the estimate, asks before spending, and reports the actual total.
+Domain lookup and company posts are free. `enrichlayer_credits_check` reads the remaining balance for free: the skill quotes the estimate, asks before spending, and reports the actual total.
 
 ## Output preview
 

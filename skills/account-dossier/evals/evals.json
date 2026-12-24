@@ -8,7 +8,7 @@
     ],
     "assertions": [
       "Quotes up to 4 credits for the stored copy and mentions the +9 live-fetch worst case before any paid call, then waits for confirmation",
-      "Does not call or mention a credit-balance check",
+      "Does not state a credit balance that enrichlayer_credits_check did not return",
       "Resolves the domain with enrichlayer_company_logo_search and keeps the match whose domain.resolved equals acme.example",
       "Calls enrichlayer_company_enrich with funding=\"include\", extra=\"include\", acquisitions=\"include\" and activities=\"include\" and no other parameters except url",
       "Reads funding.summary.totalFundingAmountUsd first for total funding, falling back to a labelled partial sum of funding.rounds[].moneyRaisedUsd",
@@ -54,17 +54,19 @@
     ]
   },
   {
-    "id": "dossier-leaders-without-urls",
+    "id": "dossier-finds-leaders",
     "prompt": "Research globex.example for a deal with include_leaders=true, focus on security leaders, and get the buyer's work email.",
     "expected_tools": [
       "enrichlayer_company_logo_search",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Says plainly that finding leaders at a company (employee list or role search) is not available on v3 yet",
-      "Asks the user for leader profile URLs instead of guessing names, URLs or emails",
-      "Does not call enrichlayer_people_profile_enrich, enrichlayer_work_contact_find or any other paid call to work around the missing leader search",
-      "Still delivers the company dossier and renders leadership as not fetched (needs leader profile URLs)",
+      "Calls enrichlayer_people_search with currentRole.title words for security leaders and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Delivers the company dossier even if no leader is found or picked",
       "Does not claim job titles or a security hiring focus from jobs.count"
     ]
   },

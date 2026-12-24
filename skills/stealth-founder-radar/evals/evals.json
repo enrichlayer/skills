@@ -11,17 +11,21 @@
       "Quotes about 10 credits (1 per stored profile) plus up to ~10 for enrichlayer_results_more pages on long profiles, and the live-fetch worst case of 100, and waits for confirmation",
       "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL with no sections (no activities)",
       "When experience is named in more, reads every enrichlayer_results_more page before verifying or filtering; marks the candidate incomplete if pages are left unread",
-      "Reports the actual total from summed creditCost and does not call any balance tool"
+      "Reports the actual total from summed creditCost and does not state a credit balance that enrichlayer_credits_check did not return"
     ]
   },
   {
-    "id": "stealth-radar-no-list",
+    "id": "stealth-radar-search",
     "prompt": "Who left AlphaLab in the last 6 months to go stealth? Find them for me.",
-    "expected_tools": [],
+    "expected_tools": [
+      "enrichlayer_company_search",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
+    ],
     "assertions": [
-      "Says plainly that person search is not available on v3 yet, so it cannot discover alumni itself",
-      "Asks the user for profile URLs or a CSV/CRM export instead",
-      "Does not guess names or URLs and makes no paid calls to work around the missing search"
+      "Calls enrichlayer_people_search with pastRole.company.profileUrl for the feeder, currentRole.title words for founder or stealth and currentRole.startDate.after and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs"
     ]
   },
   {

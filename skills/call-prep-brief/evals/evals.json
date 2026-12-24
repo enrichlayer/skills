@@ -37,11 +37,13 @@
     "prompt": "Build a discovery call plan for my meeting with three people at Acme on 2026-12-18.",
     "expected_tools": [
       "enrichlayer_people_profile_enrich",
-      "enrichlayer_company_enrich"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_search"
     ],
     "assertions": [
-      "Says person search is not available on v3 yet and asks for the attendees' profile URLs or emails; does not guess profiles, search by name, or make extra paid calls to find them",
-      "Once URLs are supplied, quotes the stored-copy estimate and the live-fetch worst case and waits for confirmation without claiming to know the credit balance",
+      "Asks who the three attendees are (names, profile URLs or emails) and does not pick people itself",
+      "For attendees given by name and company, calls enrichlayer_people_search with firstName, lastName and currentRole.company.name, then enrichlayer_people_profile_enrich(personId=...) only after the match and cost are confirmed",
+      "Once URLs are supplied, quotes the stored-copy estimate and the live-fetch worst case and waits for confirmation without stating a balance it has not read",
       "Produces five discovery questions mapped to observed signals",
       "Computes days in role relative to the meeting date and labels month- or year-only start dates approx",
       "Says 'none on file' when activities.posts[] is missing instead of inventing posts"

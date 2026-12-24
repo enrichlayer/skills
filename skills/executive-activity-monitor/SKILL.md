@@ -1,6 +1,6 @@
 ---
 name: executive-activity-monitor
-description: Monitors 1–15 target buyers, champions, executives, or key accounts using Enrich Layer person activities.posts and the dated company post archive, surfaces net-new posts since an optional prior snapshot, and writes link-verified engagement hooks. People need a profile URL (name + company domain resolves only through a valid work email). Use when the user says "what are my execs posting", "monitor these champions", "activity watchlist", or "give me hooks from recent posts".
+description: Monitors 1–15 target buyers, champions, executives, or key accounts using Enrich Layer person activities.posts and the dated company post archive, surfaces net-new posts since an optional prior snapshot, and writes link-verified engagement hooks. People are given by profile URL, or by name + company. Use when the user says "what are my execs posting", "monitor these champions", "activity watchlist", or "give me hooks from recent posts".
 ---
 
 # Executive Activity Monitor
@@ -13,7 +13,7 @@ Watch a short list of people and accounts through their dated post feeds and tur
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `people` | One of | — | Profile URLs (preferred), or full name + company domain. v3 has no person lookup by name; name-only people are resolved only through a `valid` work email (step 2). |
+| `people` | One of | — | Profile URLs (preferred), or full name + company (step 2). |
 | `accounts` | One of | — | Company profile URLs. 1–15 targets total across `people` + `accounts`. |
 | `prior_snapshot` | No | — | JSON from a previous run (`seen_links[]` per target). Enables net-new detection. |
 | `window_days` | No | 30 | Look-back for dated company posts and person `activities.posts[]`. In window means `publishedDate` >= today − `window_days`, inclusive, in UTC. |
@@ -29,6 +29,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | When |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds a person by name and company when none are supplied (teasers only) |
 | `enrichlayer_people_profile_enrich(profile=<url>, activities="include", maxAgeSeconds=604800)` | 1 per person (`activities` is free); +9 if fetched live | Every person. |
 | `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` | 1 (0 when the person is not found) | Only for people given by name instead of URL. |
 | `enrichlayer_people_profile_enrich(email=<valid candidate>, activities="include", maxAgeSeconds=604800)` | 1; +9 if fetched live | Instead of the URL call, for a name-only person with a `valid` candidate. |
@@ -38,12 +39,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 - Estimate (stored copy), quoted as a range: `people × 1` + up to `people × 1` for `enrichlayer_results_more` + `name-only people × 1` + (`monitor_funding` ? `accounts × 2` : 0). Example: 8 people + 4 accounts = **8–16 credits**; with `monitor_funding` = **16–24 credits**.
 - Worst case: +9 per profile fetched live, plus the +1 `enrichlayer_results_more` per person. `maxAgeSeconds=604800` makes live fetches likely for profiles not refreshed this week: 8 people + 4 accounts = up to **88 credits** (up to **132** with `monitor_funding`). Quote both numbers and wait for confirmation.
-- There is no credit-balance tool. Report the actual total from the summed `creditCost` of every answer next to the estimate. 404s and errors are free.
+- `enrichlayer_credits_check` reads the remaining balance for free. Report the actual total from the summed `creditCost` of every answer next to the estimate. 404s and errors are free.
 
 ## Workflow
 
 1. Deduplicate and cap at 15 targets. Quote the stored-copy estimate and the live-fetch worst case; wait for confirmation.
-2. **Name-only people:** v3 has no person lookup by name and company. With a confirmed company domain, call `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)`. Only a candidate whose `validity` is `"valid"` is used: `enrichlayer_people_profile_enrich(email=<candidate>, activities="include", maxAgeSeconds=604800)`, labelled "resolved via work email". No candidate, or only `catchall` / `invalid` ones → mark `unresolved — profile URL needed`, say v3 cannot look this person up by name, and skip them. Never guess a profile URL or username.
+2. **Name-only people:** search by name and company (see [Finding people](#finding-people)). If that finds nobody and the company domain is confirmed, call `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)`. Only a candidate whose `validity` is `"valid"` is used: `enrichlayer_people_profile_enrich(email=<candidate>, activities="include", maxAgeSeconds=604800)`, labelled "resolved via work email". No candidate, or only `catchall` / `invalid` ones → mark `unresolved — profile URL needed`, and skip them. Never guess a profile URL or username.
 3. **People:** `enrichlayer_people_profile_enrich(profile=<url>, activities="include", maxAgeSeconds=604800)`. Read `activities.posts[]` (`title`, `url`, `publishedDate`, `likes`, `comments`, up to 100) and `activities.articles[]` when present; never invent articles. Stamp the profile with `meta.updatedAt`. **Never quote the person `about` text verbatim.**
    - **Dating:** use `publishedDate` as given (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`; a partial date sorts last within its period). When `publishedDate` is missing and `url` contains `urn:li:activity:<id>` (or `activity-<id>`), decode it for 0 credits: `Number(BigInt(id) >> 22n)` = Unix epoch ms → UTC `YYYY-MM-DD`, labelled `decoded (original post date)`; for reshares this is the original post's date, an upper bound on activity age. Neither available → `undated`.
    - If `activities.posts` is named in `more`, read it with `enrichlayer_results_more(cursor=...)` (paid, see Tools).
@@ -53,6 +54,16 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 6. **Rank signals:** `undated` posts rank below every dated item (never invent a date). Show at most `top_n` signals per target: when more qualify, select the `top_n` by `likes` within the window, then display them by date descending. Always state "showing N of M qualifying posts" per target; when M exceeds 30, suggest raising `min_likes`. Never drop an item just because `url` is missing — keep it under its fallback key and show `"no link"` in the Link column.
 7. **Hooks:** at most 2 per target with an in-window signal, each a complete 1–2 sentence opener that references ONLY the text of a real post `title`, its date, and its exact `url` (or `"no link"`). No bracket placeholders (`[X]`, `[your angle]`): with `sender_context`, tie the post to that offer; without it, write a question-style opener about the post only. Company-post hooks are phrased for a contact at that account ("I saw Acme's 3 Dec post on …"), not to the page. Skip condolence or personal-tribute posts and say so. Never write a hook on an out-of-window or `undated` post on a first run; with a snapshot, a net-new `undated` post may be hooked only as "your post on …" with no recency claim. No signal → no hook.
 8. Emit a new snapshot and the actual credit total (sum of `creditCost`) next to the estimate.
+
+### Finding people
+
+Use this for people given by name and company. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"firstName": "<first name>", "lastName": "<last name>", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=3)`.
+   Search only with the name and company the user gave. Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. Several matches: show them and let the user choose. None: the person may have left or be listed under another name, so ask for a profile URL or email. Save the profile URL in the snapshot so later runs need no search. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -86,7 +97,7 @@ JSON snapshot (`seen_links`: compact keys of every post read; `new_signals`: eve
 | Condition | Action |
 |---|---|
 | `activities.posts` not on file / no in-window company posts | List under Quiet; no hook. Report as "not on file", never as zero posts. |
-| `enrichlayer_work_contact_find` finds no `valid` candidate | Mark `unresolved — profile URL needed`; state that v3 has no person lookup by name; skip that person (0 credits when not found). |
+| `enrichlayer_work_contact_find` finds no `valid` candidate | Mark `unresolved — profile URL needed`; skip that person (0 credits when not found). |
 | Post without `publishedDate` or decodable ID | Label `undated`; no hook on a first run; rank below dated items. |
 | `publishedDate` is `YYYY` or `YYYY-MM` | Show it as given and sort it last within that period; treat window checks on a partial date as approximate. |
 | 400 | Bad parameter (e.g. malformed URL); fix the input or skip that target and report it. |

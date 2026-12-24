@@ -14,7 +14,7 @@ Up to 4 credits for the default company dossier from a stored copy: domain resol
 
 ## On v3
 
-Firmographics, funding, M&A, headcount trend, posts, technologies and the open-posting count work fully. Finding leaders is not available yet, so the leadership slice needs profile URLs from you; job titles are not available, so open roles show a count only.
+Firmographics, funding, M&A, headcount trend, posts, technologies and the open-posting count work fully. The leadership slice uses profile URLs you supply, or finds leaders with people search and asks which ones to look up; job titles are not available, so open roles show a count only.
 
 ## Output preview
 

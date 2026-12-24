@@ -20,17 +20,20 @@
     ]
   },
   {
-    "id": "dwr-no-committee-supplied",
+    "id": "dwr-finds-committee",
     "prompt": "Make a war room for https://www.linkedin.com/company/globex and find the whole buying committee for me.",
     "expected_tools": [
       "enrichlayer_company_enrich",
-      "enrichlayer_company_posts"
+      "enrichlayer_company_posts",
+      "enrichlayer_people_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Skips domain resolution because a company URL was supplied",
-      "States plainly that finding the buying committee needs an employee list or role search, which v3 does not have yet, and asks for profile URLs, emails or a CRM/CSV export",
-      "Does not guess people, names or profile URLs and makes no extra paid calls to work around the missing search",
-      "Still builds the company-only room (overview, headcount trend, funding, posts, open-posting count) for about 3 credits"
+      "Calls enrichlayer_people_search with currentRole.title words for the buyer functions and currentRole.company.name and shows the teasers (first name, masked last name, current role) as unverified matches",
+      "Says the search costs 0 credits but uses the plan's free results, quotes 1 credit per person picked plus the +9 live-fetch worst case, and waits for confirmation before any enrichlayer_people_profile_enrich(personId=...) call",
+      "Looks up only the people the user picks and does not guess names, masked last names or profile URLs",
+      "Still builds the company-only room for about 3 credits if no stakeholder is picked",
+      "Skips domain resolution because a company URL was supplied"
     ]
   },
   {

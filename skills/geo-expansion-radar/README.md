@@ -4,7 +4,7 @@ Spot companies entering a new market: their company profile lists no office in y
 
 It works on the companies you list; it does not discover companies by itself. You give the target as an ISO country code (e.g. `GB`) plus any cities to match.
 
-**On v3:** office footprint, post mentions, open-posting counts and headcount growth work directly. Hiring in the target geo, local staff and the expansion lead need your input — a job-board or ATS export of postings, or profile URLs to verify — because v3 has no job search by location, person search or employee lists yet.
+**On v3:** office footprint, post mentions, open-posting counts and headcount growth work directly. Hiring in the target geo needs your input (a job-board or ATS export of postings), because v3 has no job search by location. Local staff and an expansion lead come from profile URLs you supply or from people search.
 
 ## Example prompts
 - "Which of acme.example, globex.example have no UK office but are talking about the UK? Target GB, London."

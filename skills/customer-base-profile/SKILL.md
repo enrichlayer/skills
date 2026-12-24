@@ -30,6 +30,7 @@ All calls go to the Enrich Layer MCP server. Sections are passed as `"include"`,
 
 | Tool | Credits | Used for |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds a customer by name and company when none are supplied (teasers only) |
 | `enrichlayer_company_logo_search(q=<domain>)` | 0 | Resolve a work domain to its company URL; a domain that resolves is a company domain. |
 | `enrichlayer_company_enrich(url=<company url>)` | 1 | `basic`: firmographics per domain. |
 | `enrichlayer_company_enrich(url=<company url>, funding="include", extra="include")` | 1 + 1 per section that returns data = at most 3 | `growth`: firmographics, `companySize.employeeCountOverTime`, `headcountGrowthMetrics`, `funding`. |
@@ -40,7 +41,7 @@ All calls go to the Enrich Layer MCP server. Sections are passed as `"include"`,
 - **Companies:** `basic` = `1 × C`; `growth` = at most `3 × C`. 25 companies = **25**, or at most **75** with `growth`. Unresolved domains cost 0.
 - **People:** at most `2 × P` (1 for a match; 1 for `enrichlayer_work_contact_find` + 1 for the profile on the fallback). 25 people = at most **50**; emails with no match and no fallback cost 0.
 - **Domain checks:** at most **10** (`enrichlayer_contact_validate`).
-- **Default run (25 companies `basic`, 25 people):** at most **85 credits** on stored copies, typically 40–55. Worst case: +9 per profile that has to be fetched live (a record not refreshed in the last 30 days). Quote the estimate and the live-fetch worst case, and wait for confirmation. There is no credit-balance tool: never claim to know the remaining balance. Report **spent** as the sum of `creditCost` across calls.
+- **Default run (25 companies `basic`, 25 people):** at most **85 credits** on stored copies, typically 40–55. Worst case: +9 per profile that has to be fetched live (a record not refreshed in the last 30 days). Quote the estimate and the live-fetch worst case, and wait for confirmation. `enrichlayer_credits_check` reads the remaining balance for free; never state a balance you have not read with it. Report **spent** as the sum of `creditCost` across calls.
 - Do not lower `maxAgeSeconds`; the 30-day default keeps calls on stored copies.
 
 ## Workflow
@@ -58,7 +59,7 @@ All calls go to the Enrich Layer MCP server. Sections are passed as `"include"`,
 6. **People.** Draw `people_sample` emails at random from work and free emails in proportion to their counts. Before a drawn email from an unknown domain that did not resolve in Step 5 is looked up, check it once per domain with `enrichlayer_contact_validate(email=<that address>)` (at most 10 per run, most users first; cache the verdict). `isDisposable: true` → reclassify the domain as `disposable` and skip it; `isConsumer: true` → `free`. Past 10 checks, keep the domain as `work (unchecked)`.
    - `enrichlayer_people_profile_enrich(email=<email>)` each. A 404 is no match (0 credits).
    - No match, and the row has a name and a work email at a resolved domain: `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` once. Look up `enrichlayer_people_profile_enrich(email=<candidate>)` only for a candidate whose `validity` is `valid` and that differs from the email already tried. Keep the result only if its current employer is that company, and count it as "resolved via work email". Never look up `catchall` or unverified candidates.
-   - Name search is not available on v3: a row with no name, or a free email with no match, stays `unmatched`. Do not guess a person from a name or a domain.
+   - A row with a name and a resolved company can be found with a people search instead (see [Finding people](#finding-people)). A row with no name, or a free email with no company, stays `unmatched`. Do not guess a person from a name or a domain.
    - From a match read `location.country`, `location.state`, `location.city`, the current `experience[]` entry (no `endDate`) for `title`, `seniority`, `jobFunction` and `company.url`, and `education[]` (`degreeName`). Never quote `about`. If `include_interests=true`, also read `industries[]` and `interests`; never read or report `gender`.
 7. **Classify (0 credits).**
    - *Company size:* `1–10`, `11–50`, `51–200`, `201–1,000`, `1,001–5,000`, `5,001+` from `companySize.range`.
@@ -71,6 +72,16 @@ All calls go to the Enrich Layer MCP server. Sections are passed as `"include"`,
 8. **Aggregate.** For every dimension report count and share of the enriched group, weighting company dimensions by companies, by customers (users at those domains), and by share of spend when a spend column exists. Names are used only for matching and never appear in the output. In the people tables, replace any group below `min_group_size` with `<5`; company tables show every count. State the base for each table ("23 of 25 companies resolved, covering 61% of work-email customers"; "14 of 25 sampled people matched"). People shares come from a sample of matched emails: call them estimates and say that people with public professional profiles are over-represented.
 9. **Findings and next steps.** Write 3–5 findings in plain words, each with the number behind it ("44% of business customers work at software companies"; with spend, "companies with 51–200 employees are 35% of accounts but 58% of spend"), then name the two or three most common customer types. For tech-stack questions point to `tech-adoption-signals`; to find more companies like the top segment, `lookalike-accounts` or `icp-account-list`; to see which segment pays and stays, `best-customer-segments`. Stamp the run date and the oldest `meta.updatedAt` used. Never invent a field the API did not return.
 10. **Build the report.** Write one HTML file with inline CSS only (no CDN, no external fonts or scripts): a header with the list size, run date and bases; a row of headline numbers (customers, work-email share, accounts, multi-user share); the findings; then one horizontal bar chart per dimension drawn with plain `<div>` bars, each with its count, share and base, in the same order as the Markdown. Add a short "How to read this" note (sample sizes, estimates, hidden small groups, no income data). HTML-escape all text, include no person-level rows, and keep `<5` groups as `<5`.
+
+### Finding people
+
+Use this in step 6 when an email finds no person but the row has a name and a resolved company, and the user approved it in the estimate. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"firstName": "<first name>", "lastName": "<last name>", "currentRole": {"company": {"name": "<company name>"}}}, pageSize=3)`.
+   Accept a match only when exactly one teaser fits the name and the company; otherwise the row stays `unmatched`. Never show names in the report. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -142,7 +153,7 @@ Plus `customer-base-profile.html` (the same content as a report with bar charts)
 | 429 | Back off 2s/4s/8s, max 3 retries, then mark the item `unavailable`. |
 | 5xx | Retry once after a pause, then mark the item `unavailable`. |
 | Domain resolves to a regional or sub-brand page | Mark `uncertain`, leave it out of the tables, and list it. |
-| No person match | Count as `unmatched`; never guess a role or location. Name search is not available on v3, so there is no further fallback beyond `enrichlayer_work_contact_find`. |
+| No person match | Count as `unmatched`; never guess a role or location. The only fallbacks are `enrichlayer_work_contact_find` and a people search by name and company (see [Finding people](#finding-people)). |
 | No `employeeCountOverTime` point near 12 months back and no `headcountGrowthMetrics` | Growth `n/a`; do not estimate. |
 | No `funding` section and no `funding.summary.totalFundingAmountUsd` | "no funding on file", never `0`. |
 | Fewer than `min_group_size` enriched items overall | Show counts only, no shares, and suggest a larger sample. |

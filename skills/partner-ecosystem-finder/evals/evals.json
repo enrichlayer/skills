@@ -37,8 +37,8 @@
     "prompt": "Find UK HubSpot agencies with 11-50 employees that are hiring HubSpot developers now, and include their partnerships contacts with emails.",
     "expected_tools": [],
     "assertions": [
-      "Says filtered company search, keyword job search and employee lists are not available on v3 yet",
-      "Asks for seed partners or a company list and for contact profile URLs instead of guessing company names, people or job titles",
+      "Says filtered company search and keyword job search are not available on v3 yet and asks for seed partners or a company list instead of guessing company names",
+      "Says partnerships contacts can be found with enrichlayer_people_search once the companies are known",
       "Makes no paid calls before the user supplies inputs"
     ]
   },

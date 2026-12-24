@@ -23,6 +23,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Credits | When |
 |---|---|---|
+| `enrichlayer_people_search(filters=..., pageSize=10)` | 0; each person returned uses one of the plan's free results | Finds coworkers at an employer when none are supplied (teasers only) |
 | `enrichlayer_people_profile_enrich(twitter="https://x.com/<handle>", activities="include")` | 1 per profile found (`activities` free); 404 free; +9 if fetched live | Every X/Twitter handle. |
 | `enrichlayer_people_profile_enrich(facebook="<url>", activities="include")` | 1 per profile found; 404 free; +9 if fetched live | Every Facebook URL. |
 | `enrichlayer_company_enrich(url="<company url>", funding="include", extra="include")` | 1 base + 1 `funding` + 1 `extra` when each returns data = up to 3 per unique employer; +9 if fetched live | Current employers with a company profile URL. |
@@ -32,7 +33,7 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 - People (stored copies): `handles × 3` as a ceiling (1 base + up to 2 paged lists: one page of `experience`, one of `activities.posts`). 404s cost 0. Full career history can add more `experience` pages; say so when it is requested.
 - Employers (stored copies): `unique_employers × 3`. The count is unknown until profiles return (one person can hold many ongoing roles), so it is quoted separately in step 6.
 - Worst case: +9 per profile or page fetched live (not looked up in the last 30 days): `handles × 12 + unique_employers × 12`. Example: 10 handles ≈ **30** stored / **120** worst case; then 7 primary employers ≈ **21** / **84**.
-- There is no credit-balance tool. Do not claim to know the remaining balance; report the actual total from the summed `creditCost` of every answer.
+- `enrichlayer_credits_check` reads the remaining balance for free. Do not state a balance you have not read with `enrichlayer_credits_check`; report the actual total from the summed `creditCost` of every answer.
 - Do not include `careerInsight`, `socialLink`, or any contact section on person profiles: the output does not use them and each adds credits.
 - Do not pass `maxAgeSeconds` unless the user asks for fresh data; a small value forces a live fetch (+9, up to 5 minutes).
 
@@ -47,6 +48,16 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 7. **Enrich employers** (if `include_employers`): `enrichlayer_company_enrich(url="<company url>", funding="include", extra="include")` for primary employers. List other current affiliations by name and title only; enrich them only on request or while a stated budget allows, in `experience[]` order. Read `funding.summary.totalFundingAmountUsd` first; individual `funding.rounds[].moneyRaisedUsd` can be missing. Take the last round from `funding.summary.lastRoundType` and `lastRoundDate`. When `companyType` is `PUBLIC_COMPANY` (or `stock.tickerSymbol` is present), show Total Funding as `public company — rounds on file not meaningful` and set `funding_caveat` in the JSON. When `funding` is absent, write only `not on file`, with no explanation. If a role has only `company.name`, call `enrichlayer_company_search(q="<name>")` (free); continue only when one result clearly matches (by `domain.resolved` against `company.websiteUrl`, location, or size), flag it as a name match, and use its `linkedinUrl`. If several match or none does, report `employer not matched` and do not pick one.
 8. **Pictures** (optional): use `profileImageUrl.linkedin` from the person and company answers already fetched. Image URLs can expire — download or mirror them rather than hotlinking permanently.
 9. Report missing fields as `not on file`, never `0`. Show dates as returned (`YYYY`, `YYYY-MM` or `YYYY-MM-DD`). Fill every **As of** cell with `meta.updatedAt` from its answer.
+
+### Finding people
+
+Use this only when the user asks for other people at an employer. People the user supplies always come first and need no search.
+
+1. **Search (0 credits).** `enrichlayer_people_search(filters={"currentRole": {"title": "finance", "company": {"name": "<company name>"}}}, pageSize=10)`.
+   Search by company `name` (`domain` finds fewer people), then drop teasers whose `currentRoles[].company.domain` is another company's. `title` takes words with `OR` and parentheses; a quoted phrase matches only the whole title.
+2. **Show the teasers:** first name, masked last name, current role and location. They are unverified matches; never complete a masked name.
+3. **Quote and confirm:** 1 credit per person the user picks, +9 each if fetched live. Then `enrichlayer_people_profile_enrich(personId="<personId>")` for those people only, with the same sections and checks as for a supplied profile.
+4. **Limits:** each person returned uses one of the plan's free results (`freeResults`), and so does a search that finds nobody. A page has at most 25 people; for the next one send `nextToken` with the same filters. The rate limit is low: no guess searches, and wait when a call is refused. If the free results run out, say when they reset and ask for profile URLs. The search is in beta. Ask for contact sections only when the user wants contact details.
 
 ## Output Format
 
@@ -97,4 +108,4 @@ JSON (`experience` holds every entry read; dates as returned: `YYYY`, `YYYY-MM` 
 | Profile with no current experience | Keep in Resolved with role `not on file`; skip employer enrichment. |
 | `enrichlayer_company_search` has no clear match | Report `employer not matched`; do not guess a company. |
 | More than 25 handles | Process the first 25 and list the rest as deferred. |
-| Request for coworkers or other people at an employer | Employee lists and person search are not available on v3 yet: say so, and offer to enrich profile URLs the user supplies instead. |
+| Request for coworkers or other people at an employer | Search by company and role (see [Finding people](#finding-people)), or enrich profile URLs the user supplies. |
