@@ -9,12 +9,15 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SELF = "scripts/validate.mjs";
 const MCP_URL = "https://mcp.enrichlayer.com/mcp";
 const EXPECTED_SKILL_COUNT = 59;
+const VERSION = "1.1.0";
 
-// Exact MCP parameter schema of the 8 v3 tools on https://mcp.enrichlayer.com/mcp (enrichlayer/mcp, v3 API 0.5.0).
+// Exact MCP parameter schema of the 10 v3 tools on https://mcp.enrichlayer.com/mcp (MCP server 0.8.0).
 const SECTION = ["include", "exclude"];
 const TOOL_PARAMS = {
-  enrichlayer_people_profile_enrich: ["profile", "email", "twitter", "facebook", "github", "socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "maxAgeSeconds"],
+  enrichlayer_people_profile_enrich: ["profile", "personId", "email", "twitter", "facebook", "github", "socialLink", "phoneNumber", "personalEmail", "workEmail", "careerInsight", "developerProfile", "activities", "maxAgeSeconds"],
   enrichlayer_company_enrich: ["url", "funding", "exits", "acquisitions", "extra", "activities", "maxAgeSeconds"],
+  enrichlayer_people_search: ["filters", "exclude", "pageSize", "nextToken"],
+  enrichlayer_credits_check: [],
   enrichlayer_company_posts: ["url", "page", "pageSize"],
   enrichlayer_company_search: ["q"],
   enrichlayer_company_logo_search: ["q"],
@@ -141,7 +144,7 @@ for (const file of scanFiles) {
         if (v && !v[1].startsWith("<") && !SECTION.includes(v[1])) fail(`${rel(file)}: ${m[1]}(${p}=...) must be "include" or "exclude"`);
       }
     }
-    const identifiers = ["profile", "email", "twitter", "facebook", "github"].filter((p) => params.includes(p));
+    const identifiers = ["profile", "personId", "email", "twitter", "facebook", "github"].filter((p) => params.includes(p));
     if (m[1] === "enrichlayer_people_profile_enrich" && identifiers.length > 1) fail(`${rel(file)}: enrichlayer_people_profile_enrich() takes exactly one identifier, got ${identifiers.join(", ")}`);
     if (m[1] === "enrichlayer_company_posts" && /pageSize\s*=\s*(\d+)/.test(raw) && Number(raw.match(/pageSize\s*=\s*(\d+)/)[1]) > 100) fail(`${rel(file)}: enrichlayer_company_posts() pageSize must be 1-100`);
   }
@@ -160,7 +163,7 @@ else {
   const pkg = readJson(pkgPath);
   if (pkg) {
     if (pkg.name !== "@enrichlayer/skills") fail('package.json: name must be "@enrichlayer/skills"');
-    if (pkg.version !== "1.0.0") fail('package.json: version must be "1.0.0"');
+    if (pkg.version !== VERSION) fail(`package.json: version must be "${VERSION}"`);
     if (!(Array.isArray(pkg.keywords) && pkg.keywords.includes("pi-package"))) fail('package.json: keywords must include "pi-package"');
     if (!(Array.isArray(pkg.pi?.skills) && pkg.pi.skills.includes("./skills"))) fail('package.json: pi.skills must include "./skills"');
   }
@@ -179,7 +182,7 @@ for (const file of manifestFiles) {
   const json = readJson(file);
   if (!json) continue;
   const r = rel(file);
-  if (r.endsWith("plugin.json") && json.version !== "1.0.0") fail(`${r}: version must be "1.0.0"`);
+  if (r.endsWith("plugin.json") && json.version !== VERSION) fail(`${r}: version must be "${VERSION}"`);
   const raw = JSON.stringify(json);
   for (const u of raw.matchAll(/"url":"([^"]+)"/g)) {
     if (/mcp/i.test(u[1]) && u[1] !== MCP_URL) fail(`${r}: MCP url must be ${MCP_URL}`);

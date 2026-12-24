@@ -12,10 +12,10 @@
 
 | Version | Branch | MCP server | Tools | Skill status |
 |---|---|---|---|---|
-| **v3 (current)** | `main` (this branch) | `https://mcp.enrichlayer.com/mcp` | 8: person and company profiles, company posts, company and logo search, work-email finder, email validation, `enrichlayer_results_more` paging | 59 skills; some ask you for inputs v3 cannot look up yet (see [v3 Status](#v3-status)) |
+| **v3 (current)** | `main` (this branch) | `https://mcp.enrichlayer.com/mcp` | 10: people search (beta), person and company profiles, company posts, company and logo search, work-email finder, email validation, credit balance, `enrichlayer_results_more` paging | 59 skills; some ask you for inputs v3 cannot look up yet (see [v3 Status](#v3-status)) |
 | **v2 (legacy)** | [`v2`](https://github.com/enrichlayer/skills/tree/v2) | `https://mcp.enrichlayer.com/v2/mcp` | 25, including person, employee, job and filtered company search, school profiles and credit balance | 59 skills |
 
-**main is v3.** It is the default and what new installs should use. v3 has per-section credit prices, free post archives and company search, and headcount history included with the company profile. It does not yet have person search, employee lists, role lookup, job search, school profiles, reverse phone, filtered company search or a credit balance, so skills that relied on those ask you for that input instead.
+**main is v3.** It is the default and what new installs should use. v3 has people search by role, company, location, skills and more at no credit cost (beta), per-section credit prices, free post archives and company name search, headcount history included with the company profile, and a free credit balance. It does not have job search, school profiles, phone lookup, or company search by location, size or industry, so skills that relied on those ask you for that input instead.
 
 **Need the v2 tools?** Use the [`v2` branch](https://github.com/enrichlayer/skills/tree/v2), which points every skill at `https://mcp.enrichlayer.com/v2/mcp`. Install it from that branch, for example `git clone -b v2 https://github.com/enrichlayer/skills.git`.
 
@@ -39,7 +39,9 @@ Estimates assume stored copies; any profile that has to be fetched live adds 9 c
 
 ## v3 Status
 
-The v3 server has 8 tools: `enrichlayer_people_profile_enrich` (by profile URL, email, X, Facebook or GitHub, with opt-in contact, career and activity sections), `enrichlayer_company_enrich` (with funding, exits, acquisitions, extra and activities sections, the employee-count history, `jobs.count`, technologies and similar companies), `enrichlayer_company_posts`, `enrichlayer_company_search`, `enrichlayer_company_logo_search`, `enrichlayer_work_contact_find`, `enrichlayer_contact_validate`, and `enrichlayer_results_more` for long lists. It does not have person search, employee lists, role lookup, job search or job profiles, school profiles, reverse phone lookup, filtered company search (by location, industry, size, founding year or funding), or a credit balance. Skills that relied on those now work from inputs you supply (profile URLs, company lists, CSV/CRM exports, seed companies, pasted job descriptions) and say plainly which step v3 cannot do yet.
+The v3 server has 10 tools: `enrichlayer_people_search` (people by role, company, location, skills and other filters), `enrichlayer_people_profile_enrich` (by profile URL, `personId` from a people search, email, X, Facebook or GitHub, with opt-in contact, career and activity sections), `enrichlayer_company_enrich` (with funding, exits, acquisitions, extra and activities sections, the employee-count history, `jobs.count`, technologies and similar companies), `enrichlayer_company_posts`, `enrichlayer_company_search`, `enrichlayer_company_logo_search`, `enrichlayer_work_contact_find`, `enrichlayer_contact_validate`, `enrichlayer_credits_check` for the credits you have left, and `enrichlayer_results_more` for long lists. It does not have job search or job profiles, school profiles, reverse phone lookup, or filtered company search (by location, industry, size, founding year or funding). Skills that relied on those now work from inputs you supply (company lists, CSV/CRM exports, seed companies, pasted job descriptions) and say plainly which step v3 cannot do yet.
+
+People search returns teasers, not profiles: a `personId`, first name, masked last name, location and current roles. It costs no credits, but each person returned uses one of your plan's free results, and the rate limit is low. It is in beta and may change. The full profile comes from `enrichlayer_people_profile_enrich` with the `personId`, charged as a normal profile lookup.
 
 | Skill | What you provide, or what v3 does not have yet |
 |---|---|
@@ -394,6 +396,8 @@ New accounts get free starter credits at [enrichlayer.com/auth/register](https:/
 
 These cost **0 credits** on v3:
 
+- `enrichlayer_people_search` — people by role, company, location, skills and more, as teasers with masked last names; uses your plan's free results (beta)
+- `enrichlayer_credits_check` — the credits your account has left; it can lag a few minutes behind the latest calls
 - `enrichlayer_company_search` — company name search (up to 10 matches)
 - `enrichlayer_company_logo_search` — company match by name or domain, with logo, domain and profile URL
 - `enrichlayer_company_posts` — a company's post archive, page by page
@@ -403,7 +407,7 @@ Errors are never charged, and a 404 on a lookup is free, so a miss costs nothing
 
 Every skill follows the same credit guards:
 
-- **Quote the estimate first.** There is no credit-balance tool on v3, so skills quote an estimate (stored-copy price, plus the live-fetch worst case) and wait for confirmation before any paid batch; they never claim to know your remaining balance.
+- **Quote the estimate first.** Skills quote an estimate (stored-copy price, plus the live-fetch worst case) and wait for confirmation before any paid batch. `enrichlayer_credits_check` reads your remaining balance for free; skills never state a balance they have not read with it.
 - **Report the actual total.** Every answer carries `creditCost`; skills add these up and report the actual total next to the estimate.
 - **Live fetch adds 9 credits.** Profiles are served from a stored copy (default up to 30 days old) at the base price; a profile that has to be fetched live costs 9 more and takes longer.
 - **Ask only for sections the output uses.** Paid sections (`funding`, `exits`, `acquisitions`, `extra`, contact and career sections) are charged only when requested, and company sections only when they return data.
