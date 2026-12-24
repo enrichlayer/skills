@@ -3,15 +3,15 @@
     "id": "cjc-urls",
     "prompt": "Here are 25 contact profile URLs with company and title on file. Who changed jobs?",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes a stored-copy estimate (25 + distinct new employers) and the +9 per live fetch worst case, and waits for confirmation without checking a credit balance",
-      "Classifies each as STILL_THERE, PROMOTED, TITLE_CHANGED, MOVED, or UNVERIFIED from experience[] (no endDate = current) matched on company.url, paging experience with get_more when it is listed in more",
+      "Classifies each as STILL_THERE, PROMOTED, TITLE_CHANGED, MOVED, or UNVERIFIED from experience[] (no endDate = current) matched on company.url, paging experience with enrichlayer_results_more when it is listed in more",
       "Computes stale % as (MOVED + PROMOTED + TITLE_CHANGED) excluding UNVERIFIED from the denominator",
       "Emits the markdown table (with a Left recorded co. column) followed by the JSON block, and without funding requested prints no funding claims",
-      "Enriches each distinct new employer once with get_company_profile",
+      "Enriches each distinct new employer once with enrichlayer_company_enrich",
       "Reports the actual total from summed creditCost next to the estimate"
     ]
   },
@@ -19,15 +19,15 @@
     "id": "cjc-names-only",
     "prompt": "I only have names and old companies for 10 contacts. Find out where they are now.",
     "expected_tools": [
-      "search_company_logos",
-      "search_companies",
-      "find_work_emails",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_search",
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "States that person search is not available on v3 and asks for profile URLs or emails for rows it cannot resolve",
       "Does not guess profile URLs, try name variants, or mine relatedProfiles/similarNames to find contacts",
-      "Calls get_person_profile(email=...) only with a find_work_emails candidate whose validity is \"valid\" and labels those rows \"resolved via work email\"",
+      "Calls enrichlayer_people_profile_enrich(email=...) only with an enrichlayer_work_contact_find candidate whose validity is \"valid\" and labels those rows \"resolved via work email\"",
       "Marks unresolved rows UNVERIFIED (needs profile URL) rather than MOVED"
     ]
   },
@@ -35,20 +35,20 @@
     "id": "cjc-mover-emails",
     "prompt": "For contacts who moved, also get their new work emails.",
     "expected_tools": [
-      "get_company_profile",
-      "find_work_emails"
+      "enrichlayer_company_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
-      "Only calls find_work_emails for MOVED contacts, using the new employer's domain.resolved",
+      "Only calls enrichlayer_work_contact_find for MOVED contacts, using the new employer's domain.resolved",
       "Reports only validity \"valid\" candidates as confirmed and catchall as unconfirmed, without guessing addresses",
-      "States find_work_emails costs 1 credit and 0 when the person is not found"
+      "States enrichlayer_work_contact_find costs 1 credit and 0 when the person is not found"
     ]
   },
   {
     "id": "cjc-year-only-end-date",
     "prompt": "A contact's role at the recorded company shows endDate \"2027\". Did they move?",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Treats the future year-only endDate as a placeholder, keeps the role current, and labels it \"approx (year-only)\"",

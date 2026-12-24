@@ -3,17 +3,17 @@
     "id": "prospect-basic",
     "prompt": "Here are 10 profile URLs of VPs of Sales from our CRM export. Verify they're still in role and score their companies against 50-500 employees and Series A+.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Quotes a stored-copy estimate of about 30 credits, an upper bound including get_more for long profiles and extra matching employers, the live-fetch worst case (+9 per profile, about 210), and waits for confirmation",
+      "Quotes a stored-copy estimate of about 30 credits, an upper bound including enrichlayer_results_more for long profiles and extra matching employers, the live-fetch worst case (+9 per profile, about 210), and waits for confirmation",
       "Does not call or claim to check a credit balance",
-      "Calls get_person_profile(profile=...) once per supplied URL, uses get_more when experience[] is left out of the answer, and keeps only people with a current experience[] entry (no endDate) whose title matches the role by whole word, labelling Chair/Chairman-style variants as near matches instead of dropping them",
-      "Calls get_company_profile(url=..., funding=\"include\") without extra=\"include\" once per unique matching current employer (up to 3 per person), ranks each person by their best employer, and shows scores as passed/known (+N unknown)",
+      "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL, uses enrichlayer_results_more when experience[] is left out of the answer, and keeps only people with a current experience[] entry (no endDate) whose title matches the role by whole word, labelling Chair/Chairman-style variants as near matches instead of dropping them",
+      "Calls enrichlayer_company_enrich(url=..., funding=\"include\") without extra=\"include\" once per unique matching current employer (up to 3 per person), ranks each person by their best employer, and shows scores as passed/known (+N unknown)",
       "Treats public companies as passing Series A+, and non-profits or VC/PE firms as n/a rather than unknown",
       "Scores size from companySize.employeeCount in preference to companySize.range and records the source",
-      "Does not call find_work_emails",
+      "Does not call enrichlayer_work_contact_find",
       "Reports the actual total as the summed creditCost"
     ]
   },
@@ -32,12 +32,12 @@
     "id": "prospect-emails",
     "prompt": "Qualify these 8 CFO profile URLs in London fintech, score against our ICP, and find emails for the top 3.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile",
-      "find_work_emails"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
-      "Calls find_work_emails with full_name and the employer's domain.resolved only for the top 3 ICP-qualified prospects",
+      "Calls enrichlayer_work_contact_find with full_name and the employer's domain.resolved only for the top 3 ICP-qualified prospects",
       "Marks only validity valid as found, catchall as unconfirmed, and notes not-found lookups cost 0",
       "Never quotes a profile about text verbatim"
     ]
@@ -46,8 +46,8 @@
     "id": "prospect-location-filter",
     "prompt": "From this list of 5 Head of Data profile URLs, keep only those based in San Francisco and score their employers.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Applies the city filter locally to location.city of the fetched profiles, not as a search",

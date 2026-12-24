@@ -30,16 +30,16 @@ All calls go to the Enrich Layer MCP server. Sections are passed as `"include"`,
 
 | Tool | Credits | Used for |
 |---|---|---|
-| `search_company_logos(q=<domain>)` | 0 | Resolve a work domain to its company URL; a domain that resolves is a company domain. |
-| `get_company_profile(url=<company url>)` | 1 | `basic`: firmographics per domain. |
-| `get_company_profile(url=<company url>, funding="include", extra="include")` | 1 + 1 per section that returns data = at most 3 | `growth`: firmographics, `companySize.employeeCountOverTime`, `headcountGrowthMetrics`, `funding`. |
-| `get_person_profile(email=<email>)` | 1 on a match; 0 on 404 | Person behind an email. `industries` and `interests` come with the base profile. |
-| `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` | 1; 0 when not found | Fallback when the email finds nobody and the row has a name and a work domain. |
-| `validate_email(email=<email>)` | 1 | Disposable / consumer check for an unknown domain that did not resolve to a company, at most 10 per run. |
+| `enrichlayer_company_logo_search(q=<domain>)` | 0 | Resolve a work domain to its company URL; a domain that resolves is a company domain. |
+| `enrichlayer_company_enrich(url=<company url>)` | 1 | `basic`: firmographics per domain. |
+| `enrichlayer_company_enrich(url=<company url>, funding="include", extra="include")` | 1 + 1 per section that returns data = at most 3 | `growth`: firmographics, `companySize.employeeCountOverTime`, `headcountGrowthMetrics`, `funding`. |
+| `enrichlayer_people_profile_enrich(email=<email>)` | 1 on a match; 0 on 404 | Person behind an email. `industries` and `interests` come with the base profile. |
+| `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` | 1; 0 when not found | Fallback when the email finds nobody and the row has a name and a work domain. |
+| `enrichlayer_contact_validate(email=<email>)` | 1 | Disposable / consumer check for an unknown domain that did not resolve to a company, at most 10 per run. |
 
 - **Companies:** `basic` = `1 × C`; `growth` = at most `3 × C`. 25 companies = **25**, or at most **75** with `growth`. Unresolved domains cost 0.
-- **People:** at most `2 × P` (1 for a match; 1 for `find_work_emails` + 1 for the profile on the fallback). 25 people = at most **50**; emails with no match and no fallback cost 0.
-- **Domain checks:** at most **10** (`validate_email`).
+- **People:** at most `2 × P` (1 for a match; 1 for `enrichlayer_work_contact_find` + 1 for the profile on the fallback). 25 people = at most **50**; emails with no match and no fallback cost 0.
+- **Domain checks:** at most **10** (`enrichlayer_contact_validate`).
 - **Default run (25 companies `basic`, 25 people):** at most **85 credits** on stored copies, typically 40–55. Worst case: +9 per profile that has to be fetched live (a record not refreshed in the last 30 days). Quote the estimate and the live-fetch worst case, and wait for confirmation. There is no credit-balance tool: never claim to know the remaining balance. Report **spent** as the sum of `creditCost` across calls.
 - Do not lower `maxAgeSeconds`; the 30-day default keeps calls on stored copies.
 
@@ -50,14 +50,14 @@ All calls go to the Enrich Layer MCP server. Sections are passed as `"include"`,
 3. **Account rollup (0 credits).** Group work emails by domain: users per domain (and spend per domain when available), number of domains, and the share of customers on multi-user domains (2+ users). This table costs nothing and is always shown.
 4. **Estimate and confirm.** Quote the stored-copy estimate for the chosen `max_companies`, `depth`, and `people_sample`, plus the live-fetch worst case; state what share of work-email customers the selected domains cover; wait for confirmation.
 5. **Companies.** Take the top `max_companies` domains by spend when available, else by user count (ties in alphabetical order).
-   - Resolve: `search_company_logos(q=<domain>)` (free). Keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. No such match → mark the domain `unresolved` (0 credits) and do not retry. A resolved unknown domain is now `work (checked)`.
-   - `basic`: `get_company_profile(url=<company url>)`. Read `name`, `websiteUrl`, `industries[]` (the `primary: true` entry), `companySize.range` (`[min, max]`; `max` is null for 10,001+), `location.country` (`type: "hq"`), `companyType`, `foundedYear`, `meta.updatedAt`.
-   - `growth`: `get_company_profile(url=<company url>, funding="include", extra="include")`. 12-month headcount change: take the latest point of `companySize.employeeCountOverTime[]` and the point nearest today − 12 months; growth % = (latest − earlier) / earlier, and show both points' own dates. Never interpolate. No point between 9 and 15 months back → use `headcountGrowthMetrics.annualGrowthRate` labelled as the source's rate with its `lastComputedAt`, else `n/a`. Total raised = `funding.summary.totalFundingAmountUsd`; latest round = `funding.summary.lastRoundDate` and `lastRoundType`, else the newest `funding.rounds[]` entry by `announcedDate` (skip undated ones). No `funding` on file → "no funding on file", never `0`.
+   - Resolve: `enrichlayer_company_logo_search(q=<domain>)` (free). Keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. No such match → mark the domain `unresolved` (0 credits) and do not retry. A resolved unknown domain is now `work (checked)`.
+   - `basic`: `enrichlayer_company_enrich(url=<company url>)`. Read `name`, `websiteUrl`, `industries[]` (the `primary: true` entry), `companySize.range` (`[min, max]`; `max` is null for 10,001+), `location.country` (`type: "hq"`), `companyType`, `foundedYear`, `meta.updatedAt`.
+   - `growth`: `enrichlayer_company_enrich(url=<company url>, funding="include", extra="include")`. 12-month headcount change: take the latest point of `companySize.employeeCountOverTime[]` and the point nearest today − 12 months; growth % = (latest − earlier) / earlier, and show both points' own dates. Never interpolate. No point between 9 and 15 months back → use `headcountGrowthMetrics.annualGrowthRate` labelled as the source's rate with its `lastComputedAt`, else `n/a`. Total raised = `funding.summary.totalFundingAmountUsd`; latest round = `funding.summary.lastRoundDate` and `lastRoundType`, else the newest `funding.rounds[]` entry by `announcedDate` (skip undated ones). No `funding` on file → "no funding on file", never `0`.
    - Identity check: read `websiteUrl` (add `https://` when it lacks a scheme), lower-case the host and drop `www.`. Accept the company only when the host equals the domain and the path is empty or `/`. A subdomain or a deeper path (a regional or sub-brand page) is `uncertain`: leave it out of the tables, list it, and spend nothing further on it.
    - If a list is left out of the answer and named in `more`, do not page it; the tables only need the fields above.
-6. **People.** Draw `people_sample` emails at random from work and free emails in proportion to their counts. Before a drawn email from an unknown domain that did not resolve in Step 5 is looked up, check it once per domain with `validate_email(email=<that address>)` (at most 10 per run, most users first; cache the verdict). `isDisposable: true` → reclassify the domain as `disposable` and skip it; `isConsumer: true` → `free`. Past 10 checks, keep the domain as `work (unchecked)`.
-   - `get_person_profile(email=<email>)` each. A 404 is no match (0 credits).
-   - No match, and the row has a name and a work email at a resolved domain: `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` once. Look up `get_person_profile(email=<candidate>)` only for a candidate whose `validity` is `valid` and that differs from the email already tried. Keep the result only if its current employer is that company, and count it as "resolved via work email". Never look up `catchall` or unverified candidates.
+6. **People.** Draw `people_sample` emails at random from work and free emails in proportion to their counts. Before a drawn email from an unknown domain that did not resolve in Step 5 is looked up, check it once per domain with `enrichlayer_contact_validate(email=<that address>)` (at most 10 per run, most users first; cache the verdict). `isDisposable: true` → reclassify the domain as `disposable` and skip it; `isConsumer: true` → `free`. Past 10 checks, keep the domain as `work (unchecked)`.
+   - `enrichlayer_people_profile_enrich(email=<email>)` each. A 404 is no match (0 credits).
+   - No match, and the row has a name and a work email at a resolved domain: `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` once. Look up `enrichlayer_people_profile_enrich(email=<candidate>)` only for a candidate whose `validity` is `valid` and that differs from the email already tried. Keep the result only if its current employer is that company, and count it as "resolved via work email". Never look up `catchall` or unverified candidates.
    - Name search is not available on v3: a row with no name, or a free email with no match, stays `unmatched`. Do not guess a person from a name or a domain.
    - From a match read `location.country`, `location.state`, `location.city`, the current `experience[]` entry (no `endDate`) for `title`, `seniority`, `jobFunction` and `company.url`, and `education[]` (`degreeName`). Never quote `about`. If `include_interests=true`, also read `industries[]` and `interests`; never read or report `gender`.
 7. **Classify (0 credits).**
@@ -142,7 +142,7 @@ Plus `customer-base-profile.html` (the same content as a report with bar charts)
 | 429 | Back off 2s/4s/8s, max 3 retries, then mark the item `unavailable`. |
 | 5xx | Retry once after a pause, then mark the item `unavailable`. |
 | Domain resolves to a regional or sub-brand page | Mark `uncertain`, leave it out of the tables, and list it. |
-| No person match | Count as `unmatched`; never guess a role or location. Name search is not available on v3, so there is no further fallback beyond `find_work_emails`. |
+| No person match | Count as `unmatched`; never guess a role or location. Name search is not available on v3, so there is no further fallback beyond `enrichlayer_work_contact_find`. |
 | No `employeeCountOverTime` point near 12 months back and no `headcountGrowthMetrics` | Growth `n/a`; do not estimate. |
 | No `funding` section and no `funding.summary.totalFundingAmountUsd` | "no funding on file", never `0`. |
 | Fewer than `min_group_size` enriched items overall | Show counts only, no shares, and suggest a larger sample. |

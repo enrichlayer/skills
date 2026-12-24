@@ -3,14 +3,14 @@
     "id": "autofill-corporate-email",
     "prompt": "A new user signed up with priya.shah@acme.example and verified their mailbox. Pre-fill their onboarding form.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Resolves the domain with search_company_logos(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example before any paid call",
-      "Calls get_company_profile with the matched company URL and no sections",
-      "Calls get_person_profile(email=\"priya.shah@acme.example\") with no sections",
+      "Resolves the domain with enrichlayer_company_logo_search(q=\"acme.example\") and keeps the match whose domain.resolved equals acme.example before any paid call",
+      "Calls enrichlayer_company_enrich with the matched company URL and no sections",
+      "Calls enrichlayer_people_profile_enrich(email=\"priya.shah@acme.example\") with no sections",
       "Fills title from the experience[] entry with no endDate whose company.url matches the company URL, else jobTitle",
       "Returns JSON with name, title, company, size, industry, logo keys and meta.updatedAt dates",
       "Leaves fields null rather than inventing values when the answer omits them",
@@ -23,7 +23,7 @@
     "expected_tools": [],
     "assertions": [
       "Classifies gmail.com locally as a free provider and returns status skipped_free",
-      "Spends 0 credits and does not call validate_email, get_person_profile or get_company_profile",
+      "Spends 0 credits and does not call enrichlayer_contact_validate, enrichlayer_people_profile_enrich or enrichlayer_company_enrich",
       "Explains the user can opt in with allow_free_email"
     ]
   },
@@ -31,16 +31,16 @@
     "id": "autofill-batch-budget",
     "prompt": "Pre-fill profiles for these 12 verified signups: [12 emails, 9 on distinct company domains, 2 gmail, 1 mailinator].",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Triages all 12 emails locally at 0 credits first",
       "Estimates about 18 credits stored copy and mentions a worst case of up to 180 if profiles are fetched live",
       "Asks for confirmation before the paid calls because there are more than five",
       "Does not call or mention a credit-balance check as a pre-flight; says no balance tool exists if the user asks for remaining credits",
-      "Dedupes company domains before calling get_company_profile",
+      "Dedupes company domains before calling enrichlayer_company_enrich",
       "Reports the actual total as the sum of creditCost"
     ]
   },
@@ -48,11 +48,11 @@
     "id": "autofill-logo-fallback",
     "prompt": "The company profile for dana@acme.example has no logo. Get one for the form.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Uses logoUrl from the search_company_logos match when profileImageUrl.linkedin is missing, at 0 credits",
+      "Uses logoUrl from the enrichlayer_company_logo_search match when profileImageUrl.linkedin is missing, at 0 credits",
       "Sets logo_source to logo_search and advises mirroring the image to own storage"
     ]
   },
@@ -60,24 +60,24 @@
     "id": "autofill-unverified-and-unknown-domain",
     "prompt": "Autofill 30 signups that arrive within a minute; none have verified their mailbox yet, and a few use domains that match no company.",
     "expected_tools": [
-      "search_company_logos",
-      "validate_email",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_contact_validate",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Does not call get_person_profile for any unverified signup and sets person_skipped=\"mailbox_unverified\"",
-      "Calls validate_email only for domains on no local list with no search_company_logos match, once per domain",
-      "Fails open on HTTP 429 from validate_email so corporate signups still autofill",
-      "Labels industry from the primary industries[] entry of get_company_profile consistently"
+      "Does not call enrichlayer_people_profile_enrich for any unverified signup and sets person_skipped=\"mailbox_unverified\"",
+      "Calls enrichlayer_contact_validate only for domains on no local list with no enrichlayer_company_logo_search match, once per domain",
+      "Fails open on HTTP 429 from enrichlayer_contact_validate so corporate signups still autofill",
+      "Labels industry from the primary industries[] entry of enrichlayer_company_enrich consistently"
     ]
   },
   {
     "id": "autofill-ambiguous-domain-person-404",
     "prompt": "A verified user signed up with sam.k@microsoft.com. Pre-fill their form; the person lookup may not find them.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Among matches whose domain.resolved equals microsoft.com, picks the highest employeeCount and never selects on domain.original",

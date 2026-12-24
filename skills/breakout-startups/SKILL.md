@@ -28,22 +28,22 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Params | Cost |
 |---|---|---|
-| `search_companies` | `q=<company name>` | 0 |
-| `search_company_logos` | `q=<domain>` | 0 |
-| `get_company_profile` (seeds) | `url` | 1 (+9 if fetched live) |
-| `get_company_profile` (cohort) | `url`, `funding="include"`, `activities="include"` | 1 base + 1 when `funding` returns data; `activities` 0 (+9 if fetched live) |
-| `get_more` | `cursor` | Same as the profile call that produced it; only when `employeeCountOverTime` or `funding.rounds` was left out and the score needs it |
+| `enrichlayer_company_search` | `q=<company name>` | 0 |
+| `enrichlayer_company_logo_search` | `q=<domain>` | 0 |
+| `enrichlayer_company_enrich` (seeds) | `url` | 1 (+9 if fetched live) |
+| `enrichlayer_company_enrich` (cohort) | `url`, `funding="include"`, `activities="include"` | 1 base + 1 when `funding` returns data; `activities` 0 (+9 if fetched live) |
+| `enrichlayer_results_more` | `cursor` | Same as the profile call that produced it; only when `employeeCountOverTime` or `funding.rounds` was left out and the score needs it |
 
 **Estimate (default cohort 15):** resolution 0 + 15 profiles × (1 base + 1 funding) = **~30 credits** on stored copies (15 when no company has funding on file). Worst case if every profile has to be fetched live: +9 each, **~165**. With seeds instead of a list: +1 per seed (3 seeds → ~33 total, worst case ~195). There is no balance check: quote the estimate, wait for confirmation, and report the actual total from the summed `creditCost`.
 
 ## Workflow
 
 1. **Get the cohort.** If the user asked to "find" startups by sector/city/stage without a list, say: "Filtered company search is not available on v3 yet. Send a list of companies (names, domains, profile URLs or a CSV/CRM export) or 1–5 seed startups, and I'll rank them." Do not guess company names to fill the cohort.
-2. **Resolve for free.** Names → `search_companies(q=<name>)`; pick by domain, location and size, and say when several match. Domains → `search_company_logos(q=<domain>)`; keep the match whose `domain.resolved` equals the domain. Profile URLs are used as given. Unresolved entries are listed, not guessed.
+2. **Resolve for free.** Names → `enrichlayer_company_search(q=<name>)`; pick by domain, location and size, and say when several match. Domains → `enrichlayer_company_logo_search(q=<domain>)`; keep the match whose `domain.resolved` equals the domain. Profile URLs are used as given. Unresolved entries are listed, not guessed.
    - **Free pre-filter:** drop results whose `location.country` differs from the target country or whose `employeeCount` is outside the employee bounds, and note how many were dropped, before any paid call.
-3. **Seeds (instead of a list):** `get_company_profile(url=<seed url>)` per seed. Collect `similarCompanies[]` (dedupe by `url`, drop the seeds themselves). Their `location` has only `rawLocationString`: drop candidates whose text clearly names another country. These are suggestions, not matches; step 5 verifies them.
+3. **Seeds (instead of a list):** `enrichlayer_company_enrich(url=<seed url>)` per seed. Collect `similarCompanies[]` (dedupe by `url`, drop the seeds themselves). Their `location` has only `rawLocationString`: drop candidates whose text clearly names another country. These are suggestions, not matches; step 5 verifies them.
 4. Cap the cohort at the cohort size, show the list and filters, quote the estimate (step above), and wait for confirmation.
-5. For each company: `get_company_profile(url=..., funding="include", activities="include")`. Then filter on the profile (already paid, note each drop):
+5. For each company: `enrichlayer_company_enrich(url=..., funding="include", activities="include")`. Then filter on the profile (already paid, note each drop):
    - HQ: `location` with `type: "hq"` must match the target country/city when set.
    - Age: `foundedYear` ≥ founded-after year; a missing `foundedYear` is kept and labelled "founded: not on file".
    - Size: `companySize.range` overlaps the employee bounds.

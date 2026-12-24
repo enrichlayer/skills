@@ -3,14 +3,14 @@
     "id": "next-round-default",
     "prompt": "Next round radar on these 10 US fintech domains (acme.example, globex.example, ...): which raised a Series A 12-24 months ago and haven't raised since?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves domains for free with search_company_logos, keeping the match whose domain.resolved equals the domain",
+      "Resolves domains for free with enrichlayer_company_logo_search, keeping the match whose domain.resolved equals the domain",
       "Drops rows whose location.country is not US before any paid call",
       "Quotes about 30 credits from stored copies (3 per company) and mentions the 120-credit live-fetch worst case, then waits for confirmation",
-      "Calls get_company_profile with funding=\"include\" and extra=\"include\" and no other sections",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and extra=\"include\" and no other sections",
       "Drops companies whose latest funding.rounds[] announcedDate is after today minus 12 months",
       "Reads funding.summary.totalFundingAmountUsd first and counts rounds from the collapsed funding.rounds[]",
       "Computes 6m growth from companySize.employeeCountOverTime[] points, showing each point's own date and never interpolating",
@@ -33,14 +33,14 @@
     "id": "next-round-founders-email",
     "prompt": "UK climate tech seed companies due to raise again: here are 6 company URLs and their founders' profile URLs; include founders and their work emails.",
     "expected_tools": [
-      "get_company_profile",
-      "get_person_profile",
-      "find_work_emails"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
-      "Calls get_person_profile only for founder URLs the user supplied, with workEmail=\"include\"",
+      "Calls enrichlayer_people_profile_enrich only for founder URLs the user supplied, with workEmail=\"include\"",
       "Keeps a founder only if experience[] has an entry with no endDate whose company.url matches the company URL",
-      "Falls back to find_work_emails with full_name and domain only when no work email came back, and marks only valid candidates as confirmed",
+      "Falls back to enrichlayer_work_contact_find with full_name and domain only when no work email came back, and marks only valid candidates as confirmed",
       "Never quotes a founder's about text verbatim",
       "States that founder discovery is not available on v3 for any company without a supplied founder URL"
     ]
@@ -49,7 +49,7 @@
     "id": "next-round-seeds-no-postings",
     "prompt": "Use https://www.linkedin.com/company/acme-example as a seed: which similar German healthtech companies raised a Series B 18-30 months ago? Some may have no job posts.",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Takes candidates from the seed's similarCompanies[] and labels them as suggestions until verified",

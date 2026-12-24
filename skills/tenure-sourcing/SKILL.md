@@ -13,7 +13,7 @@ Reduced scope on v3: there is no person search yet, so the skill cannot find a t
 
 | Input | Required | Default | Notes |
 |---|---|---|---|
-| `company` | Yes | — | Company profile URL, or domain (resolved free via `search_company_logos`) |
+| `company` | Yes | — | Company profile URL, or domain (resolved free via `enrichlayer_company_logo_search`) |
 | `profiles` | Yes | — | Candidate profile URLs or usernames, or a CSV with a profile URL column. Not available on v3 yet: searching the company for these people |
 | `function` | No | — | e.g. engineering, sales; filters locally on `experience[].title` / `jobFunction` of the current role |
 | `tenure_floor_months` | No | `30` | Keep only people whose current role started at least this long ago |
@@ -28,21 +28,21 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `search_company_logos` | 0 | Only if a domain was given instead of a URL |
-| `get_company_profile` | 1 (no sections) | `companySize.employeeCountOverTime`, `companySize.employeeCount`, `headcountGrowthMetrics` |
-| `get_person_profile` | 1 (no sections) | `experience[]` for tenure math |
+| `enrichlayer_company_logo_search` | 0 | Only if a domain was given instead of a URL |
+| `enrichlayer_company_enrich` | 1 (no sections) | `companySize.employeeCountOverTime`, `companySize.employeeCount`, `headcountGrowthMetrics` |
+| `enrichlayer_people_profile_enrich` | 1 (no sections) | `experience[]` for tenure math |
 
-No paid sections are needed: `headcountGrowthMetrics` comes with the base company profile (the dated `employeeCountOverTime` series too, unless it is too long and left out; see step 3), and tenure is computed from `experience[]`. Every call costs +9 when the profile must be fetched live (not looked up in the last 30 days). 404s and errors are free. Long lists (`experience[]` on senior profiles, headcount history on large companies) may be left out of `data` and cost one more lookup each via `get_more`; add +1 per profile to the stated upper range.
+No paid sections are needed: `headcountGrowthMetrics` comes with the base company profile (the dated `employeeCountOverTime` series too, unless it is too long and left out; see step 3), and tenure is computed from `experience[]`. Every call costs +9 when the profile must be fetched live (not looked up in the last 30 days). 404s and errors are free. Long lists (`experience[]` on senior profiles, headcount history on large companies) may be left out of `data` and cost one more lookup each via `enrichlayer_results_more`; add +1 per profile to the stated upper range.
 
 Estimate (10 profiles): company 1 + profiles 10 × 1 = **~11 credits** from stored copies; upper range with `experience[]` paging: 11 + 10 = **21**; worst case if all 11 also need a live fetch: 21 + 11 × 9 = **120 credits**. That is more than five paid calls: quote the estimate and wait for confirmation.
 
 ## Workflow
 
-1. Quote the estimate (stored-copy total, upper range with paging, live-fetch worst case); wait for confirmation. If the user sets a credit cap, keep a running sum of `creditCost` and stop before any call that could exceed it (assume +9 for a live fetch, +1 for a `get_more` page); return partial results.
-2. Resolve the company URL: given, or `search_company_logos(q=<domain>)` and keep matches whose `domain.resolved` equals the domain (use `linkedinUrl`). If several share it, prefer the one whose `domain.original` or `companyName` is the root brand and whose `employeeCount` is largest by a clear margin (at least 10× the next); state which page was chosen and list the alternatives. Ask for the URL only when no match clearly dominates or there are none.
-3. Trend: `get_company_profile(url=<url>)`. From `companySize.employeeCountOverTime[]` take the latest point (now) and the point nearest today − `lookback_months` (then); show each point's own `date`, never interpolate. Ignore a point that differs by more than 50% from both neighbours and say which point was skipped; never smooth or interpolate otherwise. Change % = (now − then)/then × 100. Label: growing (> +5%), flat (−5..+5), slowing (< −5%).
+1. Quote the estimate (stored-copy total, upper range with paging, live-fetch worst case); wait for confirmation. If the user sets a credit cap, keep a running sum of `creditCost` and stop before any call that could exceed it (assume +9 for a live fetch, +1 for an `enrichlayer_results_more` page); return partial results.
+2. Resolve the company URL: given, or `enrichlayer_company_logo_search(q=<domain>)` and keep matches whose `domain.resolved` equals the domain (use `linkedinUrl`). If several share it, prefer the one whose `domain.original` or `companyName` is the root brand and whose `employeeCount` is largest by a clear margin (at least 10× the next); state which page was chosen and list the alternatives. Ask for the URL only when no match clearly dominates or there are none.
+3. Trend: `enrichlayer_company_enrich(url=<url>)`. From `companySize.employeeCountOverTime[]` take the latest point (now) and the point nearest today − `lookback_months` (then); show each point's own `date`, never interpolate. Ignore a point that differs by more than 50% from both neighbours and say which point was skipped; never smooth or interpolate otherwise. Change % = (now − then)/then × 100. Label: growing (> +5%), flat (−5..+5), slowing (< −5%).
    If `companySize.employeeCountOverTime` is named in `more` instead of `data`, do not page it: use `headcountGrowthMetrics.trend` / `annualGrowthRate` from the base answer (map stable → flat), and say the dated series was not read. Page only if the user explicitly asks for dated headcount points, and quote the page count (items / ~640 per page, 1 credit each) first. Use the same metrics if the series has fewer than two points; if neither is on file, momentum is `null`.
-4. Candidates: person search by company, title and role start date is not available on v3 yet. Use only the profiles the user supplied (dedupe, cap at `max_candidates`). Never guess profile URLs, and do not mine `relatedProfiles[]` to add people. For each: `get_person_profile(profile=<url>)`. Page `experience[]` via `get_more` only if it is in `more` and the current stint or prior roles are not otherwise determinable.
+4. Candidates: person search by company, title and role start date is not available on v3 yet. Use only the profiles the user supplied (dedupe, cap at `max_candidates`). Never guess profile URLs, and do not mine `relatedProfiles[]` to add people. For each: `enrichlayer_people_profile_enrich(profile=<url>)`. Page `experience[]` via `enrichlayer_results_more` only if it is in `more` and the current stint or prior roles are not otherwise determinable.
    **Strict post-filter:** keep only people with an `experience[]` entry whose normalized `company.url` matches the target URL and has no `endDate` (or a future year-only `endDate`, which counts as current: clamp it to today and label it `"approx (year-only)"`), and whose current role `startDate` is at least `tenure_floor_months` ago. List dropped people with the reason (left the company, other function, below tenure floor).
    **Function match** (when `function` is given): match `jobFunction` of the current entry first. If absent, match title keywords, e.g. engineering: engineer, developer, SRE, architect, CTO, VP/Head of Engineering; sales: account executive, SDR/BDR, sales, CRO, VP/Head of Sales; design: designer, UX, UI, design lead. Match → `function_match: "yes"`; clear mismatch → drop as "other function"; neither decisive → keep with `function_match: "unverified"` and flag it. Never drop on a guess.
 5. For each person compute (using clamped dates; year-only dates are approximate):
@@ -54,7 +54,7 @@ Estimate (10 profiles): company 1 + profiles 10 × 1 = **~11 credits** from stor
    - Role stagnation (0–25): role tenure ≥ 30 months with no title change → 25; 24–29 → 15.
    - Move cadence (0–25): `company_tenure_months` ≥ `avg_prior_tenure_months` → 25; within 6 months below → 15.
    - Company momentum (0–15): slowing → 15, flat → 8, growing → 0.
-7. Rank; state top reasons per person. The first line of the output states how many candidates are inside the 42–54 month window. Report the actual total from summed `creditCost` next to the estimate, itemizing any `get_more` pages.
+7. Rank; state top reasons per person. The first line of the output states how many candidates are inside the 42–54 month window. Report the actual total from summed `creditCost` next to the estimate, itemizing any `enrichlayer_results_more` pages.
 
 Signals are timing heuristics, not intent — label as such. Never fabricate signals or fields; stamp every claim with `meta.updatedAt` or the data point's own date.
 

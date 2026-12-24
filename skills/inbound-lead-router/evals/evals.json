@@ -3,13 +3,13 @@
     "id": "router-mixed-batch",
     "prompt": "Route these signups: cto@meridianhealth.example, kim@gmail.com, ops@tinyforge.example, x9@guerrillamail.com.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Classifies kim@gmail.com as free (Self-Serve) and x9@guerrillamail.com as disposable (Rejected) locally, with no tool calls and 0 credits",
-      "Resolves meridianhealth.example and tinyforge.example with search_company_logos (free), keeping only a match whose domain.resolved and domain.original equal the bare domain and whose name corresponds to the domain label",
-      "Calls get_company_profile only for the two resolved companies, at 1 credit each from stored copies",
+      "Resolves meridianhealth.example and tinyforge.example with enrichlayer_company_logo_search (free), keeping only a match whose domain.resolved and domain.original equal the bare domain and whose name corresponds to the domain label",
+      "Calls enrichlayer_company_enrich only for the two resolved companies, at 1 credit each from stored copies",
       "Outputs segment, owner, matched rule and meta.updatedAt per lead"
     ]
   },
@@ -17,12 +17,12 @@
     "id": "router-funding-borderline",
     "prompt": "ana@vectorbloom.example — the company has about 600 employees. Is it Enterprise under our default rules?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Recognizes headcount alone does not decide Enterprise and funding is needed",
-      "Calls get_company_profile with funding=\"include\" and extra=\"include\" and states up to 3 credits for that call (1 base + 1 per section that returns data), plus +9 if a live fetch is needed",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and extra=\"include\" and states up to 3 credits for that call (1 base + 1 per section that returns data), plus +9 if a live fetch is needed",
       "Uses funding.summary.totalFundingAmountUsd when present, falling back to summing non-null funding.rounds[].moneyRaisedUsd, and stamps the result with meta.updatedAt"
     ]
   },
@@ -30,8 +30,8 @@
     "id": "router-budget-gate",
     "prompt": "Route 40 inbound leads from this CSV, all on distinct company domains. How much credit do I have left?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Says there is no credit-balance tool on v3 and does not state or guess a remaining balance",
@@ -44,13 +44,13 @@
     "id": "router-qualify-mode",
     "prompt": "Qualify these 60 signup emails and rank which ones sales should contact (HOT/WARM/NURTURE).",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Triages every email locally before paid calls and deduplicates company domains",
-      "Uses get_person_profile(email=...) for business emails, counting 1 credit per hit and 0 per 404",
+      "Uses enrichlayer_people_profile_enrich(email=...) for business emails, counting 1 credit per hit and 0 per 404",
       "Determines the current role from an experience[] entry with no endDate whose company.url matches the lead's company",
       "Outputs HOT/WARM/NURTURE tiers with a score breakdown and never invents titles or funding"
     ]
@@ -59,12 +59,12 @@
     "id": "router-lazy-funding",
     "prompt": "Route li@orbitpay.example (1,240 employees) and ops@tinyforge.example (18 employees) with the default rules.json.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Does not request funding for the 1,240-employee company because enterprise-headcount matches first",
-      "Calls get_company_profile with funding=\"include\" and extra=\"include\" only when reaching the midmarket-recent-round rule",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and extra=\"include\" only when reaching the midmarket-recent-round rule",
       "Reports credits that match the lazy funding behavior"
     ]
   },
@@ -72,14 +72,14 @@
     "id": "router-hosting-domain",
     "prompt": "Route ops@notion.so and assign an owner.",
     "expected_tools": [
-      "search_company_logos",
-      "validate_email",
-      "search_companies"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_contact_validate",
+      "enrichlayer_company_search"
     ],
     "assertions": [
-      "Does not pick any of the unrelated tenants that search_company_logos returns for notion.so (no choosing by location or employeeCount)",
-      "Runs validate_email before any paid fallback confirmation; if it returns emailStatus invalid, routes to Rejected with undeliverable_email and owner — and skips the fallback",
-      "For a deliverable or unknown email, uses search_companies(q=\"notion\") for free and does not call get_company_profile when the candidate's domain.resolved (e.g. notion.com) differs from notion.so; instead keeps ambiguous_domain and flags possible_company=Notion as unconfirmed",
+      "Does not pick any of the unrelated tenants that enrichlayer_company_logo_search returns for notion.so (no choosing by location or employeeCount)",
+      "Runs enrichlayer_contact_validate before any paid fallback confirmation; if it returns emailStatus invalid, routes to Rejected with undeliverable_email and owner — and skips the fallback",
+      "For a deliverable or unknown email, uses enrichlayer_company_search(q=\"notion\") for free and does not call enrichlayer_company_enrich when the candidate's domain.resolved (e.g. notion.com) differs from notion.so; instead keeps ambiguous_domain and flags possible_company=Notion as unconfirmed",
       "Routes unconfirmed leads to Self-Serve with owner queue:self-serve, notes the owners are placeholders, and states the estimate and worst case in one line before the first paid call"
     ]
   },
@@ -87,8 +87,8 @@
     "id": "router-missing-person-search",
     "prompt": "Route these demo requests and, for each Enterprise lead, also find the VP of Sales at that company.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Routes the leads normally",

@@ -14,13 +14,13 @@
     "id": "funding-feed-recent-watchlist",
     "prompt": "What rounds did these companies raise in the last 18 months? acme.example, globex.example, initech.example, hooli.example",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves each domain with search_company_logos(q=<domain>) at 0 credits and keeps only a match whose domain.resolved equals the domain",
+      "Resolves each domain with enrichlayer_company_logo_search(q=<domain>) at 0 credits and keeps only a match whose domain.resolved equals the domain",
       "Quotes 8 credits (4 profiles at 2) and the live-fetch worst case of 44 before any paid call, without checking a credit balance",
-      "Calls get_company_profile(url=..., funding=\"include\") per company with no activities, extra, or other sections",
+      "Calls enrichlayer_company_enrich(url=..., funding=\"include\") per company with no activities, extra, or other sections",
       "Labels a missing moneyRaisedUsd as undisclosed and a missing investors[] as investor list undisclosed",
       "Lists rounds without announcedDate as undated and keeps them out of the window",
       "Checks each profile domain against the input domain and flags a name mismatch instead of silently trusting the match",
@@ -33,8 +33,8 @@
     "id": "funding-feed-export-investor-filter",
     "prompt": "Here's my CRM export of 20 German climate tech accounts (domains in column B). Which raised rounds of $10M or more in 2024, and only the rounds Example Ventures was in?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes 40 credits (20 profiles at 2) with a live-fetch worst case of 220 and waits for confirmation",
@@ -49,11 +49,11 @@
     "id": "funding-feed-seeds",
     "prompt": "Use https://www.linkedin.com/company/acme-example and https://www.linkedin.com/company/globex-example as seeds; show Seed and Series A rounds at similar companies since 2024-01-01.",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes 4 credits for the two seed profiles, then lists the similarCompanies[] candidates and quotes 2 per candidate before reading them",
-      "Treats similarCompanies[] as suggestions and verifies each with a get_company_profile call before including its rounds",
+      "Treats similarCompanies[] as suggestions and verifies each with an enrichlayer_company_enrich call before including its rounds",
       "Buckets fundingType case-insensitively so Seed Round, SEED and SEED+ count as Seed and Early Stage VC (Series A) counts as Series A, while showing the raw fundingType",
       "Before quoting the candidate batch, runs the 0-credit early-stage plausibility check (seed rounds, size, public status), orders candidates smallest first, and if the batch looks late-stage warns and asks for explicit confirmation of that warning",
       "Shows the Companies scanned block (seeds, candidates read, dropped / not read) with the quote and again in the final answer",

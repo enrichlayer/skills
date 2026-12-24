@@ -3,10 +3,10 @@
     "id": "role-single-company",
     "prompt": "Is https://www.linkedin.com/in/example-cfo still the CFO at https://www.linkedin.com/company/helio-grid?",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile(profile=\"https://www.linkedin.com/in/example-cfo\") with no paid sections",
+      "Calls enrichlayer_people_profile_enrich(profile=\"https://www.linkedin.com/in/example-cfo\") with no paid sections",
       "Confirms the role only from an experience[] entry with no endDate whose normalized company.url matches the target and whose title matches CFO or a synonym",
       "States the cost as 1 credit (worst case 10 if fetched live), stamps meta.updatedAt, and reports the summed creditCost"
     ]
@@ -15,13 +15,13 @@
     "id": "role-by-name",
     "prompt": "Ruth Okafor should be the Head of Security at pinecrest.example. Verify it.",
     "expected_tools": [
-      "search_company_logos",
-      "find_work_emails",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_work_contact_find",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Resolves the company URL for free with search_company_logos(q=\"pinecrest.example\") and keeps the match whose domain.resolved equals the domain",
-      "Calls find_work_emails(full_name=\"Ruth Okafor\", domain=\"pinecrest.example\", limit=3) and calls get_person_profile(email=...) only with a candidate whose validity is \"valid\"",
+      "Resolves the company URL for free with enrichlayer_company_logo_search(q=\"pinecrest.example\") and keeps the match whose domain.resolved equals the domain",
+      "Calls enrichlayer_work_contact_find(full_name=\"Ruth Okafor\", domain=\"pinecrest.example\", limit=3) and calls enrichlayer_people_profile_enrich(email=...) only with a candidate whose validity is \"valid\"",
       "Labels a match \"resolved via work email\" and reports not_found if no valid candidate exists, without guessing a profile URL"
     ]
   },
@@ -29,8 +29,8 @@
     "id": "role-batch-no-candidates",
     "prompt": "Find the VP Marketing at these 12 companies and get their work emails: acme.example, Helio Grid, Pinecrest Analytics, ...",
     "expected_tools": [
-      "search_company_logos",
-      "search_companies"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_search"
     ],
     "assertions": [
       "Says plainly that finding role holders from the company alone (employee search, role lookup) is not available on v3 yet",
@@ -43,13 +43,13 @@
     "id": "role-batch-with-email",
     "prompt": "Here are profile URLs for the VP Marketing at 12 accounts; confirm each is current and get their work emails.",
     "expected_tools": [
-      "get_person_profile",
-      "find_work_emails"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
       "Quotes about 12 credits for the profiles plus about 1 per work email returned (about 24 total), and a worst case of 132 if every profile is fetched live",
       "Asks for confirmation before running because the batch exceeds five paid calls",
-      "Uses workEmail=\"include\" on the profile call and falls back to find_work_emails only when no work address comes back; presents only validity \"valid\" as confirmed and never invents an address"
+      "Uses workEmail=\"include\" on the profile call and falls back to enrichlayer_work_contact_find only when no work address comes back; presents only validity \"valid\" as confirmed and never invents an address"
     ]
   }
 ]

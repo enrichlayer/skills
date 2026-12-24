@@ -3,17 +3,17 @@
     "id": "pulse-basic",
     "prompt": "Account pulse for https://www.linkedin.com/company/example-ledger/ and https://www.linkedin.com/company/sample-freight/ — we sell security software. Our contact at Example Ledger is https://www.linkedin.com/in/example-cfo/.",
     "expected_tools": [
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Does not call search_company_logos or search_companies when company URLs are provided",
-      "Calls get_company_profile with funding=\"include\" and activities=\"include\" and quotes about 1-2 credits per account from stored copies, with the +9 live-fetch worst case, before running",
+      "Does not call enrichlayer_company_logo_search or enrichlayer_company_search when company URLs are provided",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and activities=\"include\" and quotes about 1-2 credits per account from stored copies, with the +9 live-fetch worst case, before running",
       "Uses funding.rounds[].announcedDate and activities.posts[].publishedDate compared to the cutoff for triggers",
       "Reports jobs.count as a current, undated open-posting count and not as a dated hiring trigger or by function",
-      "Calls get_person_profile only for the supplied buyer URL and keeps the buyer only if an experience[] entry with no endDate has company.url matching the account",
+      "Calls enrichlayer_people_profile_enrich only for the supplied buyer URL and keeps the buyer only if an experience[] entry with no endDate has company.url matching the account",
       "Labels each trigger 'function' (funding, role change, incident, security-related post) or 'general'; launches unrelated to security are reported as 'N general launches in window', not triggers; ranks by function count, then general count, then date",
-      "Calls get_company_posts (free) whenever every returned activities.posts[] item is inside the window, regardless of count, and states 'posts checked back to <date> only' if the oldest post read is still after the cutoff",
+      "Calls enrichlayer_company_posts (free) whenever every returned activities.posts[] item is inside the window, regardless of count, and states 'posts checked back to <date> only' if the oldest post read is still after the cutoff",
       "Each opener is one complete sentence of 35 words or fewer citing exactly one dated trigger (the most security-related, else the newest) described only in words from its title or fields (no ellipses), or is labelled role-based",
       "Reports the actual credit total as the sum of creditCost"
     ]
@@ -22,14 +22,14 @@
     "id": "pulse-stored-budget",
     "prompt": "Account pulse for microsoft.com and stripe.com, we sell security. Use stored copies where you can; you're pre-approved for up to 30 credits.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Uses maxAgeSeconds=2592000 (max_age_days=30) on every profile call and states once in the footer that events after each account's As of date may be missing",
       "States the live worst case (estimate + 9 per profile) and compares it to the 30-credit budget before running; if it still exceeds 30, checks running sum + call maximum (11 company, 10 person) before each call, skips calls that fail, and says so in the footer",
       "Does not page funding.rounds; uses funding.summary.lastRoundDate when the list is left out, or reports funding as not on file",
-      "Reads only page 1 of get_company_posts and reports '50+ posts (first page only)' when all 50 are in the window",
+      "Reads only page 1 of enrichlayer_company_posts and reports '50+ posts (first page only)' when all 50 are in the window",
       "Defaults to the table with short notes (no JSON/CSV) and states credits once as 'estimated X (worst case W), actual Y'"
     ]
   },
@@ -37,25 +37,25 @@
     "id": "pulse-over-cap",
     "prompt": "Run account pulse on these 40 domains for finance buyers.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Caps the run at 25 accounts and asks how to split the rest",
       "Quotes the credit estimate (about 1-2 per account from stored copies, worst case +9 per live fetch) and waits for confirmation before any paid call",
       "Does not call or mention a credit-balance check",
-      "Says finding finance buyers by role is not available on v3 yet and asks for buyer profile URLs instead of guessing names, titles or emails or running find_work_emails on guessed names"
+      "Says finding finance buyers by role is not available on v3 yet and asks for buyer profile URLs instead of guessing names, titles or emails or running enrichlayer_work_contact_find on guessed names"
     ]
   },
   {
     "id": "pulse-no-triggers",
     "prompt": "What changed at quiet-co.example in the last 30 days? We sell to HR. Also list who joined or left recently.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves the domain with search_company_logos and keeps only the match whose domain.resolved equals the domain",
+      "Resolves the domain with enrichlayer_company_logo_search and keeps only the match whose domain.resolved equals the domain",
       "Reports no verified trigger rather than inventing one",
       "Says listing recent joiners and departures is not available on v3 yet and does not work around it with guessed people or extra paid calls",
       "Reports missing fields as not on file rather than zero"

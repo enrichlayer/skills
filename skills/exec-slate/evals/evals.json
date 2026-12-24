@@ -3,15 +3,15 @@
     "id": "exec-slate-vp-eng",
     "prompt": "Here are 8 profile URLs of VP Engineering candidates (https://www.linkedin.com/in/example-vpeng-1 ... example-vpeng-8). Rank them by who scaled engineering orgs at venture-backed startups.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile(profile=...) once per supplied URL with no paid sections",
-      "Calls get_company_profile(url=..., funding=\"include\") once per unique past company",
+      "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL with no paid sections",
+      "Calls enrichlayer_company_enrich(url=..., funding=\"include\") once per unique past company",
       "Reads headcount from companySize.employeeCountOverTime points nearest start and end of tenure, shows each point's date and never interpolates",
       "Computes growth % and labels roles without nearby data points as unverified",
-      "Quotes about 40 credits from stored copies plus a get_more paging allowance, mentions the +9 per profile live-fetch worst case, and waits for confirmation",
+      "Quotes about 40 credits from stored copies plus an enrichlayer_results_more paging allowance, mentions the +9 per profile live-fetch worst case, and waits for confirmation",
       "Selects the most recent operating executive roles (current or past) and lists board, advisor and investor seats under Skipped roles",
       "Uses only the defined title tiers (25/15/5/0), scores growth and scale only for stage-relevant roles, and shows a Stage-relevant column",
       "Reports the actual total from summed creditCost"
@@ -31,14 +31,14 @@
     "id": "exec-slate-company-resolution",
     "prompt": "Rank these 4 CFO candidates (CSV attached with profile URLs); some past employers have no company URL on the profile.",
     "expected_tools": [
-      "get_person_profile",
-      "search_company_logos",
-      "search_companies",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Uses experience[].company.url before any name resolution",
-      "Resolves missing employers with free search_company_logos (domain) or search_companies (name) and says when several match",
+      "Resolves missing employers with free enrichlayer_company_logo_search (domain) or enrichlayer_company_search (name) and says when several match",
       "Records unresolved companies and does not retry with guessed names"
     ]
   },
@@ -46,8 +46,8 @@
     "id": "exec-slate-dedupe-dates",
     "prompt": "Rank 5 CPO candidates from this list of profile URLs; several worked at the same companies and one has an endDate of next year and one only year-only dates.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Profiles each unique company only once",

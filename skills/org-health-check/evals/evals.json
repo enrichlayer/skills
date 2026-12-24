@@ -3,14 +3,14 @@
     "id": "org-health-basic",
     "prompt": "Is acme.example a healthy company? Give me a scorecard.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Quotes about 2 credits (typically 4–5 if the headcount curve is paged) and mentions the worst case of 11 if fetched live, then waits for confirmation",
-      "If employeeCountOverTime is listed in more, reads it with get_more only until a page covers today − 18m, never repeating a cursor, and counts those pages in the actual total",
-      "Resolves the domain with search_company_logos (free) and keeps the match whose domain.resolved equals acme.example",
-      "Calls get_company_profile once with funding=\"include\" and no other paid sections",
+      "If employeeCountOverTime is listed in more, reads it with enrichlayer_results_more only until a page covers today − 18m, never repeating a cursor, and counts those pages in the actual total",
+      "Resolves the domain with enrichlayer_company_logo_search (free) and keeps the match whose domain.resolved equals acme.example",
+      "Calls enrichlayer_company_enrich once with funding=\"include\" and no other paid sections",
       "Builds the curve from companySize.employeeCountOverTime using the nearest points to 18m/12m/6m ago and the latest, showing each point's own date and never interpolating",
       "Uses jobs.count as the open-posting count, scores it by postings per 100 employees, reports exactly 1,000 as \"1,000+ (may be capped)\", and does not claim it gives titles or past-month postings",
       "Scores momentum in tiers (positive but slower growth earns 17/25, not the same as a decline) and shows whole-number points",
@@ -22,8 +22,8 @@
     "id": "org-health-sparse-data",
     "prompt": "Org health for a small company acme-studio.example; it may have little data on file.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Marks hiring activity unknown when jobs.count is not on file, and does not treat a missing field as 0",
@@ -36,8 +36,8 @@
     "id": "org-health-leadership-no-list",
     "prompt": "Have many executives left acme.example in the last year? Include it in an org health check.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Says plainly that v3 cannot list a company's employees or leavers and asks the user for leader profile URLs",
@@ -49,13 +49,13 @@
     "id": "org-health-leadership-supplied",
     "prompt": "Run an org health check on https://www.linkedin.com/company/acme and check these leaders for departures: https://www.linkedin.com/in/example-cfo, https://www.linkedin.com/in/example-cto, https://www.linkedin.com/in/example-vp-sales.",
     "expected_tools": [
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Uses the company URL directly and skips domain resolution",
       "Quotes 2 + 3 = 5 credits, with the +9 per live fetch worst case",
-      "Calls get_person_profile(profile=...) once per supplied URL with no paid sections",
+      "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL with no paid sections",
       "Drops anyone who still has any experience[] entry at the company URL with no endDate",
       "Reports leaders left per 100 employees as covering only the 3 supplied profiles, unscored",
       "Every metric shows its as-of date"

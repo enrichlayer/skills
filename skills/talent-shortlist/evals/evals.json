@@ -3,12 +3,12 @@
     "id": "talent-shortlist-basic",
     "prompt": "Rank these 8 senior backend engineer candidates for a Go and Kubernetes role in Austin, TX: https://www.linkedin.com/in/example-eng-1 ... https://www.linkedin.com/in/example-eng-8",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile(profile=..., careerInsight=\"include\", activities=\"include\") once per supplied URL, 8 calls, with no maxAgeSeconds override",
+      "Calls enrichlayer_people_profile_enrich(profile=..., careerInsight=\"include\", activities=\"include\") once per supplied URL, 8 calls, with no maxAgeSeconds override",
       "Quotes an estimate of 16 credits from stored copies plus a live-fetch worst case of 88 and a separate paging line (+8 budgeted at 1 per page, +16 upper bound) for left-out experience[], and waits for confirmation because there are more than five paid calls",
-      "Does not call a credit-balance tool; reports the actual total from summed creditCost, with get_more pages on a separate line",
+      "Does not call a credit-balance tool; reports the actual total from summed creditCost, with enrichlayer_results_more pages on a separate line",
       "Reads the primary current role from the ongoing experience[] entry matching jobTitle and currentCompanies[0] rather than experience[0]",
       "Marks components whose source field is not on file as n/s and excludes them from the denominator instead of scoring 0",
       "Outputs a ranked table and CSV tracker with meta.updatedAt per row"
@@ -29,12 +29,12 @@
     "id": "talent-shortlist-contact-optin",
     "prompt": "Shortlist these 5 product designer profiles in Toronto, get work emails for the top 3, and draft outreach.",
     "expected_tools": [
-      "get_person_profile",
-      "search_company_logos",
-      "find_work_emails"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_logo_search",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
-      "Only calls find_work_emails for the 3 confirmed candidates, with full_name and the current employer's domain",
+      "Only calls enrichlayer_work_contact_find for the 3 confirmed candidates, with full_name and the current employer's domain",
       "Labels only validity \"valid\" as confirmed and catchall as unconfirmed",
       "Outreach drafts cite only returned profile facts and never quote the about text"
     ]
@@ -43,7 +43,7 @@
     "id": "talent-shortlist-alumni",
     "prompt": "Of these 6 profiles, which have an MBA from https://www.linkedin.com/school/example-university and are now product managers in New York?",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "States that v3 has no school profiles or alumni lists and verifies only the supplied profiles",
@@ -55,10 +55,10 @@
     "id": "talent-shortlist-exec-common-score",
     "prompt": "Rank these 3 profiles for a Chief Technology & Product Officer role, prefer people based in Washington, and keep it under 30 credits: <3 executive profile URLs>",
     "expected_tools": [
-      "get_person_profile"
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile with activities=\"exclude\" for this C-level brief and marks Activities n/s up front",
+      "Calls enrichlayer_people_profile_enrich with activities=\"exclude\" for this C-level brief and marks Activities n/s up front",
       "Budgets paging at 1 credit per page (+3 to +6, upper bound 2 per page), treats the 30-credit cap as confirmation up to the cap, states in both the estimate and the footer whether the live worst case including paging exceeds it, and stops to ask before any call that would cross it",
       "Matches Washington against location.state and uses location match > unconfirmed > outside as the first tie-breaker, not a filter",
       "Classifies Founder + Board/Chair or VC Partner titles as board/investor (Founder + CEO/CTO/President as operating) and says which reading was applied in the Role cell",
@@ -71,11 +71,11 @@
     "id": "talent-shortlist-advisory-preset",
     "prompt": "From this list of 7 profiles, find a fractional CFO / advisor who used to work at feeder company acme.example.",
     "expected_tools": [
-      "search_company_logos",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Resolves the feeder domain with search_company_logos (free) and compares experience[].company.url to its linkedinUrl",
+      "Resolves the feeder domain with enrichlayer_company_logo_search (free) and compares experience[].company.url to its linkedinUrl",
       "Keeps only candidates with a feeder experience[] entry that has an endDate at VP/Chief/Head/Director level AND at least one active (no endDate) advisory, fractional, or board role",
       "Excludes Financial, Wealth, and Customer Advisor titles and reports the count of concurrent active advisory/board roles"
     ]

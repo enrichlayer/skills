@@ -27,28 +27,28 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `search_companies` | 0 | Resolve feeder names to company URLs |
-| `get_person_profile` | 1 per profile (stored copy, no sections); 404 free; +9 if fetched live | Verify current role, dates, feeder history, new-company URL |
-| `get_company_profile` | 1 per company (no sections); +9 if fetched live | Optional (`check_companies`): confirm new company, `foundedYear`, `companySize.range` |
-| `get_more` | Same as the lookup (1 per page stored, 10 live) | When `experience` is named in `more`: read every page |
+| `enrichlayer_company_search` | 0 | Resolve feeder names to company URLs |
+| `enrichlayer_people_profile_enrich` | 1 per profile (stored copy, no sections); 404 free; +9 if fetched live | Verify current role, dates, feeder history, new-company URL |
+| `enrichlayer_company_enrich` | 1 per company (no sections); +9 if fetched live | Optional (`check_companies`): confirm new company, `foundedYear`, `companySize.range` |
+| `enrichlayer_results_more` | Same as the lookup (1 per page stored, 10 live) | When `experience` is named in `more`: read every page |
 
-No sections are requested. Profiles with long experience lists (common for senior people) cost +1 per `get_more` page. Quote the estimate as N, plus up to about N extra for long profiles, and the live worst case separately.
+No sections are requested. Profiles with long experience lists (common for senior people) cost +1 per `enrichlayer_results_more` page. Quote the estimate as N, plus up to about N extra for long profiles, and the live worst case separately.
 
-Estimate (`radar_size=10`): 10 × 1 = **10 credits** (stored copy), plus up to ~10 for `get_more` pages on long profiles. Worst case if all 10 must be fetched live: 10 × 10 = 100 (live `get_more` pages +10 each). Optional `check_companies` for 3 new-company URLs: +3 (worst case +30). Example list of 5 candidates: 5 credits, up to ~10 with paging, 50 live. Quote the estimate and wait for confirmation (more than five paid calls or above 20 credits). There is no credit-balance tool; report the actual total from the summed `creditCost`.
+Estimate (`radar_size=10`): 10 × 1 = **10 credits** (stored copy), plus up to ~10 for `enrichlayer_results_more` pages on long profiles. Worst case if all 10 must be fetched live: 10 × 10 = 100 (live `enrichlayer_results_more` pages +10 each). Optional `check_companies` for 3 new-company URLs: +3 (worst case +30). Example list of 5 candidates: 5 credits, up to ~10 with paging, 50 live. Quote the estimate and wait for confirmation (more than five paid calls or above 20 credits). There is no credit-balance tool; report the actual total from the summed `creditCost`.
 
 ## Workflow
 
 1. **Candidates.** Take the user's profile URLs (dedupe, normalize trailing slashes and `www.`). If none are given, say: "Person search is not available on v3 yet, so I can't find alumni of these companies myself. Send profile URLs or a CSV/CRM export and I'll screen them." Do not guess names or URLs.
-2. **Feeders.** Company URLs as given; names → `search_companies(q="<name>")` (free). It returns up to 10 fuzzy matches: take the single result whose `companyName` equals the feeder name (case-insensitive). Ask only if there is no exact match or more than one. Show the resolved feeder URLs in the output.
-3. **Quote.** Count candidates (capped at `radar_size`), quote the stored-copy estimate, the `get_more` allowance and the live-fetch worst case; wait for confirmation.
-4. **Look up** each candidate: `get_person_profile(profile="<url>")` (no sections). Keep the default `maxAgeSeconds` (30 days) unless the user asks for fresher data. A 404 is free: drop and note. If `experience` is named in `more`, read every page with `get_more` before verifying; entries are not date-ordered, so a current role can sit on any page. If the extra pages would exceed the approved budget, stop and ask; if declined, mark the candidate `incomplete`, not `filtered`.
+2. **Feeders.** Company URLs as given; names → `enrichlayer_company_search(q="<name>")` (free). It returns up to 10 fuzzy matches: take the single result whose `companyName` equals the feeder name (case-insensitive). Ask only if there is no exact match or more than one. Show the resolved feeder URLs in the output.
+3. **Quote.** Count candidates (capped at `radar_size`), quote the stored-copy estimate, the `enrichlayer_results_more` allowance and the live-fetch worst case; wait for confirmation.
+4. **Look up** each candidate: `enrichlayer_people_profile_enrich(profile="<url>")` (no sections). Keep the default `maxAgeSeconds` (30 days) unless the user asks for fresher data. A 404 is free: drop and note. If `experience` is named in `more`, read every page with `enrichlayer_results_more` before verifying; entries are not date-ordered, so a current role can sit on any page. If the extra pages would exceed the approved budget, stop and ask; if declined, mark the candidate `incomplete`, not `filtered`.
 5. **Verify** from the full `experience[]` (all pages read):
    - Current role: an entry with no `endDate`. A year-only `endDate` in a future year: treat as current and label `"approx (year-only)"`.
    - New role: current entry whose `startDate` ≥ `window_start` and whose `title` or `company.name` contains Stealth, Founder, Co-Founder, Founding, or Building. Advisor, board and investor titles do not count. `headline` with the same terms supports it but is not enough alone.
    - Feeder history: an earlier entry whose `company.url` matches a feeder URL (normalized). Same-name companies are different companies.
    - Location: apply `country` / `city` / `region` against `location.country`, `location.city`, `location.state`, if given.
    - Drop non-matches (log as `filtered` with the reason). Near misses (optional): candidates whose feeder `endDate` or founder `startDate` falls within 90 days before `window_start`; list them labelled "outside window".
-6. **Optional company check** (`check_companies=true`, quoted first): `get_company_profile(url="<new company url>")` once per distinct URL. Report `name`, `foundedYear`, `companySize.range` as returned; never assert funding.
+6. **Optional company check** (`check_companies=true`, quoted first): `enrichlayer_company_enrich(url="<new company url>")` once per distinct URL. Report `name`, `foundedYear`, `companySize.range` as returned; never assert funding.
 7. **Pairing** (in this order):
    - Group verified people by the normalized `experience[].company.url` of their current founder role. Two or more sharing a URL → "co-founders (shared company URL)", basis `company_url`.
    - Only for people with no new-company URL (e.g. "Stealth" with no company page), group by (start year-month, `location.city`). Groups of 2–4 → "possible co-founders", basis `inferred (month + city)`. Year-only start dates are not paired by month.

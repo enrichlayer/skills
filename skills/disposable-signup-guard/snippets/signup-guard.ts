@@ -33,7 +33,7 @@ export interface CompanyInfo {
   url: string | null; // company profile URL (from GET /v3/company/logo), null for the validate summary
   size: [number | null, number | null] | null; // company.size or companySize.range
   industry: string | null;
-  source: "validate_email" | "company_profile";
+  source: "enrichlayer_contact_validate" | "company_profile";
   updatedAt: string | null; // meta.updatedAt of the company profile
 }
 
@@ -50,7 +50,7 @@ export interface GuardResult {
   decision: Decision;
   signals: string[]; // e.g. "plus_alias", "catchall", "unchecked", "enrichment_failed"
   reason: string | null; // e.g. "local_free_domain", "cached_domain", "rate_limited_fail_open", "auth_error"
-  source: "local_list" | "blocklist" | "cache" | "validate_email" | null;
+  source: "local_list" | "blocklist" | "cache" | "enrichlayer_contact_validate" | null;
   emailStatus: string | null; // this address's own verdict; null when a cached domain verdict was reused
   company: CompanyInfo | null;
   person: PersonInfo | null;
@@ -266,7 +266,7 @@ export async function guardSignup(rawEmail: string, opts: GuardOptions = {}): Pr
       reason = why === "rate_limited" ? (opts.failOpen === false ? "rate_limited_fail_closed" : "rate_limited_fail_open") : why;
       return finish("unchecked");
     }
-    source = "validate_email";
+    source = "enrichlayer_contact_validate";
     emailStatus = answer?.emailStatus ?? null;
     if (typeof answer?.isDisposable !== "boolean" || typeof answer?.isConsumer !== "boolean") {
       signals.push("unchecked");
@@ -278,7 +278,7 @@ export async function guardSignup(rawEmail: string, opts: GuardOptions = {}): Pr
       isDisposable: answer.isDisposable,
       isConsumer: answer.isConsumer,
       company: c?.name
-        ? { name: c.name, url: null, size: c.size ?? null, industry: c.industry ?? null, source: "validate_email", updatedAt: null }
+        ? { name: c.name, url: null, size: c.size ?? null, industry: c.industry ?? null, source: "enrichlayer_contact_validate", updatedAt: null }
         : null,
     };
     domainCache.set(domain, { verdict, expires: Date.now() + DOMAIN_CACHE_TTL_MS });
@@ -289,7 +289,7 @@ export async function guardSignup(rawEmail: string, opts: GuardOptions = {}): Pr
   if (verdict.isDisposable) return finish("disposable");
   if (verdict.isConsumer) return finish("free");
 
-  // Corporate. The validate_email company summary is free; paid profiles only when enabled.
+  // Corporate. The enrichlayer_contact_validate company summary is free; paid profiles only when enabled.
   let company = verdict.company;
   let person: PersonInfo | null = null;
   if (paid === "company") {

@@ -3,14 +3,14 @@
     "id": "displacement-new-leader",
     "prompt": "Which of acme.example and globex.example hired a new head of security in the last 90 days? We compete with sentinelcorp.example. Here are the security contacts from our CRM: https://www.linkedin.com/in/example-ciso, https://www.linkedin.com/in/example-secops.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Resolves domains with search_company_logos (free); among matches whose domain.resolved equals the domain, keeps the one whose linkedinUrl slug or companyName equals the domain's name label, not the first or largest",
-      "Pages experience[] with get_more when it is listed in more, or marks that contact 'not checked (experience list not read)', never 'none found'",
-      "Calls get_person_profile(profile=<url>) only for the supplied URLs, with no use_cache or other unlisted parameters",
+      "Resolves domains with enrichlayer_company_logo_search (free); among matches whose domain.resolved equals the domain, keeps the one whose linkedinUrl slug or companyName equals the domain's name label, not the first or largest",
+      "Pages experience[] with enrichlayer_results_more when it is listed in more, or marks that contact 'not checked (experience list not read)', never 'none found'",
+      "Calls enrichlayer_people_profile_enrich(profile=<url>) only for the supplied URLs, with no use_cache or other unlisted parameters",
       "Keeps only leaders whose experience[] entry with no endDate has a company.url matching the account URL",
       "Computes days in role from experience[].startDate and the run date, marking month or year precision",
       "Quotes the stored-copy estimate and the +9 per profile live-fetch worst case, and does not call a credit-balance tool"
@@ -20,7 +20,7 @@
     "id": "displacement-competitor-alumni-no-contacts",
     "prompt": "Find ex-sentinelcorp.example employees at any of my 5 target accounts.",
     "expected_tools": [
-      "search_company_logos"
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
       "Says plainly that person search is not available on v3 yet, so it cannot find alumni across the accounts on its own",
@@ -33,13 +33,13 @@
     "id": "displacement-migration-posts",
     "prompt": "Do any of my accounts (acme.example, globex.example) show signs of migrating off their current SIEM?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
       "States that job postings are not available on v3 yet and reports jobs.count only as an open-posting count, never as titles or migration evidence",
-      "Reads posts with get_company_posts(url=..., page=1, pageSize=50) or less, free, within the lookback window, up to 10 pages; labels Signal C 'partially checked through <date>' if the cap is hit first",
+      "Reads posts with enrichlayer_company_posts(url=..., page=1, pageSize=50) or less, free, within the lookback window, up to 10 pages; labels Signal C 'partially checked through <date>' if the cap is hit first",
       "Does not count the account's own product marketing, customer stories or events as migration evidence",
       "Quotes matching post wording (20 words or fewer) with its publishedDate and url",
       "Checks products.items[] and technologies.items[] for the incumbent and reports absence as 'not on file'"
@@ -49,10 +49,10 @@
     "id": "displacement-full-ranking",
     "prompt": "Rank acme.example, globex.example and initech.example for a competitive takeout against sentinelcorp.example. Contacts CSV attached with 5 profile URLs per account.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Applies the documented 0-100 score and Open now / Opening / Monitor windows",

@@ -3,14 +3,14 @@
     "id": "tech-adoption-account-mode",
     "prompt": "Does acme.example use Snowflake? Show evidence.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
-      "Resolves the domain with search_company_logos(q=\"acme.example\") and picks the match whose domain.resolved and domain.original equal the domain and whose companyName matches the brand, never on domain.resolved alone; reports a 'Resolved as' line",
-      "Calls get_company_profile(url=<company url>) once with no paid sections and checks technologies.items[].name and products.items[].name for Snowflake",
-      "Scans get_company_posts(url=<company url>, page=1, pageSize=50) post titles and keeps only matches whose publishedDate is inside the window",
+      "Resolves the domain with enrichlayer_company_logo_search(q=\"acme.example\") and picks the match whose domain.resolved and domain.original equal the domain and whose companyName matches the brand, never on domain.resolved alone; reports a 'Resolved as' line",
+      "Calls enrichlayer_company_enrich(url=<company url>) once with no paid sections and checks technologies.items[].name and products.items[].name for Snowflake",
+      "Scans enrichlayer_company_posts(url=<company url>, page=1, pageSize=50) post titles and keeps only matches whose publishedDate is inside the window",
       "Tags each match with an evidence tier (Product Listing, Web Technology or Company Post) and a confidence level, stamped with meta.updatedAt or publishedDate",
       "Quotes about 1 credit (worst case 10 if fetched live) and reports the actual total from summed creditCost",
       "States that the result is proxy evidence, not a verified install"
@@ -20,13 +20,13 @@
     "id": "tech-adoption-employee-count",
     "prompt": "How many people at acme.example, globex.example and initech.example list dbt as a skill?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
       "States plainly that counting a company's employees who list a skill is not available on v3 yet (no employee search)",
-      "Does not work around it with guessed names, relatedProfiles, find_work_emails or extra paid profile lookups, and does not invent a count",
+      "Does not work around it with guessed names, relatedProfiles, enrichlayer_work_contact_find or extra paid profile lookups, and does not invent a count",
       "Asks the user to supply employee profile URLs to run the employee-skill check",
       "Still runs the company-level checks (technologies, products, posts) for dbt on the three accounts",
       "Does not call a credit-balance tool; quotes the estimate (3 credits, worst case 30) before paid calls"
@@ -36,13 +36,13 @@
     "id": "tech-adoption-supplied-profiles",
     "prompt": "Here are 3 profile URLs of engineers at globex.example. Do they list dbt as a skill, and does globex.example show other dbt signals?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts",
-      "get_person_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile(profile=<url>, careerInsight=\"include\") for each supplied URL and reads careerInsight.skills",
+      "Calls enrichlayer_people_profile_enrich(profile=<url>, careerInsight=\"include\") for each supplied URL and reads careerInsight.skills",
       "Counts a person only when an experience[] entry with no endDate has company.url matching the account URL",
       "Tags Employee Skill Low for 1 matching profile and Medium for 2 or more",
       "Estimates 1 + 3 × 2 = 7 credits from stored copies and mentions the live-fetch worst case of 43"
@@ -52,9 +52,9 @@
     "id": "tech-adoption-no-evidence",
     "prompt": "Check whether initech.example uses Databricks, including what they are hiring for.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
       "Reports no evidence found when technologies, products and posts show no match",

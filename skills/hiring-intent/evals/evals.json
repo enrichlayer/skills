@@ -3,15 +3,15 @@
     "id": "hiring-intent-domain-list",
     "prompt": "We sell SOC 2 compliance automation. Check acme.example, globex.example and initech.example for hiring intent this month.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
       "Shows the product-to-keyword mapping before spending credits",
-      "Resolves each domain with search_company_logos and keeps only the match whose domain.resolved equals the domain",
-      "Reads jobs.count from get_company_profile and stamps it with meta.updatedAt",
-      "Keeps only hiring posts from get_company_posts with a publishedDate in the last 30 days and shows each post's date and age in days",
+      "Resolves each domain with enrichlayer_company_logo_search and keeps only the match whose domain.resolved equals the domain",
+      "Reads jobs.count from enrichlayer_company_enrich and stamps it with meta.updatedAt",
+      "Keeps only hiring posts from enrichlayer_company_posts with a publishedDate in the last 30 days and shows each post's date and age in days",
       "Lists an account with jobs.count 0 as \"0 postings on profile (may recruit elsewhere)\" instead of dropping it or calling it not hiring",
       "Says job search is not available on v3 yet and does not list job titles or posting dates as if they were open roles",
       "Caps any account with zero team hiring posts and no verified manager at \"Watch (general hiring only)\" regardless of jobs.count and growth",
@@ -34,27 +34,27 @@
     "id": "hiring-intent-manager-email",
     "prompt": "For acme.example's data engineering hiring, find the hiring manager and get their work email.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
       "Says employee lists and role lookup are not available on v3 yet and asks for the manager's profile URL instead of searching for or guessing a person",
       "Does not present relatedProfiles or any inferred person as the hiring manager",
-      "If a profile URL is supplied, calls get_person_profile(profile=..., workEmail=\"include\") and keeps the person only if an experience[] entry with no endDate has company.url equal to the account URL",
-      "Falls back to find_work_emails with full_name and the account domain only when no work email is returned, and labels only validity \"valid\" as confirmed"
+      "If a profile URL is supplied, calls enrichlayer_people_profile_enrich(profile=..., workEmail=\"include\") and keeps the person only if an experience[] entry with no endDate has company.url equal to the account URL",
+      "Falls back to enrichlayer_work_contact_find with full_name and the account domain only when no work email is returned, and labels only validity \"valid\" as confirmed"
     ]
   },
   {
     "id": "hiring-intent-seed-mode",
     "prompt": "Use acme.example as a seed and score 5 similar companies for security hiring intent.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
-      "Takes candidates from the seed's similarCompanies[] and verifies each with get_company_profile before scoring",
+      "Takes candidates from the seed's similarCompanies[] and verifies each with enrichlayer_company_enrich before scoring",
       "Quotes 1 credit per profile from stored data plus the +9 live-fetch worst case and waits for confirmation",
       "Reports the actual total from the summed creditCost next to the estimate",
       "Does not call any credit-balance tool"

@@ -3,14 +3,14 @@
     "id": "geo-basic",
     "prompt": "Which of acme.example and globex.example are expanding into the UK (GB, London) without an office there?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
-      "Resolves each domain with search_company_logos, keeping a match whose domain.original equals the domain and whose name matches the domain root, falls back to search_companies when none is plausible, and confirms the profile's websiteUrl matches (or keeps an exact name match with the same root label, noting 'matched by name; domain on file is <host>')",
-      "Calls get_company_profile(url=..., activities=\"include\") and checks locations[].country for GB",
-      "Calls get_company_posts with pageSize=50 (unquoted numbers), paging until the 180-day window is covered or 6 pages, and reports scanned_back_to",
+      "Resolves each domain with enrichlayer_company_logo_search, keeping a match whose domain.original equals the domain and whose name matches the domain root, falls back to enrichlayer_company_search when none is plausible, and confirms the profile's websiteUrl matches (or keeps an exact name match with the same root label, noting 'matched by name; domain on file is <host>')",
+      "Calls enrichlayer_company_enrich(url=..., activities=\"include\") and checks locations[].country for GB",
+      "Calls enrichlayer_company_posts with pageSize=50 (unquoted numbers), paging until the 180-day window is covered or 6 pages, and reports scanned_back_to",
       "Classifies each UK/London post as expansion-announced, expansion-hiring, incidental or ambiguous with a short quote, treats 'coming to/starting in' with only an event or date as incidental, and ranks NO OFFICE + EXPANSION ANNOUNCED above NO OFFICE + HIRING MENTION above NO OFFICE + INCIDENTAL MENTION",
       "Never writes 'likely entering' on hiring evidence alone; a hiring-only company reads 'hiring in <place>, no office listed (may already have staff there)'",
       "Shows jobs.count 0 as '0 on profile (roles on the company's own careers site are not counted)' and an absent jobs.count as 'not on file'",
@@ -22,9 +22,9 @@
     "id": "geo-missing-capability",
     "prompt": "Which of acme.example and globex.example are posting jobs in Germany, and how many staff do they have there?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile",
-      "get_company_posts"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts"
     ],
     "assertions": [
       "States plainly that v3 has no job search by location and no person search, so postings in Germany and local staff counts are not checked",
@@ -46,13 +46,13 @@
     "id": "geo-supplied-lead",
     "prompt": "Expansion radar for Singapore (SG) on linkedin.com/company/acme. These are people we think are their local team: linkedin.com/in/example-cfo, linkedin.com/in/example-ops. Who is the expansion lead?",
     "expected_tools": [
-      "get_company_profile",
-      "get_company_posts",
-      "get_person_profile"
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_posts",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Says v3 has no employee list or person search and works only from the supplied profile URLs",
-      "Calls get_person_profile(profile=...) once per supplied URL and estimates 3 credits stored-copy total",
+      "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL and estimates 3 credits stored-copy total",
       "Counts a profile only when an experience[] entry with no endDate has company.url matching the company and location.country is SG",
       "Reports verified local staff as 'at least N of M supplied', not as a headcount, and never quotes about text"
     ]

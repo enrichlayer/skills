@@ -29,15 +29,15 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `search_company_logos` | 0 | Domain → company profile URL (`linkedinUrl`); skip if a URL is given. |
-| `search_companies` | 0 | Name → company profile URL when only a name is given. |
-| `get_company_profile` | 1 (no sections) | Name, `companySize.range`, `companySize.employeeCount`, `meta.updatedAt` for the header. |
-| `get_person_profile` | 1 (no sections) | Verify current role, title, `seniority`, `jobFunction`, `startDate`, photo (`profileImageUrl.linkedin`), and `relatedProfiles[]`. |
-| `get_more` | Same as the person lookup (1 stored) | Page a left-out `experience[]` only when `currentCompanies[]` names the target (step 6). |
+| `enrichlayer_company_logo_search` | 0 | Domain → company profile URL (`linkedinUrl`); skip if a URL is given. |
+| `enrichlayer_company_search` | 0 | Name → company profile URL when only a name is given. |
+| `enrichlayer_company_enrich` | 1 (no sections) | Name, `companySize.range`, `companySize.employeeCount`, `meta.updatedAt` for the header. |
+| `enrichlayer_people_profile_enrich` | 1 (no sections) | Verify current role, title, `seniority`, `jobFunction`, `startDate`, photo (`profileImageUrl.linkedin`), and `relatedProfiles[]`. |
+| `enrichlayer_results_more` | Same as the person lookup (1 stored) | Page a left-out `experience[]` only when `currentCompanies[]` names the target (step 6). |
 
 No contact or paid sections are requested. Errors and 404s are free.
 
-**Estimate (stored copies):** 1 (company) + 1 × people fetched. Imported `leaders` cost 0 unless re-verified (+1 each). Example: 12 supplied URLs → 13 credits; 3 imported leaders + 4 new URLs → 5 credits. Optional `relatedProfiles` candidates: +1 per candidate the user approves. A left-out `experience[]` that must be paged: +1 per `get_more` page; when profiles have long histories, include a likely page or two in the quote.
+**Estimate (stored copies):** 1 (company) + 1 × people fetched. Imported `leaders` cost 0 unless re-verified (+1 each). Example: 12 supplied URLs → 13 credits; 3 imported leaders + 4 new URLs → 5 credits. Optional `relatedProfiles` candidates: +1 per candidate the user approves. A left-out `experience[]` that must be paged: +1 per `enrichlayer_results_more` page; when profiles have long histories, include a likely page or two in the quote.
 
 **Worst case:** +9 per profile that has to be fetched live (not looked up in the last 30 days), so 12 URLs could reach 13 + 13 × 9 = 130 credits. Quote both figures and wait for confirmation before the fetches. There is no balance check; report the actual total as the sum of `creditCost`.
 
@@ -46,13 +46,13 @@ Guardrails: never fetch the same normalized profile URL twice in one run; never 
 ## Workflow
 
 1. **Check inputs.** If neither `people` nor `leaders` is supplied, say: "Finding the people in a department (employee list / person search) is not available on v3 yet. Send profile URLs, a CSV/CRM export, or a leaders JSON and I'll build the chart." Stop there; do not search by name or guess people.
-2. **Resolve.** `search_company_logos(q=<domain>)` → keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. If several share `domain.resolved` (brand pages, programs, partners), take the one whose company name matches the brand with the largest employee count, and name the pick in the output; never decide on `domain.original`. Still unclear → ask for the company profile URL. Name only → `search_companies(q=<name>)` and say when several match. No match → ask for the company profile URL.
+2. **Resolve.** `enrichlayer_company_logo_search(q=<domain>)` → keep the match whose `domain.resolved` equals the domain and take its `linkedinUrl`. If several share `domain.resolved` (brand pages, programs, partners), take the one whose company name matches the brand with the largest employee count, and name the pick in the output; never decide on `domain.original`. Still unclear → ask for the company profile URL. Name only → `enrichlayer_company_search(q=<name>)` and say when several match. No match → ask for the company profile URL.
 3. **Import leaders (optional).** Keep entries with a `profile_url`, assign each to a tier by title, dedupe by normalized `profile_url`, and label them `imported (as of <source run date>)`. They are not re-fetched unless the user asks.
 4. **Pre-filter and quote.** Normalize supplied URLs (strip trailing slash, `www.`, query string), dedupe against imported leaders. Skip a row unfetched only when its supplied title clearly maps to an excluded tier (Manager wording without the Manager opt-in, or IC wording such as Engineer, Analyst, Specialist, Associate); record it as "outside tiers (not fetched)". Always fetch ambiguous titles (Advisor, Founder, Board, Chair, President, Partner, Fellow). If the user asks to verify everyone, skip the title pre-filter and fetch all rows within the approved budget. Quote the stored-copy estimate and the live-fetch worst case; wait for confirmation.
-5. **Company header.** `get_company_profile(url=<company url>)` → `name`, `companySize.range`, `companySize.employeeCount`, `meta.updatedAt`.
-6. **Verify people.** `get_person_profile(profile=<url>)` for each remaining person.
+5. **Company header.** `enrichlayer_company_enrich(url=<company url>)` → `name`, `companySize.range`, `companySize.employeeCount`, `meta.updatedAt`.
+6. **Verify people.** `enrichlayer_people_profile_enrich(profile=<url>)` for each remaining person.
    - **Strict company filter:** keep a person only if `experience[]` has an entry with no `endDate` whose normalized `company.url` equals the target URL. Same-name companies, subsidiaries and parents are dropped unless the user asked for them; report the dropped count with reasons.
-   - If `experience[]` is left out of `data` and named in `more`, use `currentCompanies[]` as a free pre-check: no entry names the target → drop as "not current (per currentCompanies; experience not paged)"; one does → `get_more(cursor=...)` (+1, in the quote) and apply the URL filter before placing.
+   - If `experience[]` is left out of `data` and named in `more`, use `currentCompanies[]` as a free pre-check: no entry names the target → drop as "not current (per currentCompanies; experience not paged)"; one does → `enrichlayer_results_more(cursor=...)` (+1, in the quote) and apply the URL filter before placing.
    - If `meta.experienceRestrictedOn` is set and no matching entry is visible, list the person as "work history hidden — not placed".
    - Function match from `experience[].jobFunction` and `title`; drop people outside `function` and say how many. Skipped for `Executive / cross-functional`.
    - Apply `country` locally on `location.country`.

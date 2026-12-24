@@ -3,28 +3,28 @@
     "id": "hha-funding-window",
     "prompt": "Compare headcount at https://www.linkedin.com/company/acme-example before and after its last funding round.",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Calls get_company_profile with funding=\"include\" and without acquisitions, and takes the date and type from funding.summary.lastRoundDate / lastRoundType without paging funding.rounds",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and without acquisitions, and takes the date and type from funding.summary.lastRoundDate / lastRoundType without paging funding.rounds",
       "Matches E-30d, E and E+90d to the nearest companySize.employeeCountOverTime points and shows each point's own date, without interpolating",
       "Computes event_impact_pct plus pre_pace_pct_30d and post_pace_pct_30d, states whether growth accelerated, held or slowed, and raises POST_EVENT_GROWTH only when post pace exceeds pre pace",
       "States the milestone window in the Flags line and makes no claims about the series outside it",
       "Marks any ±5% step between points 10 days or less apart as DATA_STEP without speculating about its cause",
-      "Does not call search_companies or search_company_logos when a URL is given",
-      "Quotes 2–4 credits (+1 per get_more page of employeeCountOverTime; worst case +9 live) and reports the actual total from creditCost"
+      "Does not call enrichlayer_company_search or enrichlayer_company_logo_search when a URL is given",
+      "Quotes 2–4 credits (+1 per enrichlayer_results_more page of employeeCountOverTime; worst case +9 live) and reports the actual total from creditCost"
     ]
   },
   {
     "id": "hha-quarterly",
     "prompt": "Give me a quarterly headcount trend for the past two years for acme.example.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves the domain with search_company_logos (free) and keeps the match whose domain.resolved equals acme.example",
-      "Uses 8 quarter-end dates plus the latest recorded point, all from one get_company_profile call",
+      "Resolves the domain with enrichlayer_company_logo_search (free) and keeps the match whose domain.resolved equals acme.example",
+      "Uses 8 quarter-end dates plus the latest recorded point, all from one enrichlayer_company_enrich call",
       "Marks a quarter-end n/a when no recorded point is within max_gap_days",
       "Shows delta and delta % per quarter and flags drops of 5% or more"
     ]
@@ -33,7 +33,7 @@
     "id": "hha-layoff-departures-no-list",
     "prompt": "We think this company had layoffs in May 2026. Verify and show who left recently. https://www.linkedin.com/company/acme-example",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Checks the May 2026 window against employeeCountOverTime and headcountGrowthMetrics",
@@ -46,12 +46,12 @@
     "id": "hha-supplied-departures",
     "prompt": "Audit headcount for https://www.linkedin.com/company/acme-example at 4 quarterly dates and check whether these 8 people still work there: (8 profile URLs).",
     "expected_tools": [
-      "get_company_profile",
-      "get_person_profile"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich"
     ],
     "assertions": [
       "Quotes the estimate (3 + 8 = ~11 credits, worst case 92 live) and waits for confirmation because it exceeds five paid calls",
-      "Calls get_person_profile(profile=...) once per supplied URL and matches experience[].company.url to the company URL, ignoring same-name companies",
+      "Calls enrichlayer_people_profile_enrich(profile=...) once per supplied URL and matches experience[].company.url to the company URL, ignoring same-name companies",
       "Classifies each as left / still current / no match from experience[].endDate, showing year-only end dates as year-only",
       "Presents the result as a check of the supplied list, not a full departure census"
     ]
@@ -60,11 +60,11 @@
     "id": "hha-milestone-cap",
     "prompt": "Show headcount around every funding round for this company (it has raised 9 rounds).",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Shows the 6 most recent rounds by default, lists the rest, and adds them on request without extra calls",
-      "Does not call get_person_profile unless departures are requested with supplied profile URLs",
+      "Does not call enrichlayer_people_profile_enrich unless departures are requested with supplied profile URLs",
       "Does not reference a credit-balance check"
     ]
   }

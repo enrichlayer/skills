@@ -3,13 +3,13 @@
     "id": "call-prep-triage-email",
     "prompt": "Triage this inbound lead: jane.doe@acme.example",
     "expected_tools": [
-      "get_person_profile",
-      "search_company_logos"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
-      "Classifies the email domain locally before any paid call and calls validate_email only if the domain cannot be classified",
-      "Calls get_person_profile(email=...) and treats a 404 as free, asking for a profile URL instead of guessing",
-      "Gets company size from search_company_logos (free) instead of a paid company profile",
+      "Classifies the email domain locally before any paid call and calls enrichlayer_contact_validate only if the domain cannot be classified",
+      "Calls enrichlayer_people_profile_enrich(email=...) and treats a 404 as free, asking for a profile URL instead of guessing",
+      "Gets company size from enrichlayer_company_logo_search (free) instead of a paid company profile",
       "Returns a Pursue, Nurture or Disqualify verdict with reasons",
       "Dates posts from publishedDate or the decoded activity ID, or labels them undated; never attaches an invented date to a post",
       "Reports the actual credits as the sum of creditCost"
@@ -19,12 +19,12 @@
     "id": "call-prep-pre-call",
     "prompt": "Prep me for tomorrow's call with this person: https://www.linkedin.com/in/example-cfo. We sell fleet analytics.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Calls get_person_profile with profile=<url> and activities=\"include\", and no paid contact sections",
-      "Calls get_company_profile with funding=\"include\" and activities=\"include\"",
+      "Calls enrichlayer_people_profile_enrich with profile=<url> and activities=\"include\", and no paid contact sections",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and activities=\"include\"",
       "Quotes about 3 credits for stored copies and mentions the +9 per live fetch worst case",
       "Reports hiring as jobs.count with its meta.updatedAt date and says open-role titles are not available on v3 yet; does not invent titles",
       "Each talking point cites a dated fact",
@@ -36,8 +36,8 @@
     "id": "call-prep-discovery-multi",
     "prompt": "Build a discovery call plan for my meeting with three people at Acme on 2026-12-18.",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Says person search is not available on v3 yet and asks for the attendees' profile URLs or emails; does not guess profiles, search by name, or make extra paid calls to find them",

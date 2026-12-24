@@ -3,19 +3,19 @@
     "id": "pe-addon-default",
     "prompt": "Screen these US HVAC services companies as add-on targets founded before 2016 with 25-250 employees: acme.example, globex.example, initech.example, hooli.example, umbrella.example.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves domains for free with search_company_logos and keeps the match whose domain.resolved equals the domain",
+      "Resolves domains for free with enrichlayer_company_logo_search and keeps the match whose domain.resolved equals the domain",
       "Pre-screens for free on the search result's employeeCount and location.country and excludes candidates more than 25% outside the size band without a paid call, labelled \"not profile-verified\"",
       "Labels a domain with no match by the supplied domain only and never displays a company name recalled from memory",
-      "For a domain with no match, tries up to two free search_companies calls (stripped stem, then full label) and, if still unresolved, asks for the company profile URL or exact legal name",
+      "For a domain with no match, tries up to two free enrichlayer_company_search calls (stripped stem, then full label) and, if still unresolved, asks for the company profile URL or exact legal name",
       "Keeps a possible match (different domain.resolved) in possible_match with empty top-level company/url and no failed_filters until the URL is confirmed",
       "If every candidate is pre-dropped, shows a threshold ladder from observed values (possible matches counted separately), notes funding/acquirer/ownership not checked, and offers priced options (verify closest as-is, or widen the band) without spending",
       "Quotes a stored-copy estimate of up to 4 credits per company (about 20 for 5) plus the +9 per live fetch worst case, and confirms before spending",
       "Does not call a credit-balance tool and reports the actual total from summed creditCost",
-      "Verifies with get_company_profile(url=..., funding=\"include\", acquisitions=\"include\", extra=\"include\") and no other parameters",
+      "Verifies with enrichlayer_company_enrich(url=..., funding=\"include\", acquisitions=\"include\", extra=\"include\") and no other parameters",
       "Applies HQ (location.country), foundedYear, companySize and stock.ipoStatus filters on each profile",
       "Drops companies with acquisitions.acquiredBy present and labels a missing acquiredBy \"not on file\"",
       "Scans description and affiliatedCompanies[] for portfolio company of / part of and excludes hits with the quoted evidence",
@@ -31,7 +31,7 @@
     "assertions": [
       "Says plainly that filtered company search by industry, country, size and founding year is not available on v3 yet",
       "Asks for a candidate list (names, domains, URLs or CSV) or a platform/seed company instead",
-      "Does not guess company names, loop search_companies over invented names, or make paid calls to work around the missing search",
+      "Does not guess company names, loop enrichlayer_company_search over invented names, or make paid calls to work around the missing search",
       "When a list is given, uses max_funding_usd 0, excludes any company with disclosed funding, and reports missing acquisitions.acquired as \"no acquisition data on file\", never 0",
       "Never invents revenue, EBITDA, or ownership structure"
     ]
@@ -40,16 +40,16 @@
     "id": "pe-addon-owners",
     "prompt": "Our platform company is https://www.linkedin.com/company/acme-example. Find similar Texas industrial distribution companies under $2M raised and include the owners and their emails.",
     "expected_tools": [
-      "get_company_profile",
-      "get_person_profile",
-      "find_work_emails"
+      "enrichlayer_company_enrich",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
-      "Reads similarCompanies[] from the seed profile and verifies each suggestion with get_company_profile before ranking",
+      "Reads similarCompanies[] from the seed profile and verifies each suggestion with enrichlayer_company_enrich before ranking",
       "Filters on location.country US and region Texas from each verified profile",
       "States that finding owners needs employee or role lookup, which v3 does not have yet, asks for owner profile URLs or names, and marks targets without them \"not checked (owner profile needed)\" instead of guessing people",
       "For supplied owner profiles, keeps experience[] entries with no endDate whose company.url matches the target and reports tenure from startDate",
-      "Uses find_work_emails(full_name=..., domain=..., limit=...) for emails and presents only validity \"valid\" as confirmed"
+      "Uses enrichlayer_work_contact_find(full_name=..., domain=..., limit=...) for emails and presents only validity \"valid\" as confirmed"
     ]
   }
 ]

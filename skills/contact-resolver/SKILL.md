@@ -27,17 +27,17 @@ Server: `https://mcp.enrichlayer.com/mcp`
 
 | Tool | Cost | Use |
 |---|---|---|
-| `get_person_profile` | 1 base; +1 per work email, +1 per personal email, +1 per phone number returned; 404 free; +9 if fetched live | Reverse email (`email=`), forward profile (`profile=`) with contact sections. |
-| `find_work_emails` | 1 (0 when the person is not found) | Work email candidates with a `validity` verdict; also the forward path when no profile URL is given. |
-| `search_company_logos` | 0 | Confirm `company_domain` and get the company profile URL (`linkedinUrl`). |
-| `validate_email` | 1 | Only when the user asks for a deliverability verdict on an address not already validated. |
+| `enrichlayer_people_profile_enrich` | 1 base; +1 per work email, +1 per personal email, +1 per phone number returned; 404 free; +9 if fetched live | Reverse email (`email=`), forward profile (`profile=`) with contact sections. |
+| `enrichlayer_work_contact_find` | 1 (0 when the person is not found) | Work email candidates with a `validity` verdict; also the forward path when no profile URL is given. |
+| `enrichlayer_company_logo_search` | 0 | Confirm `company_domain` and get the company profile URL (`linkedinUrl`). |
+| `enrichlayer_contact_validate` | 1 | Only when the user asks for a deliverability verdict on an address not already validated. |
 
 Not available on v3 yet: reverse phone lookup, person search (name + company → profile), credit balance.
 
 Per-row estimate (stored copy):
 - Reverse email: 1 on match, 0 on miss.
-- Forward with `profile_url`: 1 base + 1 per work email returned = 2 typical. If no work email comes back, `find_work_emails` adds 1 → 2–3.
-- Forward without `profile_url`: `search_company_logos` 0 + `find_work_emails` 1 + `get_person_profile(email=...)` 1 = 2.
+- Forward with `profile_url`: 1 base + 1 per work email returned = 2 typical. If no work email comes back, `enrichlayer_work_contact_find` adds 1 → 2–3.
+- Forward without `profile_url`: `enrichlayer_company_logo_search` 0 + `enrichlayer_work_contact_find` 1 + `enrichlayer_people_profile_enrich(email=...)` 1 = 2.
 - Opt-in personal: +1 per personal email and +1 per phone number returned (in the forward-without-URL path, +1 base for the second profile call).
 - Worst case: +9 per profile that has to be fetched live (not looked up in the last 30 days). Example: forward with URL plus one work email, one personal email and one phone = 4 stored, 13 worst case.
 
@@ -51,20 +51,20 @@ Guardrails:
 ## Workflow
 
 **Mode A — Reverse (email → person)**
-1. Screen the email locally at 0 credits: a well-known disposable domain (e.g. mailinator.com) → stop and return `DISPOSABLE`. Record whether the domain is a well-known consumer provider (gmail.com, outlook.com) as `is_consumer`. Call `validate_email(email=...)` (1 credit) only if the user wants a deliverability verdict.
-2. `get_person_profile(email="ops.lead@acme.example")`. 404 → `NO_MATCH` (0 credits).
+1. Screen the email locally at 0 credits: a well-known disposable domain (e.g. mailinator.com) → stop and return `DISPOSABLE`. Record whether the domain is a well-known consumer provider (gmail.com, outlook.com) as `is_consumer`. Call `enrichlayer_contact_validate(email=...)` (1 credit) only if the user wants a deliverability verdict.
+2. `enrichlayer_people_profile_enrich(email="ops.lead@acme.example")`. 404 → `NO_MATCH` (0 credits).
 3. Return profile URL (`contactInformation.socialLinks.linkedinUrl`), `fullName`, `headline`, `jobTitle`, current company (the `experience[]` entry with no `endDate`, else `currentCompanies[]`), stamped with `meta.updatedAt`.
-4. Phone input: reverse phone lookup is not available on v3 yet. Return `NOT_AVAILABLE_ON_V3` at 0 credits and ask for what the user knows (caller's name and company, or a suspected profile URL). If the user supplies a profile URL, `get_person_profile(profile=..., phoneNumber="include")` (1 + 1 per number returned) and compare `contactInformation.phoneNumbers` with the input (normalized to E.164). A matching number → `HIGH confidence`; no number or a different one proves nothing → `UNVERIFIED / LOW CONFIDENCE — confirm identity before referencing`. Do not resolve a name from a phone number by any other route.
+4. Phone input: reverse phone lookup is not available on v3 yet. Return `NOT_AVAILABLE_ON_V3` at 0 credits and ask for what the user knows (caller's name and company, or a suspected profile URL). If the user supplies a profile URL, `enrichlayer_people_profile_enrich(profile=..., phoneNumber="include")` (1 + 1 per number returned) and compare `contactInformation.phoneNumbers` with the input (normalized to E.164). A matching number → `HIGH confidence`; no number or a different one proves nothing → `UNVERIFIED / LOW CONFIDENCE — confirm identity before referencing`. Do not resolve a name from a phone number by any other route.
 
 **Mode B — Forward (person → contacts)**
-1. With `profile_url`: `get_person_profile(profile="https://www.linkedin.com/in/example-cfo", workEmail="include")`; add `personalEmail="include", phoneNumber="include"` only if `include_personal=true`. 404 → `NO_MATCH`, stop.
-2. Work email: addresses with `type: "work"` in `contactInformation.emails[]` → `FOUND`; flag `isDomainCatchall: true` as `catchall (unconfirmed)`. None returned → `find_work_emails(full_name="Jane Doe", domain="acme.example", limit=3)` using `fullName` and the current employer's `company.websiteUrl` domain. Only `validity: "valid"` is `FOUND`; `catchall` is reported as unconfirmed; nothing → `NOT_FOUND` (0 credits).
+1. With `profile_url`: `enrichlayer_people_profile_enrich(profile="https://www.linkedin.com/in/example-cfo", workEmail="include")`; add `personalEmail="include", phoneNumber="include"` only if `include_personal=true`. 404 → `NO_MATCH`, stop.
+2. Work email: addresses with `type: "work"` in `contactInformation.emails[]` → `FOUND`; flag `isDomainCatchall: true` as `catchall (unconfirmed)`. None returned → `enrichlayer_work_contact_find(full_name="Jane Doe", domain="acme.example", limit=3)` using `fullName` and the current employer's `company.websiteUrl` domain. Only `validity: "valid"` is `FOUND`; `catchall` is reported as unconfirmed; nothing → `NOT_FOUND` (0 credits).
 3. Without `profile_url` (person search is not available on v3 yet):
-   - `search_company_logos(q="acme.example")` (0): keep the match whose `domain.resolved` equals the domain; take its `linkedinUrl`. No match → ask the user to confirm the domain.
-   - `find_work_emails(full_name="Jane Doe", domain="acme.example", limit=3)`. Not found → `NO_MATCH` (0 credits); ask for a profile URL.
-   - Take a candidate with `validity: "valid"` and call `get_person_profile(email=<that candidate>)`. Never look up `catchall` or unverified candidates as if they were the person's address; report them with their verdict and ask for a profile URL.
+   - `enrichlayer_company_logo_search(q="acme.example")` (0): keep the match whose `domain.resolved` equals the domain; take its `linkedinUrl`. No match → ask the user to confirm the domain.
+   - `enrichlayer_work_contact_find(full_name="Jane Doe", domain="acme.example", limit=3)`. Not found → `NO_MATCH` (0 credits); ask for a profile URL.
+   - Take a candidate with `validity: "valid"` and call `enrichlayer_people_profile_enrich(email=<that candidate>)`. Never look up `catchall` or unverified candidates as if they were the person's address; report them with their verdict and ask for a profile URL.
    - Confirm identity: an `experience[]` entry with no `endDate` whose `company.url` matches the `linkedinUrl` (normalize trailing slashes and `www.`), and `fullName` matches; check `title` / `location` if given. Otherwise flag `LOW_CONFIDENCE` and ask before paying for anything else. Label the match `resolved via work email`.
-   - If `include_personal=true` and identity is confirmed: `get_person_profile(profile=<resolved url>, personalEmail="include", phoneNumber="include")`.
+   - If `include_personal=true` and identity is confirmed: `enrichlayer_people_profile_enrich(profile=<resolved url>, personalEmail="include", phoneNumber="include")`.
 4. Personal emails come back already validated: label each with its `isConsumer` / `isDisposable` flags; no extra call.
 
 Never fabricate signals, people or addresses; stamp every result with `meta.updatedAt` or the email's `validatedAt`.

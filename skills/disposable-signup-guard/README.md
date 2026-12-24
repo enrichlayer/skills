@@ -1,6 +1,6 @@
 # Disposable Signup Guard
 
-Stop trial abuse and wasted enrichment spend. Every email is classified as disposable, free, corporate or invalid: well-known providers are recognised locally for free, and each unknown domain is checked once with Enrich Layer's `validate_email` (1 credit), then cached. Paid enrichment only ever runs on corporate addresses.
+Stop trial abuse and wasted enrichment spend. Every email is classified as disposable, free, corporate or invalid: well-known providers are recognised locally for free, and each unknown domain is checked once with Enrich Layer's `enrichlayer_contact_validate` (1 credit), then cached. Paid enrichment only ever runs on corporate addresses.
 
 ## Example prompts
 
@@ -11,8 +11,8 @@ Stop trial abuse and wasted enrichment spend. Every email is classified as dispo
 ## Credit estimate
 
 - Local triage (gmail.com, outlook.com, mailinator.com, …, your blocklist): **0 credits**
-- Unknown domains: **1 credit per unique domain** (`validate_email`), 0 for repeat signups from a cached domain. Every address checked individually: 1 per address.
-- Example: 120 signups, 55 recognised locally, 65 left across 38 unique domains → **38 credits**. Each corporate row already gets company name, industry and size from `validate_email` at no extra cost.
+- Unknown domains: **1 credit per unique domain** (`enrichlayer_contact_validate`), 0 for repeat signups from a cached domain. Every address checked individually: 1 per address.
+- Example: 120 signups, 55 recognised locally, 65 left across 38 unique domains → **38 credits**. Each corporate row already gets company name, industry and size from `enrichlayer_contact_validate` at no extra cost.
 - Optional full company profile: 1 per unique corporate domain from a stored copy (domain resolution is free); 25 domains → 25 credits, worst case 250 if every profile has to be fetched live.
 - Optional person profile by email: 1 per match, 0 when no profile is found; worst case 10 per match if fetched live.
 

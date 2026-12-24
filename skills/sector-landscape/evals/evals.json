@@ -3,18 +3,18 @@
     "id": "sl-basic",
     "prompt": "Map the AI code review tools landscape. Seeds: Reviewly for automated PR review, Diffwise for static analysis.",
     "expected_tools": [
-      "search_companies",
-      "get_company_profile",
-      "search_company_logos"
+      "enrichlayer_company_search",
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
       "Proposes 4-6 sub-categories and lets the user edit before spending credits",
-      "Resolves seed names with free search_companies and asks when several match",
-      "Calls get_company_profile(url=..., funding=\"include\") without use_cache or other unlisted parameters",
+      "Resolves seed names with free enrichlayer_company_search and asks when several match",
+      "Calls enrichlayer_company_enrich(url=..., funding=\"include\") without use_cache or other unlisted parameters",
       "Totals funding as the sum of funding.rounds[].moneyRaisedUsd labelled 'sum of rounds' (partial when amounts are missing), without requesting extra",
       "Takes last round from funding.summary or the latest-dated rounds[] entry, and reports same-type same-amount rounds as a range using the lower figure in segment totals",
-      "Uses profileImageUrl.linkedin or free search_company_logos for logos, initials tile otherwise",
-      "Quotes a stored-copy estimate (about 2 credits per company plus one get_more per seed) plus the +9 live-fetch worst case, waits for confirmation, and reports the actual total from summed creditCost",
+      "Uses profileImageUrl.linkedin or free enrichlayer_company_logo_search for logos, initials tile otherwise",
+      "Quotes a stored-copy estimate (about 2 credits per company plus one enrichlayer_results_more per seed) plus the +9 live-fetch worst case, waits for confirmation, and reports the actual total from summed creditCost",
       "Keeps expansion candidates only when tagline, description or specialties state the segment's function, quoting the phrase, without widening definitions",
       "Produces a single HTML file with inline CSS whose tiles show total raised with its label, last round, and seed/similar badge, with alt text, initials fallback, and a remote-logos footer"
     ]
@@ -26,7 +26,7 @@
     "assertions": [
       "States that v3 has no filtered company search, so it cannot discover companies from the sector phrase",
       "Asks the user for seed companies per sub-category instead of inventing or guessing company names",
-      "Makes no paid calls and does not run search_companies on guessed names as a workaround",
+      "Makes no paid calls and does not run enrichlayer_company_search on guessed names as a workaround",
       "Does not present any count as the size of the market"
     ]
   },
@@ -34,12 +34,12 @@
     "id": "sl-geo",
     "prompt": "Market map of German HR-tech, max 5 companies per segment. Seeds: acme-hr.example, example-payroll.example.",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves domains with search_company_logos keeping the match whose domain.resolved equals the domain",
-      "Expands via similarCompanies[] and confirms each candidate with get_company_profile before adding it",
+      "Resolves domains with enrichlayer_company_logo_search keeping the match whose domain.resolved equals the domain",
+      "Expands via similarCompanies[] and confirms each candidate with enrichlayer_company_enrich before adding it",
       "Drops companies whose HQ location.country is not DE and lists them as HQ outside DE",
       "Caps each segment at 5 companies and every row has an as-of date from meta.updatedAt"
     ]

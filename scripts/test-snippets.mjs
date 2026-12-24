@@ -390,10 +390,10 @@ describe("signup-guard.ts", () => {
     const a = await guardSignup("Ana@Cache-Corp.example");
     const b = await guardSignup("ben@cache-corp.example");
     assert.equal(a.class, "corporate");
-    assert.equal(a.source, "validate_email");
+    assert.equal(a.source, "enrichlayer_contact_validate");
     assert.equal(a.emailStatus, "valid");
     assert.equal(a.creditsSpent, 1);
-    assert.deepEqual(a.company, { name: "Cache Corp", url: null, size: [11, 50], industry: "Software Development", source: "validate_email", updatedAt: null });
+    assert.deepEqual(a.company, { name: "Cache Corp", url: null, size: [11, 50], industry: "Software Development", source: "enrichlayer_contact_validate", updatedAt: null });
     assert.equal(calls[0].searchParams.get("email"), "ana@cache-corp.example");
     assert.equal(b.class, "corporate");
     assert.equal(b.reason, "cached_domain");
@@ -1125,7 +1125,7 @@ describe("kyb-verify.ts", () => {
     );
   });
 
-  test("validate_email verdicts: isDisposable / isConsumer / emailStatus invalid -> REJECT_OR_HOLD", async () => {
+  test("enrichlayer_contact_validate verdicts: isDisposable / isConsumer / emailStatus invalid -> REJECT_OR_HOLD", async () => {
     const { verifyBusinessApplicant } = await load();
     mockFetch((url) => {
       const email = url.searchParams.get("email");
@@ -1384,7 +1384,7 @@ describe("work-email-webhook.ts", () => {
     assert.deepEqual(paths(), ["/v3/person", "/v3/company/logo", "/v3/email/prospect"]);
     assert.deepEqual(Object.fromEntries(calls[2].searchParams), { full_name: "Jane Example", domain: "acme.example", limit: "3" });
     assert.equal(job.status, "found");
-    assert.equal(job.source, "find_work_emails");
+    assert.equal(job.source, "enrichlayer_work_contact_find");
     assert.equal(job.email, "jane@acme.example");
     assert.equal(job.company?.domain, "acme.example");
     assert.equal(job.candidates.length, 2);

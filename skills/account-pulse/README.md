@@ -8,7 +8,7 @@ A monthly check-in on up to 25 accounts: what verifiably changed in the last 30 
 - "Pulse my top 25 accounts from this CRM export for RevOps, with work emails for the buyers."
 
 ## Credit estimate
-About 1–2 credits per account from stored copies: company profile 1, +1 when funding data comes back; activities, the post archive and domain resolution are free. Each supplied buyer adds 1 (+1 per work email returned if you opt in, or 1 for `find_work_emails` when none is returned). Example: 10 accounts, 4 with funding data, 3 buyers → about 17 credits. Worst case adds +9 per profile fetched live (here up to 134), which is likely for accounts not looked up in the last 7 days. The estimate is quoted and confirmed before any paid call; the run reports the actual total.
+About 1–2 credits per account from stored copies: company profile 1, +1 when funding data comes back; activities, the post archive and domain resolution are free. Each supplied buyer adds 1 (+1 per work email returned if you opt in, or 1 for `enrichlayer_work_contact_find` when none is returned). Example: 10 accounts, 4 with funding data, 3 buyers → about 17 credits. Worst case adds +9 per profile fetched live (here up to 134), which is likely for accounts not looked up in the last 7 days. The estimate is quoted and confirmed before any paid call; the run reports the actual total.
 
 ## On v3
 Funding, dated company posts, open-posting counts and supplied buyers' role changes work. Finding a buyer by role, recent joiners/departures across the company, and job postings by function or date are not available yet: supply buyer profile URLs (e.g. from your CRM) to get a Buyer column.

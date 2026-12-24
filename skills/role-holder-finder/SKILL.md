@@ -18,7 +18,7 @@ description: Verify who currently holds a named role (CFO, Head of Security, ...
 | `candidates` | Yes, per company | — | Candidate profile URLs (e.g. `linkedin.com/in/example-cfo`), or full names, per company. A CSV/CRM export with `company`, `name`, `profile_url` columns works. |
 | `role_synonyms` | No | auto | Extra titles accepted when matching, e.g. `Chief Financial Officer`, `VP Finance`. |
 | `seed_profile` | No | — | Opt-in: one profile URL of someone at the company; its `relatedProfiles[]` can suggest more candidates. |
-| `want_work_email` | No | `false` | Opt-in; adds the `workEmail` section and, if empty, `find_work_emails`. |
+| `want_work_email` | No | `false` | Opt-in; adds the `workEmail` section and, if empty, `enrichlayer_work_contact_find`. |
 
 ## Tools & Credit Budget
 
@@ -26,12 +26,12 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Step | Tool | Credits |
 |---|---|---|
-| Resolve company URL (domain) | `search_company_logos(q=<domain>)` | 0 |
-| Resolve company URL (name) | `search_companies(q=<name>)` | 0 |
-| Verify a candidate by URL | `get_person_profile(profile=<url>)` | 1 (+9 if fetched live) |
-| Verify a candidate by name | `find_work_emails(full_name=<name>, domain=<domain>, limit=3)`, then `get_person_profile(email=<valid candidate>)` | 1 + 1 (0 when the person is not found) |
-| Opt-in: seed suggestions | `get_person_profile(profile=<seed_profile>)`, then verify up to 3 `relatedProfiles[]` with a profile call each | 1 + ≤ 3 |
-| Opt-in email | `workEmail="include"` on the verifying profile call; if none comes back, `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` | +1 per work email returned; fallback 1 (0 when not found) |
+| Resolve company URL (domain) | `enrichlayer_company_logo_search(q=<domain>)` | 0 |
+| Resolve company URL (name) | `enrichlayer_company_search(q=<name>)` | 0 |
+| Verify a candidate by URL | `enrichlayer_people_profile_enrich(profile=<url>)` | 1 (+9 if fetched live) |
+| Verify a candidate by name | `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)`, then `enrichlayer_people_profile_enrich(email=<valid candidate>)` | 1 + 1 (0 when the person is not found) |
+| Opt-in: seed suggestions | `enrichlayer_people_profile_enrich(profile=<seed_profile>)`, then verify up to 3 `relatedProfiles[]` with a profile call each | 1 + ≤ 3 |
+| Opt-in email | `workEmail="include"` on the verifying profile call; if none comes back, `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` | +1 per work email returned; fallback 1 (0 when not found) |
 
 - **Estimate (stored copies):** 1 per URL candidate, 2 per name-only candidate, plus up to 4 per company with `seed_profile`, plus about 1 per holder for work email. 5 companies with 2 URL candidates each = **10 credits**; with work email ≈ **15**.
 - **Worst case:** +9 per profile that must be fetched live (not looked up in the last 30 days). The 5-company example tops out at 10 + 10 × 9 = **100 credits**.
@@ -44,14 +44,14 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 1. **Validate:** 1–20 companies; dedupe; trim role; build the synonym list (prefer explicit titles such as `Chief Revenue Officer` over bare acronyms like `CRO`).
 2. **Check candidates:** for each company without candidates, mark `needs_candidates` and say: "Finding role holders from the company alone (employee search, role lookup) is not available on v3 yet; send profile URLs, names, or a CRM export." Do not call any paid tool for that company.
 3. **Budget:** count paid calls; quote stored-copy estimate and live-fetch worst case; confirm if more than five paid calls or above 20 credits.
-4. **Resolve URLs (free):** use given URLs; for domains `search_company_logos(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names `search_companies(q=<name>)`, pick by domain, location and size, and ask when several match. Keep `domain.resolved` for email steps.
+4. **Resolve URLs (free):** use given URLs; for domains `enrichlayer_company_logo_search(q=<domain>)` and keep the match whose `domain.resolved` equals the domain; for names `enrichlayer_company_search(q=<name>)`, pick by domain, location and size, and ask when several match. Keep `domain.resolved` for email steps.
 5. **Verify candidates:**
-   - By URL: `get_person_profile(profile=<url>)` (add `workEmail="include"` if `want_work_email`).
-   - By name: `find_work_emails(full_name=<name>, domain=<domain>, limit=3)`; only if a candidate has `validity` `valid`, `get_person_profile(email=<that address>)` and label the match "resolved via work email". Never look up `catchall` or unverified addresses as the person's own.
+   - By URL: `enrichlayer_people_profile_enrich(profile=<url>)` (add `workEmail="include"` if `want_work_email`).
+   - By name: `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)`; only if a candidate has `validity` `valid`, `enrichlayer_people_profile_enrich(email=<that address>)` and label the match "resolved via work email". Never look up `catchall` or unverified addresses as the person's own.
    - A candidate holds the role when an `experience[]` entry has no `endDate`, its `company.url` matches the target, and its `title` contains the role or a synonym. `seniority`, `jobFunction`, and `isDecisionMaker` support but never replace the title match.
-6. **Opt-in seed suggestions:** `get_person_profile(profile=<seed_profile>)`; from `relatedProfiles[]`, take at most 3 whose `headline` names the role and the company, and verify each with `get_person_profile(profile=<url>)` as in step 5. Suggestions that are not verified are not reported as holders.
+6. **Opt-in seed suggestions:** `enrichlayer_people_profile_enrich(profile=<seed_profile>)`; from `relatedProfiles[]`, take at most 3 whose `headline` names the role and the company, and verify each with `enrichlayer_people_profile_enrich(profile=<url>)` as in step 5. Suggestions that are not verified are not reported as holders.
 7. **Pick:** most senior matching title (Chief/C-level > President > SVP/EVP > VP > Head > Director > Manager); ties → `ambiguous`, list all. A candidate whose matching entry has an `endDate` is `moved` (show the end date and their current `jobTitle` / `currentCompanies`).
-8. **Work email (opt-in):** use addresses with `type: "work"` in `contactInformation.emails[]`; if none, `find_work_emails(full_name=<fullName>, domain=<domain>, limit=3)`. Only `valid` is confirmed; label `catchall` as unconfirmed.
+8. **Work email (opt-in):** use addresses with `type: "work"` in `contactInformation.emails[]`; if none, `enrichlayer_work_contact_find(full_name=<fullName>, domain=<domain>, limit=3)`. Only `valid` is confirmed; label `catchall` as unconfirmed.
 9. **Tenure:** `months_in_role` = months from the entry's `startDate` to the run date (UTC, stamped). A year-only `startDate` gives an approximate value, labeled `approx`; null if missing.
 10. **Emit:** stamp each row with the profile's `meta.updatedAt`; report the summed `creditCost` next to the estimate. Never fabricate people or fields.
 

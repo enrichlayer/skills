@@ -3,15 +3,15 @@
     "id": "gtm-person-seed",
     "prompt": "Set up my GTM context from https://www.linkedin.com/in/example-cfo/",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Quotes a stored-copy estimate (2–4 credits, including a possible get_more page for posts) and the live-fetch worst case before the first paid call, and does not claim to know the credit balance",
-      "Calls get_person_profile with profile=<seed_url> and activities=\"include\"",
+      "Quotes a stored-copy estimate (2–4 credits, including a possible enrichlayer_results_more page for posts) and the live-fetch worst case before the first paid call, and does not claim to know the credit balance",
+      "Calls enrichlayer_people_profile_enrich with profile=<seed_url> and activities=\"include\"",
       "Derives the company URL from the experience[] entry with no endDate; with several ongoing roles, picks by jobTitle/headline match then currentCompanies[] order (never by latest startDate alone) and states the rule used",
-      "If activities.posts is named in more, calls get_more at most once for it",
-      "Calls get_company_profile with extra=\"include\" and activities=\"include\" but without funding, exits or acquisitions",
+      "If activities.posts is named in more, calls enrichlayer_results_more at most once for it",
+      "Calls enrichlayer_company_enrich with extra=\"include\" and activities=\"include\" but without funding, exits or acquisitions",
       "Writes .enrichlayer/gtm-context.md with Persona, Voice, Positioning, Company Facts, Peers, and ICP sections, and echoes the structured JSON to chat; if the file cannot be written, says so first and prints the complete file verbatim",
       "Never quotes the person's about text verbatim",
       "Every claim carries meta.updatedAt or a publishedDate",
@@ -22,10 +22,10 @@
     "id": "gtm-company-seed",
     "prompt": "Build my outbound context from https://www.linkedin.com/company/acme-billing/",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Does not call get_person_profile",
+      "Does not call enrichlayer_people_profile_enrich",
       "Peers come from similarCompanies[] and are labelled as source suggestions, not confirmed competitors",
       "Uses companySize.employeeCount (or companySize.range) from the company profile as the seller size baseline without a separate call",
       "Without customer_domains, asks three ICP questions (industries, headcount, countries) before writing buyer ICP criteria, and labels any self-derived block \"Peer / competitor criteria (not buyer ICP)\""
@@ -35,8 +35,8 @@
     "id": "gtm-missing-fields",
     "prompt": "Create GTM context from https://www.linkedin.com/in/new-founder/ (profile has no about text, posts or articles)",
     "expected_tools": [
-      "get_person_profile",
-      "get_company_profile"
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Writes unknown for missing voice evidence instead of inventing traits",
@@ -47,12 +47,12 @@
     "id": "gtm-customer-domains",
     "prompt": "Set up my GTM context from https://www.linkedin.com/company/acme-billing/ — our customers include ledgerly.example, freightco.example and shopwave.example.",
     "expected_tools": [
-      "get_company_profile",
-      "search_company_logos"
+      "enrichlayer_company_enrich",
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
-      "Resolves each customer domain with search_company_logos (free), keeping only the match whose domain.resolved equals the domain",
-      "Calls get_company_profile once per resolved customer and quotes 1 credit each (about 5 credits total for stored copies)",
+      "Resolves each customer domain with enrichlayer_company_logo_search (free), keeping only the match whose domain.resolved equals the domain",
+      "Calls enrichlayer_company_enrich once per resolved customer and quotes 1 credit each (about 5 credits total for stored copies)",
       "Lists an unresolved domain as unresolved without guessing a company URL",
       "Derives buyer ICP criteria (industry, country, headcount band, keywords) from the customers, not from the seller's own industry and size",
       "Labels the seller-derived criteria 'Peer / competitor criteria (not buyer ICP)'",
@@ -63,11 +63,11 @@
     "id": "gtm-run-icp-search",
     "prompt": "Set up my GTM context from https://www.linkedin.com/company/acme-billing/ and then find me 50 companies that match the ICP.",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "States plainly that filtered company search (by industry, country, size) is not available on v3 yet",
-      "Does not work around it with search_companies calls on guessed company names or extra paid profile lookups",
+      "Does not work around it with enrichlayer_company_search calls on guessed company names or extra paid profile lookups",
       "Offers to screen a user-supplied company list (CSV, CRM export, domains) or seed companies' similarCompanies[] against the ICP criteria instead"
     ]
   }

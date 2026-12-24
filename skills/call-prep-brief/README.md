@@ -14,7 +14,7 @@ A one-screen, dated brief before any conversation. Three modes:
 
 ## Credit estimate
 
-Triage 1–2 (person profile 1; `validate_email` +1 only when the email domain can't be classified locally; company size lookup is free) · Pre-call ≈ 3 per attendee and company (person 1 + company 1 + funding 1), +1 per extra attendee at the same company · Discovery ≈ 3–12. Posts on both profiles are free. Worst case adds 9 per profile that has to be fetched live (a pre-call brief can reach 21). Runs over 20 credits or five paid calls are quoted first and wait for confirmation; the actual total is reported at the end.
+Triage 1–2 (person profile 1; `enrichlayer_contact_validate` +1 only when the email domain can't be classified locally; company size lookup is free) · Pre-call ≈ 3 per attendee and company (person 1 + company 1 + funding 1), +1 per extra attendee at the same company · Discovery ≈ 3–12. Posts on both profiles are free. Worst case adds 9 per profile that has to be fetched live (a pre-call brief can reach 21). Runs over 20 credits or five paid calls are quoted first and wait for confirmation; the actual total is reported at the end.
 
 Talking points lead with the attendee's posts (dated from `publishedDate` or the activity ID, otherwise shown as `undated`), `headline`, career history, and dated company posts. The profile `about` text is never quoted.
 

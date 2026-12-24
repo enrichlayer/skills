@@ -3,11 +3,11 @@
     "id": "resolver-domain-input",
     "prompt": "The user typed https://www.halcyonbio.com/about in the company field and submitted. Resolve it.",
     "expected_tools": [
-      "search_company_logos"
+      "enrichlayer_company_logo_search"
     ],
     "assertions": [
       "Normalizes the input to halcyonbio.com",
-      "Calls search_company_logos with q=\"halcyonbio.com\" and keeps only matches whose domain.resolved equals or is a subdomain of halcyonbio.com",
+      "Calls enrichlayer_company_logo_search with q=\"halcyonbio.com\" and keeps only matches whose domain.resolved equals or is a subdomain of halcyonbio.com",
       "Returns name, domain, profile URL (linkedinUrl), logo (logoUrl), score, and as-of date",
       "When domain.resolved exactly equals halcyonbio.com, scores at least 80 and returns status \"resolved\"",
       "Reports 0 credits spent"
@@ -17,10 +17,10 @@
     "id": "resolver-name-fallback",
     "prompt": "Resolve the company name 'Zentrix' (country FR); no match is exact.",
     "expected_tools": [
-      "search_companies"
+      "enrichlayer_company_search"
     ],
     "assertions": [
-      "Calls search_companies with q=\"Zentrix\" only (no country parameter)",
+      "Calls enrichlayer_company_search with q=\"Zentrix\" only (no country parameter)",
       "States that country-filtered company search is not available on v3 yet and applies country locally against location.country",
       "Does not run extra searches with guessed name variants or paid profile calls to work around the missing country filter",
       "Returns up to 5 scored candidates for the user to choose rather than auto-selecting",
@@ -41,7 +41,7 @@
     "id": "resolver-name-only-exact-match",
     "prompt": "Resolve the company name 'Acme' typed on blur, with no email domain or country.",
     "expected_tools": [
-      "search_companies"
+      "enrichlayer_company_search"
     ],
     "assertions": [
       "Scores an exact companyName match with a linkedinUrl as 40 + 10 = 50",
@@ -54,14 +54,14 @@
     "id": "resolver-batch-verify",
     "prompt": "Clean up the company column of this 200-row CRM import and verify each resolved company.",
     "expected_tools": [
-      "search_companies",
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_search",
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "States resolving is free and verification costs 1 credit per company from the stored copy, with a worst case of 10 per live fetch",
       "Quotes the verify estimate and waits for confirmation before the paid calls; does not claim to know the credit balance",
-      "Calls get_company_profile with url and maxAgeSeconds only, with no sections",
+      "Calls enrichlayer_company_enrich with url and maxAgeSeconds only, with no sections",
       "Reports the actual total from the summed creditCost"
     ]
   }

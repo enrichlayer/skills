@@ -25,10 +25,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`. Every answer carries `creditC
 
 | Tool | Cost (stored copy) | Used for |
 |---|---|---|
-| `get_person_profile` | 1 (`activities` free); 0 on 404 | Profile URL, X handle, or work email → profile with `experience[]` and dated `activities.posts[]`. |
-| `find_work_emails` | 1; 0 when the person is not found | Name + company domain rows: find a `valid` work email to look the person up by. |
-| `search_companies` | 0 | Company name → domain or company URL. |
-| `get_company_profile` | 1 base + 1 `funding` + 1 `extra` (each only when non-empty); `activities` free | Once per unique employer: size, industry, funding, 10 newest posts. |
+| `enrichlayer_people_profile_enrich` | 1 (`activities` free); 0 on 404 | Profile URL, X handle, or work email → profile with `experience[]` and dated `activities.posts[]`. |
+| `enrichlayer_work_contact_find` | 1; 0 when the person is not found | Name + company domain rows: find a `valid` work email to look the person up by. |
+| `enrichlayer_company_search` | 0 | Company name → domain or company URL. |
+| `enrichlayer_company_enrich` | 1 base + 1 `funding` + 1 `extra` (each only when non-empty); `activities` free | Once per unique employer: size, industry, funding, 10 newest posts. |
 
 Worst case per lookup: +9 credits when a profile has to be fetched live (not looked up in the last 30 days). Keep the default `maxAgeSeconds`; never lower it for this skill.
 
@@ -39,18 +39,18 @@ Worst case per lookup: +9 credits when a profile has to be fetched live (not loo
 1. **Estimate.** Classify every row by its cheapest identifier, compute the stored-copy estimate and the live-fetch worst case, and pause for confirmation. Do not claim to know the remaining balance. If the user pre-approved a credit cap and the stored-copy estimate fits, show the quote and proceed without pausing; if the worst case exceeds the cap, say so in the quote. Track summed `creditCost` after every call and stop before any call that could push the total over the cap (assume +9 for the next call).
 2. **Email triage (0 credits).** For rows whose only identifier is an email:
    - Check the domain against a local free/disposable list (`gmail.com`, `outlook.com`, `yahoo.com`, `icloud.com`, `proton.me`, `mailinator.com`, `yopmail.com`, …).
-   - Treat unknown domains as corporate. Do not pay for `validate_email` here: a miss on the email lookup in step 3 is free anyway.
+   - Treat unknown domains as corporate. Do not pay for `enrichlayer_contact_validate` here: a miss on the email lookup in step 3 is free anyway.
    - Free/disposable rows go to **Free-Email Skipped** unless `include_personal_emails=true` or the row also has a profile URL, X handle, or company.
 3. **Resolve each person with the cheapest exact lookup:**
-   - Profile URL → `get_person_profile(profile=<url>, activities="include")` (1 cr).
-   - X/Twitter handle or URL → `get_person_profile(twitter=<handle or url>, activities="include")` (1 cr).
-   - Email → `get_person_profile(email=<email>, activities="include")` (1 cr; 0 on 404).
-   - Name + company name only → `search_companies(q=<company>)` (free); keep the match whose name and location fit and take `domain.resolved`. Several plausible matches or none → **Unresolved** ("company ambiguous").
-   - Name + domain → `find_work_emails(full_name=<name>, domain=<domain>, limit=3)` (1 cr; 0 if not found). Try each `valid` candidate in the order returned with `get_person_profile(email=<candidate>, activities="include")` until one resolves (404s are free; 1 cr on the hit). Accept the profile only if `fullName` matches the row's name and a current `experience[].company` matches the row's domain. Label the row "resolved via work email".
+   - Profile URL → `enrichlayer_people_profile_enrich(profile=<url>, activities="include")` (1 cr).
+   - X/Twitter handle or URL → `enrichlayer_people_profile_enrich(twitter=<handle or url>, activities="include")` (1 cr).
+   - Email → `enrichlayer_people_profile_enrich(email=<email>, activities="include")` (1 cr; 0 on 404).
+   - Name + company name only → `enrichlayer_company_search(q=<company>)` (free); keep the match whose name and location fit and take `domain.resolved`. Several plausible matches or none → **Unresolved** ("company ambiguous").
+   - Name + domain → `enrichlayer_work_contact_find(full_name=<name>, domain=<domain>, limit=3)` (1 cr; 0 if not found). Try each `valid` candidate in the order returned with `enrichlayer_people_profile_enrich(email=<candidate>, activities="include")` until one resolves (404s are free; 1 cr on the hit). Accept the profile only if `fullName` matches the row's name and a current `experience[].company` matches the row's domain. Label the row "resolved via work email".
    - **Not available on v3 yet:** direct person lookup by name + company. Mark the row **Unresolved** ("needs profile URL") and ask the user for it only after all `valid` candidates miss, or when there are none (only `catchall`, `invalid`, or nothing). Never look up a `catchall` or guessed address as the person.
    - No match → **Unresolved** (never guess a person).
 4. **Current employer.** Take the `experience[]` entry with no `endDate`. A year-only `endDate` in the current year or later counts as current, labeled `"approx (year-only)"`. If several are ongoing, prefer the one whose `company.name` appears in `currentCompanies[]` and matches the row's company. When the row gives no company and several roles are ongoing, use the ongoing entry whose `title` matches `jobTitle` (or the first company named in `headline`). If the ongoing roles are investor, board or advisor seats, set role fit to "other" with reason "multiple board/investor roles".
-5. **Deduplicate employers.** Score role fit (step 6) first. If it is 0 (investor, board-only, non-buyer), do not call `get_company_profile`; place the attendee in Skip with reason "role outside ICP" and score "role 0 (company not looked up)". Collect unique `experience[].company.url` values for current roles (normalize trailing slashes and `www.`; `unique_companies <= attendee_count`). For each: `get_company_profile(url=<company url>, funding="include", extra="include", activities="include")`. If a current role has only `company.name`, resolve it with `search_companies(q=<name>)` (free); skip the company call if the match is ambiguous.
+5. **Deduplicate employers.** Score role fit (step 6) first. If it is 0 (investor, board-only, non-buyer), do not call `enrichlayer_company_enrich`; place the attendee in Skip with reason "role outside ICP" and score "role 0 (company not looked up)". Collect unique `experience[].company.url` values for current roles (normalize trailing slashes and `www.`; `unique_companies <= attendee_count`). For each: `enrichlayer_company_enrich(url=<company url>, funding="include", extra="include", activities="include")`. If a current role has only `company.name`, resolve it with `enrichlayer_company_search(q=<name>)` (free); skip the company call if the match is ambiguous.
    - Total funding: read `funding.summary.totalFundingAmountUsd` first; otherwise sum non-null `funding.rounds[].moneyRaisedUsd` and label `"partial (N undisclosed)"`; if neither exists write `"not on file"`.
    - Keep `industries[]` (primary), `companySize.range` / `companySize.employeeCount`, `funding.summary.lastRoundType` / `lastRoundDate`, and the 3 newest `activities.posts[]` with `publishedDate`. When `companySize.range` and `employeeCount` disagree about the ICP band, show both and tag the row "size conflicting".
 6. **Score each resolved attendee (0–100).** Every score is an integer with its components listed; never a range or bound.
@@ -96,6 +96,6 @@ Credits: quoted 135 (worst case 765 if fetched live), spent 118 · Resolved 36/4
 | 409 | Fresh copy unavailable and stored copy older than `maxAgeSeconds` — retry later, or repeat with `maxAgeSeconds` at least `cachedProfileAgeSeconds` and label the data with its age. Not charged. |
 | 429 | Back off and retry the same call (max 3 tries). |
 | 5xx | Retry once after a pause, then mark the row "temporarily unavailable". |
-| `experience` or `activities` named in `more` | Use what is in `data`; call `get_more(cursor=...)` only if the current role cannot be determined, and count its cost (same as the lookup). |
+| `experience` or `activities` named in `more` | Use what is in `data`; call `enrichlayer_results_more(cursor=...)` only if the current role cannot be determined, and count its cost (same as the lookup). |
 | Missing `activities.posts[]` | Score recency from `experience[].startDate` only, else 0, and use a role-based opener marked "generic". |
 | Funding fields missing | Write `"not on file"`, never `0`. |

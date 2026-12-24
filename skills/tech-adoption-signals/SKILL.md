@@ -27,10 +27,10 @@ All calls go to `https://mcp.enrichlayer.com/mcp`.
 
 | Tool | Cost | Used for |
 |---|---|---|
-| `search_company_logos` | 0 | Resolve a domain to its company profile URL (`linkedinUrl`); pick per step 2. |
-| `get_company_profile` | 1 (no paid sections requested); +9 if fetched live | `websiteUrl` (the site the technologies were detected on), `technologies.items[]` (a short sample of web technologies, plus `technologies.count`), `products.items[]` (a short sample of software detected or listed as used by the company, may overlap with web technologies, with `status`, plus `products.count`), `jobs.count` (context only), `meta.updatedAt`. |
-| `get_company_posts` | 0 | Post archive, newest first; scan `title` for the tool name. |
-| `get_person_profile` | 2 with `careerInsight="include"` (1 base + 1); +9 if fetched live | Optional: `careerInsight.skills` and current role in `experience[]` for user-supplied employee profiles. |
+| `enrichlayer_company_logo_search` | 0 | Resolve a domain to its company profile URL (`linkedinUrl`); pick per step 2. |
+| `enrichlayer_company_enrich` | 1 (no paid sections requested); +9 if fetched live | `websiteUrl` (the site the technologies were detected on), `technologies.items[]` (a short sample of web technologies, plus `technologies.count`), `products.items[]` (a short sample of software detected or listed as used by the company, may overlap with web technologies, with `status`, plus `products.count`), `jobs.count` (context only), `meta.updatedAt`. |
+| `enrichlayer_company_posts` | 0 | Post archive, newest first; scan `title` for the tool name. |
+| `enrichlayer_people_profile_enrich` | 2 with `careerInsight="include"` (1 base + 1); +9 if fetched live | Optional: `careerInsight.skills` and current role in `experience[]` for user-supplied employee profiles. |
 
 **Per account:** company profile 1 + posts 0 = **1 credit per account**, for any number of tools (one profile serves all tools). Each user-supplied employee profile adds 2. Examples (stored copies): 10 accounts × 1–3 tools = **10 credits**; 10 accounts plus 3 employee profiles each = 10 + 60 = **70 credits**. Worst case adds 9 per profile that must be fetched live (10 accounts: up to 100; with 30 employee profiles: up to 70 + 360 = 430). 404s and errors are free.
 
@@ -45,17 +45,17 @@ Guardrails:
 ## Workflow
 
 1. **Estimate.** Count accounts and supplied employee profiles; quote the stored-copy estimate and the live worst case; confirm if > 5 paid calls or > 20 credits.
-2. **Resolve.** For each domain, `search_company_logos(q=<domain>)`, then pick one match and take its `linkedinUrl`. Never pick on `domain.resolved` alone: sub-brands and unrelated pages often share it (e.g. "DoorDash for Business", 92 employees, resolves to doordash.com; the main DoorDash page resolves to careersatdoordash.com).
+2. **Resolve.** For each domain, `enrichlayer_company_logo_search(q=<domain>)`, then pick one match and take its `linkedinUrl`. Never pick on `domain.resolved` alone: sub-brands and unrelated pages often share it (e.g. "DoorDash for Business", 92 employees, resolves to doordash.com; the main DoorDash page resolves to careersatdoordash.com).
    1. Among matches whose `domain.resolved` equals the domain, prefer the one whose `domain.original` also equals it and whose `companyName` matches the domain's brand label.
    2. If none passes, accept a match whose `companyName` equals the brand label and whose `employeeCount` is clearly the largest, even if its domain differs; flag "domain mismatch: profile lists <domain.resolved>".
    3. If neither gives one clear candidate, record "unresolved domain", list the top 3 candidates (`companyName`, `domain.resolved`, `employeeCount`) for the user, and skip; do not guess.
-3. **Company profile (once per account).** `get_company_profile(url=<company url>)`.
+3. **Company profile (once per account).** `enrichlayer_company_enrich(url=<company url>)`.
    1. Record `websiteUrl`. If its domain differs from the input domain, caveat: "website technologies are for <websiteUrl>, not <input domain>".
    2. Match each tool name (case-insensitive, whole word) against `technologies.items[].name` and `products.items[].name`. Record the item's `categories` or `status`, "<shown> of <count> shown" for each list, and `meta.updatedAt` as the source date.
    3. A `products.items[]` entry whose `status` says the company does not use the product is recorded as "listed as not used", not as adoption.
    4. Record `jobs.count` as context ("N open postings on profile"; a round maximum such as 1000 → "1,000+ (possibly capped)"). 0 means none listed there; the company may recruit elsewhere.
-4. **Company posts (free).** `get_company_posts(url=<company url>, page=1, pageSize=50)`. Count the posts whose `publishedDate` is inside `window` (not the page size, not undated posts) and report that number as coverage. Scan their `title` for the tool name; keep matches with a ≤ 20-word quote and the post `url`. Read `page=2` only if every post on page 1 is inside the window. Word a negative as "no post excerpt in the window names <tool>".
-5. **Employee skills (only with `employee_profiles`).** For each supplied URL, `get_person_profile(profile=<url>, careerInsight="include")`. Count the person only if an `experience[]` entry with no `endDate` has a `company.url` matching the account URL (normalize trailing slashes and `www.`), and `careerInsight.skills` contains the tool. Without supplied profiles, write "Employee-skill check: not available on v3 yet (no employee search); supply profile URLs to run it."
+4. **Company posts (free).** `enrichlayer_company_posts(url=<company url>, page=1, pageSize=50)`. Count the posts whose `publishedDate` is inside `window` (not the page size, not undated posts) and report that number as coverage. Scan their `title` for the tool name; keep matches with a ≤ 20-word quote and the post `url`. Read `page=2` only if every post on page 1 is inside the window. Word a negative as "no post excerpt in the window names <tool>".
+5. **Employee skills (only with `employee_profiles`).** For each supplied URL, `enrichlayer_people_profile_enrich(profile=<url>, careerInsight="include")`. Count the person only if an `experience[]` entry with no `endDate` has a `company.url` matching the account URL (normalize trailing slashes and `www.`), and `careerInsight.skills` contains the tool. Without supplied profiles, write "Employee-skill check: not available on v3 yet (no employee search); supply profile URLs to run it."
 6. **Not available on v3 yet.** Say so once in the report: job-posting text (job search and job profiles) and company-wide employee-skill counts (employee search) cannot be checked. Do not infer stack from `jobs.count`, `relatedProfiles[]` or guessed names, and do not spend credits trying.
 7. **Tag evidence tier and confidence:**
    | Tier | Rule | Confidence |

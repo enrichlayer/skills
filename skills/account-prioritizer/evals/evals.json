@@ -3,13 +3,13 @@
     "id": "prioritize-basic",
     "prompt": "Prioritize these accounts: acme.example, ledgerly.example, www.acme.example, billpath.example",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Deduplicates acme.example and www.acme.example before any call",
-      "Resolves each domain with search_company_logos and keeps the match whose domain.resolved equals the domain",
-      "Calls get_company_profile with funding=\"include\" and no other paid sections; pages employeeCountOverTime with get_more only within the approved budget",
+      "Resolves each domain with enrichlayer_company_logo_search and keeps the match whose domain.resolved equals the domain",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and no other paid sections; pages employeeCountOverTime with enrichlayer_results_more only within the approved budget",
       "Computes the 6-month delta from companySize.employeeCountOverTime, showing both points' own dates and never interpolating",
       "Scores hiring from jobs.count and labels zero as '0 postings on profile (may recruit elsewhere)' with a flag",
       "Uses the shared growth bands (>=20% / 5-19% / 0-4% / negative) aligned with icp-account-list",
@@ -20,8 +20,8 @@
     "id": "prioritize-large-book",
     "prompt": "Tier the 60 domains in my territory.csv",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Splits into batches of 25",
@@ -33,8 +33,8 @@
     "id": "prioritize-null",
     "prompt": "Prioritize gmail.com, acme.example, zzqq-unknown.example",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Skips gmail.com as a free-mail domain without any call",
@@ -45,8 +45,8 @@
     "id": "prioritize-job-keyword",
     "prompt": "Re-rank acme.example and ledgerly.example by engineering hiring only",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "States that job search is not available on v3 yet, so hiring cannot be filtered to engineering",

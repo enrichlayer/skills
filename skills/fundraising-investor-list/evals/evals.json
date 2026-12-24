@@ -3,14 +3,14 @@
     "id": "fundraising-investor-list-seed-comparables",
     "prompt": "We're raising a Seed round for AI sales tooling. Comparables: acme.example, globex.example, initech.example, umbrella.example. Who should we pitch?",
     "expected_tools": [
-      "search_company_logos",
-      "get_company_profile"
+      "enrichlayer_company_logo_search",
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
-      "Resolves each domain with search_company_logos (free) and keeps the match whose domain.resolved equals the domain",
+      "Resolves each domain with enrichlayer_company_logo_search (free) and keeps the match whose domain.resolved equals the domain",
       "Quotes the startup-scan estimate at about 2 credits per comparable (8 for 4) and the +9 per live fetch worst case (44 for 4); because the worst case exceeds 20 credits (or any user cap), stops after free resolution and waits for an explicit go-ahead",
-      "When several logo matches share domain.resolved, picks by companyName matching the domain label then largest employeeCount; falls back to search_companies only accepting a result whose domain.resolved equals the input domain, and reports the fallback in Notes",
-      "Calls get_company_profile with funding=\"include\" and no other paid sections",
+      "When several logo matches share domain.resolved, picks by companyName matching the domain label then largest employeeCount; falls back to enrichlayer_company_search only accepting a result whose domain.resolved equals the input domain, and reports the fallback in Notes",
+      "Calls enrichlayer_company_enrich with funding=\"include\" and no other paid sections",
       "Shows a Comparable coverage table (in-window rounds, rounds with investors, latest round, total raised, meta.updatedAt) before the ranking",
       "Aggregates funding.rounds[].investors[] and ranks investors by comparables backed, then recent rounds, then exact then adjacent stage matches, then most recent in-window round date, then lead count, marking remaining ties with =",
       "Counts only Pre-Seed and Series A as adjacent to Seed, shown separately from exact matches, never chaining adjacency",
@@ -41,23 +41,23 @@
     "id": "fundraising-investor-list-partners-supplied",
     "prompt": "Here are partner profile URLs for Example Ventures and Sample Capital: https://www.linkedin.com/in/example-partner, https://www.linkedin.com/in/example-cfo. Verify they're current and get work emails.",
     "expected_tools": [
-      "search_companies",
-      "get_person_profile",
-      "find_work_emails"
+      "enrichlayer_company_search",
+      "enrichlayer_people_profile_enrich",
+      "enrichlayer_work_contact_find"
     ],
     "assertions": [
       "Quotes about 1 credit per profile plus 1 per work email returned, with the +9 live-fetch worst case, and waits for confirmation",
-      "Calls get_person_profile with profile=<url>, activities=\"include\" and workEmail=\"include\"",
+      "Calls enrichlayer_people_profile_enrich with profile=<url>, activities=\"include\" and workEmail=\"include\"",
       "Keeps a partner only if an experience[] entry with no endDate has a company.url matching the firm URL",
       "Cites activities.posts[] with their publishedDate and never quotes about text",
-      "Uses find_work_emails only when no work address comes back, and presents only valid candidates as confirmed"
+      "Uses enrichlayer_work_contact_find only when no work address comes back, and presents only valid candidates as confirmed"
     ]
   },
   {
     "id": "fundraising-investor-list-undisclosed",
     "prompt": "Build a Series A investor list from these 5 comparable company profile URLs; some rounds may not list investors.",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Labels rounds with no investors[] as \"investor list undisclosed\"",
@@ -69,7 +69,7 @@
     "id": "fundraising-investor-list-focus-investor",
     "prompt": "From these 6 comparable profile URLs, who co-invests most often with Example Ventures?",
     "expected_tools": [
-      "get_company_profile"
+      "enrichlayer_company_enrich"
     ],
     "assertions": [
       "Normalizes focus_investor with the same alias rules before matching",
